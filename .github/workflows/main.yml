@@ -1,0 +1,91 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  flutter:
+    name: Flutter analyze, test and build APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate Android scaffold if missing
+        shell: bash
+        run: |
+          if [ ! -f mobile/android/app/build.gradle ] && [ ! -f mobile/android/app/build.gradle.kts ]; then
+            echo "Generating Android platform scaffold..."
+            flutter create --platforms=android --project-name electro_engineer --org com.electroengineer /tmp/scaffold
+            cp -r /tmp/scaffold/android/. mobile/android/
+            cp -n /tmp/scaffold/.gitignore mobile/.gitignore 2>/dev/null || true
+            cp -n /tmp/scaffold/.metadata mobile/.metadata 2>/dev/null || true
+            # The scaffold README inside android/ is harmless; keep sources intact.
+            echo "Scaffold copied."
+          else
+            echo "Android scaffold already present."
+          fi
+          ls mobile/android
+
+      - name: Download Arabic fonts (not stored in git)
+        shell: bash
+        run: |
+          mkdir -p mobile/assets/fonts
+          base="https://raw.githubusercontent.com/notofonts/noto-fonts/main/hinted/ttf/NotoSansArabic"
+          for f in NotoSansArabic-Regular.ttf NotoSansArabic-Bold.ttf; do
+            if [ ! -s "mobile/assets/fonts/$f" ]; then
+              curl -fL "$base/$f" -o "mobile/assets/fonts/$f"
+            fi
+          done
+          ls -lh mobile/assets/fonts
+
+      - name: Install dependencies
+        working-directory: mobile
+        run: flutter pub get
+
+      - name: Analyze
+        working-directory: mobile
+        run: flutter analyze
+
+      - name: Test
+        working-directory: mobile
+        run: flutter test
+
+      - name: Build release APK
+        working-directory: mobile
+        run: flutter build apk --release
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: electro-engineer-release-apk
+          path: mobile/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+
+  python:
+    name: Python calculation engine tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run engine tests (if present)
+        shell: bash
+        run: |
+          if [ -d tests ]; then
+            pip install pytest
+            pytest tests -q
+          else
+            echo "tests/ not present in this checkout — skipping."
+          fi
