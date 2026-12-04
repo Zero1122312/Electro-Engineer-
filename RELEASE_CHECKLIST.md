@@ -1,13 +1,14 @@
-# Release Checklist — Electro Engineer 1.1.1
+# Release Checklist — Electro Engineer 1.2.0
 
 Phase 12 launch prep; versions refreshed at Phase 14 (Drawing
-Studio Pro). Everything code-side is done; the steps
+Studio Pro) and the Desktop release (Windows/Linux, app
+1.2.0+4). Everything code-side is done; the steps
 below are the ones only Mohamed can perform (signing identity,
 store account, licensed-table sign-offs). Work top to bottom.
 
 ## 0. Version scheme (documented, Phase 12)
 
-- **App version** (`mobile/pubspec.yaml`): `1.1.1+3` — semver
+- **App version** (`mobile/pubspec.yaml`): `1.2.0+4` — semver
   `MAJOR.MINOR.PATCH` + build number. Bump PATCH for fixes,
   MINOR for features; increment `+N` on every store upload.
 - **Engine version** (`calculation_engine/result.py`
@@ -174,3 +175,22 @@ bundled. Options when Mohamed chooses:
 - [ ] Internal-testing track green for ≥ 3 days
 - [ ] `version` bumped for the upload; changelog written
 - [ ] Keystore backed up in two places
+
+## 8. Desktop (Windows/Linux) — added at 1.2.0
+
+Desktop code is complete and the Linux release build is proven
+(see `DESKTOP_REPORT.md`). Windows binaries build on GitHub
+Actions. Mohamed's steps:
+
+- [ ] Paste the `windows-build` job from
+      `docs/WINDOWS_CI_SNIPPET.md` into
+      `.github/workflows/build.yml` (under `jobs:`, after the
+      `python:` job, same 2-space indentation) and commit.
+- [ ] Push including `mobile/windows/` and `mobile/linux/`.
+- [ ] Download the `electro-engineer-windows` artifact from the
+      Actions run; unzip and run `electro_engineer.exe` from
+      inside the folder (ship the whole folder, not the .exe
+      alone). First-run QA checklist: `docs/DESKTOP_BUILD.md`.
+- [ ] Decide distribution: zip download → Inno Setup installer
+      → MSIX/Microsoft Store (options + signing notes in
+      `docs/DESKTOP_BUILD.md`).

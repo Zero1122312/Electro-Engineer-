@@ -93,9 +93,13 @@ class CadRibbon extends StatelessWidget {
           children: [
             _group(context, s.t("cad_group_file"), [
               _btn(context, Icons.undo, s.t("cad_undo"), onUndo,
-                  enabled: canUndo, keyName: "cad_undo_btn"),
+                  enabled: canUndo,
+                  keyName: "cad_undo_btn",
+                  shortcut: "Ctrl+Z"),
               _btn(context, Icons.redo, s.t("cad_redo"), onRedo,
-                  enabled: canRedo, keyName: "cad_redo_btn"),
+                  enabled: canRedo,
+                  keyName: "cad_redo_btn",
+                  shortcut: "Ctrl+Y"),
               _exportMenu(context),
               _btn(context, Icons.auto_fix_high, s.t("drawing_auto_layout"),
                   onAutoLayout),
@@ -103,7 +107,8 @@ class CadRibbon extends StatelessWidget {
                   onValidate),
               _btn(context, Icons.route, s.t("drawing_route"), onRoute),
               _btn(context, Icons.save, s.t("drawing_save_project"),
-                  onSaveToProject),
+                  onSaveToProject,
+                  shortcut: "Ctrl+S"),
               _btn(context, Icons.file_upload_outlined, s.t("dxf_import"),
                   onDxfImport,
                   keyName: "drawing_dxf_import"),
@@ -111,7 +116,8 @@ class CadRibbon extends StatelessWidget {
                   onAddCircuit),
             ]),
             _group(context, s.t("cad_group_draw"), [
-              _toolBtn(context, CadTool.wall, Icons.fence, s.t("cad_tool_wall")),
+              _toolBtn(
+                  context, CadTool.wall, Icons.fence, s.t("cad_tool_wall")),
               _toolBtn(context, CadTool.room, Icons.crop_square,
                   s.t("cad_tool_room")),
               _btn(context, Icons.meeting_room, s.t("drawing_add_room"),
@@ -131,32 +137,38 @@ class CadRibbon extends StatelessWidget {
                   s.t("drawing_kind_luminaire")),
               _btn(context, Icons.grid_view, s.t("cad_catalog"), onCatalog,
                   keyName: "cad_catalog_btn"),
-              _toolBtn(context, CadTool.placeDetector,
-                  Icons.sensors_outlined, s.t("drawing_kind_detector")),
+              _toolBtn(context, CadTool.placeDetector, Icons.sensors_outlined,
+                  s.t("drawing_kind_detector")),
               _toolBtn(context, CadTool.placeSounder, Icons.campaign_outlined,
                   s.t("drawing_kind_sounder")),
               _toolBtn(context, CadTool.placeSocket, Icons.power_outlined,
                   s.t("drawing_kind_socket")),
-              _toolBtn(context, CadTool.placeSwitch,
-                  Icons.toggle_on_outlined, s.t("drawing_kind_switch")),
+              _toolBtn(context, CadTool.placeSwitch, Icons.toggle_on_outlined,
+                  s.t("drawing_kind_switch")),
               _toolBtn(context, CadTool.placeCamera, Icons.videocam_outlined,
                   s.t("drawing_kind_camera")),
-              _toolBtn(context, CadTool.placePanel,
-                  Icons.electrical_services, s.t("cad_tool_panel")),
+              _toolBtn(context, CadTool.placePanel, Icons.electrical_services,
+                  s.t("cad_tool_panel")),
               _btn(context, Icons.dashboard_customize_outlined,
                   s.t("drawing_add_panel"), onAddPanel),
-              _toolBtn(context, CadTool.array, Icons.apps, s.t("cad_tool_array")),
+              _toolBtn(
+                  context, CadTool.array, Icons.apps, s.t("cad_tool_array")),
             ]),
             _group(context, s.t("cad_group_modify"), [
               _toolBtn(context, CadTool.select, Icons.near_me_outlined,
                   s.t("cad_tool_select")),
-              _toolBtn(context, CadTool.move, Icons.open_with, s.t("cad_tool_move")),
-              _toolBtn(context, CadTool.copy, Icons.content_copy, s.t("cad_tool_copy")),
+              _toolBtn(
+                  context, CadTool.move, Icons.open_with, s.t("cad_tool_move")),
+              _toolBtn(context, CadTool.copy, Icons.content_copy,
+                  s.t("cad_tool_copy"),
+                  shortcut: "Ctrl+D"),
               _toolBtn(context, CadTool.rotate, Icons.rotate_right,
                   s.t("cad_tool_rotate")),
-              _toolBtn(context, CadTool.mirror, Icons.flip, s.t("cad_tool_mirror")),
+              _toolBtn(
+                  context, CadTool.mirror, Icons.flip, s.t("cad_tool_mirror")),
               _toolBtn(context, CadTool.delete, Icons.delete_outline,
-                  s.t("cad_tool_delete")),
+                  s.t("cad_tool_delete"),
+                  shortcut: "Del"),
             ]),
             _group(context, s.t("cad_group_view"), [
               _btn(context, Icons.view_in_ar, s.t("cad_view_3d"), onOpen3d,
@@ -174,7 +186,8 @@ class CadRibbon extends StatelessWidget {
               _btn(context, Icons.crop_landscape, s.t("cad_print_frame"),
                   onTogglePrintFrame,
                   selected: printFrame),
-              _btn(context, Icons.fit_screen, s.t("cad_zoom_fit"), onZoomFit),
+              _btn(context, Icons.fit_screen, s.t("cad_zoom_fit"), onZoomFit,
+                  shortcut: "F"),
             ]),
           ],
         ),
@@ -203,9 +216,12 @@ class CadRibbon extends StatelessWidget {
     );
   }
 
-  Widget _btn(BuildContext context, IconData icon, String label,
-      VoidCallback onPressed,
-      {bool selected = false, bool enabled = true, String? keyName}) {
+  Widget _btn(
+      BuildContext context, IconData icon, String label, VoidCallback onPressed,
+      {bool selected = false,
+      bool enabled = true,
+      String? keyName,
+      String? shortcut}) {
     final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 1),
@@ -215,7 +231,7 @@ class CadRibbon extends StatelessWidget {
           IconButton(
             key: keyName == null ? null : Key(keyName),
             icon: Icon(icon, size: 20),
-            tooltip: label,
+            tooltip: shortcut == null ? label : "$label ($shortcut)",
             isSelected: selected,
             style: IconButton.styleFrom(
               backgroundColor: selected
@@ -239,10 +255,10 @@ class CadRibbon extends StatelessWidget {
     );
   }
 
-  Widget _toolBtn(
-      BuildContext context, CadTool t, IconData icon, String label) {
+  Widget _toolBtn(BuildContext context, CadTool t, IconData icon, String label,
+      {String? shortcut}) {
     return _btn(context, icon, label, () => onTool(t),
-        selected: tool == t, keyName: "cad_tool_${t.name}");
+        selected: tool == t, keyName: "cad_tool_${t.name}", shortcut: shortcut);
   }
 
   Widget _exportMenu(BuildContext context) {
@@ -258,7 +274,8 @@ class CadRibbon extends StatelessWidget {
             tooltip: s.t("cad_export"),
             onSelected: onExport,
             itemBuilder: (_) => [
-              PopupMenuItem(value: "pdf", child: Text(s.t("drawing_export_pdf"))),
+              PopupMenuItem(
+                  value: "pdf", child: Text(s.t("drawing_export_pdf"))),
               PopupMenuItem(
                   value: "pdfA3",
                   child: Text("${s.t("drawing_export_pdf")} A3")),
@@ -304,7 +321,8 @@ class CadRibbon extends StatelessWidget {
             tooltip: s.t("cad_prop_dim_kind"),
             onSelected: onDimKind,
             itemBuilder: (_) => [
-              PopupMenuItem(value: "aligned", child: Text(s.t("cad_dim_aligned"))),
+              PopupMenuItem(
+                  value: "aligned", child: Text(s.t("cad_dim_aligned"))),
               PopupMenuItem(
                   value: "linear-x", child: Text(s.t("cad_dim_linear_x"))),
               PopupMenuItem(

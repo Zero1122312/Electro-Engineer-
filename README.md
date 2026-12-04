@@ -1,6 +1,6 @@
 # Electro Engineer
 
-Complete Electrical Engineering Assistant — Android/iOS app (Flutter) with a UI-independent calculation engine. Arabic (RTL) + English (LTR), Egyptian/Saudi/international standards orientation. Built from the product blueprint `Electro_Engineer_Project_Blueprint_EN_1_owqp.pdf` (Blueprint v1.0).
+Complete Electrical Engineering Assistant — Android/iOS/Windows/Linux app (Flutter) with a UI-independent calculation engine. Arabic (RTL) + English (LTR), Egyptian/Saudi/international standards orientation. Built from the product blueprint `Electro_Engineer_Project_Blueprint_EN_1_owqp.pdf` (Blueprint v1.0).
 
 > **Engineering disclaimer:** Phase 1 provides preliminary calculations based on standard engineering formulas and typical tabulated values. Verify all results against the licensed current editions of the applicable standards (IEC 60364-5-52, IEC 60364-4-43, Egyptian Electrical Code, SBC 401) and project specifications, and obtain specialist review before construction or professional release. Nothing is published externally without the project owner's decision.
 
@@ -53,6 +53,31 @@ flutter run
 ```
 
 Or push to GitHub: `.github/workflows/build.yml` runs the Python tests, then Flutter analyze + Dart tests + `flutter build apk --release`, uploading the APK as a build artifact.
+
+## Desktop (Windows / Linux)
+
+App 1.2.0+4 adds desktop platforms from the same codebase:
+responsive layouts (navigation rail + three-pane Drawing Studio
+on wide screens), mouse support (wheel zoom, right/middle-drag
+pan, hover, tooltips), and CAD keyboard shortcuts (Ctrl+Z/Y/S/D,
+Delete, arrows nudge, Esc, +/-, F fit — full list in the
+in-app shortcuts dialog). Default window 1440×900, title
+«Electro Engineer».
+
+```bash
+cd electro-engineer/mobile
+flutter run -d windows      # or: flutter run -d linux
+flutter build windows --release
+flutter build linux --release
+```
+
+Windows binaries are built by GitHub Actions (`windows-latest`):
+paste the ready-made `windows-build` job from
+`docs/WINDOWS_CI_SNIPPET.md` into `.github/workflows/build.yml`,
+push, and download the `electro-engineer-windows` artifact.
+Local Windows setup, installers (Inno Setup/MSIX), signing and
+Microsoft Store notes: `docs/DESKTOP_BUILD.md`. Full report:
+`DESKTOP_REPORT.md`.
 
 ## Engine consistency
 

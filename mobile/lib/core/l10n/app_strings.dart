@@ -20,7 +20,8 @@ class AppStrings {
     "hub_welcome_sub":
         "أدوات حسابات كهربائية وفق الأكواد المصرية والسعودية والدولية",
     "ai_card_title": "اسأل المهندس الذكي",
-    "ai_card_sub": "مساعد تصميم مربوط بمحرك الحسابات والأكواد — كل رقم له مصدر ومرجع",
+    "ai_card_sub":
+        "مساعد تصميم مربوط بمحرك الحسابات والأكواد — كل رقم له مصدر ومرجع",
     "modules_title": "الوحدات",
     "recent_title": "أحدث الحسابات",
     "recent_empty": "لا توجد حسابات محفوظة بعد. ابدأ بأي حاسبة من الأدوات.",
@@ -149,7 +150,8 @@ class AppStrings {
     "pm_kind_calculation": "حساب",
     "pm_signoffs": "اعتمادات معلقة",
     "pm_signoffs_suggest": "اقترح الصفوف من النتائج",
-    "pm_signoffs_hint": "صفوف TABLE_VERIFICATION اللي لسه مستنية اعتماد محمد وبتأثر على المشروع ده.",
+    "pm_signoffs_hint":
+        "صفوف TABLE_VERIFICATION اللي لسه مستنية اعتماد محمد وبتأثر على المشروع ده.",
     "pm_signoff_row": "صف",
     "pm_report_export": "تقرير التقدم PDF",
     "pm_portfolio_boq": "إجمالي المقايسات",
@@ -183,12 +185,18 @@ class AppStrings {
     "val_avg_progress": "متوسط التقدم",
     "val_projects_overdue": "مشاريع متأخرة",
     "val_projects_at_risk": "مشاريع معرضة للخطر",
-    "warn_pm_guidance": "تجميعات مدير المشاريع حسابات على المهام والمعالم وتسجيلات التقدم والنتائج المحفوظة اللي دخلتها — النسب واتفاقية الـ50% للمهمة الشغالة ونافذة الـ14 يوم وحد الـ80% قيم إرشادية مستنية اعتماد محمد (صف 56). اتحقق من تقدم الموقع على الطبيعة قبل ما تبلغه بره.",
-    "warn_pm_no_progress": "لا توجد مهام ولا تسجيلات تقدم — التقدم الإجمالي صفر لحد ما تدخل بيانات.",
-    "warn_pm_overdue": "فيه معلم متأخر عن معاده — راجع الجدول وحدّث نسبة الإنجاز أو التاريخ.",
-    "warn_pm_at_risk": "الجدول معرض للخطر: معلم قريب بنسبة إنجاز قليلة أو مهام متأخرة/متعطلة.",
-    "warn_pm_failed_checks": "فيه حسابات محفوظة فيها فحوصات فاشلة — حلها قبل التنفيذ أو الطلب.",
-    "warn_pm_signoffs": "فيه صفوف اعتماد معلقة بتأثر على المشروع — النتائج المرتبطة بيها إرشادية لحد الاعتماد.",
+    "warn_pm_guidance":
+        "تجميعات مدير المشاريع حسابات على المهام والمعالم وتسجيلات التقدم والنتائج المحفوظة اللي دخلتها — النسب واتفاقية الـ50% للمهمة الشغالة ونافذة الـ14 يوم وحد الـ80% قيم إرشادية مستنية اعتماد محمد (صف 56). اتحقق من تقدم الموقع على الطبيعة قبل ما تبلغه بره.",
+    "warn_pm_no_progress":
+        "لا توجد مهام ولا تسجيلات تقدم — التقدم الإجمالي صفر لحد ما تدخل بيانات.",
+    "warn_pm_overdue":
+        "فيه معلم متأخر عن معاده — راجع الجدول وحدّث نسبة الإنجاز أو التاريخ.",
+    "warn_pm_at_risk":
+        "الجدول معرض للخطر: معلم قريب بنسبة إنجاز قليلة أو مهام متأخرة/متعطلة.",
+    "warn_pm_failed_checks":
+        "فيه حسابات محفوظة فيها فحوصات فاشلة — حلها قبل التنفيذ أو الطلب.",
+    "warn_pm_signoffs":
+        "فيه صفوف اعتماد معلقة بتأثر على المشروع — النتائج المرتبطة بيها إرشادية لحد الاعتماد.",
     "val_detector_count": "عدد الكواشف",
     "val_circuit_count": "عدد الدوائر",
     "val_demand_kw": "حمل الطلب (kW)",
@@ -224,7 +232,8 @@ class AppStrings {
     "warn_ai_incomplete": "لم يُنتج تصميم: حقول أساسية ناقصة في الطلب.",
     "warn_ai_codes_verify":
         "ملخصات المكتبة إرشادية على مستوى البيانات الوصفية وتحتاج تحققًا مرخصًا — أكّدها من الكود/المواصفة المرخصة قبل الاستخدام المهني.",
-    "warn_ai_no_match": "لا يوجد تطابق في المكتبة — المساعد لا يخترع نصوص أكواد.",
+    "warn_ai_no_match":
+        "لا يوجد تطابق في المكتبة — المساعد لا يخترع نصوص أكواد.",
     "warn_ai_project_no_answer":
         "لا توجد نتيجة محفوظة تجيب عن هذا السؤال — لم يتم اختراع أي رقم.",
     "warn_ai_guard":
@@ -543,7 +552,8 @@ class AppStrings {
     // Phase 13 — 3D & photometry
     "phase13_badge": "المرحلة ١٣",
     "lighting_photometry": "استيراد بيانات المصنع IES/LDT",
-    "lighting_photometry_desc": "ملفات قياس ضوئي حقيقية من المصنع بدل البيانات التقريبية",
+    "lighting_photometry_desc":
+        "ملفات قياس ضوئي حقيقية من المصنع بدل البيانات التقريبية",
     "lighting_daylight": "الإضاءة الطبيعية",
     "lighting_daylight_desc": "معامل ضوء النهار DF ومؤشر طاقة الإضاءة LENI",
     "view_heatmap": "خريطة حرارية",
@@ -552,8 +562,10 @@ class AppStrings {
     "room3d_title": "عرض الغرفة ثلاثي الأبعاد",
     "room3d_hint": "اسحب للتدوير، وقرّب بإصبعين للتكبير",
     "room3d_reset": "إعادة العرض",
-    "room3d_walls_note": "الحوائط الظاهرة تعرض الإضاءة الرأسية المباشرة (لوكس) بنفس مقياس الألوان",
-    "room3d_workplane_note": "الألوان على مستوى العمل؛ العلامات عند السقف هي الكشافات",
+    "room3d_walls_note":
+        "الحوائط الظاهرة تعرض الإضاءة الرأسية المباشرة (لوكس) بنفس مقياس الألوان",
+    "room3d_workplane_note":
+        "الألوان على مستوى العمل؛ العلامات عند السقف هي الكشافات",
     "isolux_title": "خطوط تساوي شدة الإضاءة (لوكس)",
     "photometry_import": "استيراد IES/LDT",
     "photometry_paste_hint": "الصق محتوى ملف IES أو LDT هنا…",
@@ -575,7 +587,8 @@ class AppStrings {
     "photometry_lamp_lumens": "لومن المصباح",
     "photometry_input_watts": "قدرة الدخل في الملف",
     "photometry_watts_override": "قدرة الدخل (واط) — تصحيح يدوي",
-    "photometry_watts_hint": "الملف لا يحتوي على قدرة دخل صالحة — أدخل القدرة بالواط قبل الحفظ.",
+    "photometry_watts_hint":
+        "الملف لا يحتوي على قدرة دخل صالحة — أدخل القدرة بالواط قبل الحفظ.",
     "photometry_lorl": "نسبة خرج الضوء LORL",
     "photometry_i0": "الشدة عند ٠° I(0)",
     "photometry_source_file": "ملف المصدر",
@@ -1190,9 +1203,11 @@ class AppStrings {
     // Phase 8 — BOQ & reports
     "phase8_badge": "مرحلة ٨",
     "boq_title": "حصر الكميات والتقارير",
-    "boq_hub_sub": "استخراج الكميات من حسابات المشروع المحفوظة، مقايسة مسعّرة بالجنيه، جدول كابلات، وحزمة تقارير مجمعة",
+    "boq_hub_sub":
+        "استخراج الكميات من حسابات المشروع المحفوظة، مقايسة مسعّرة بالجنيه، جدول كابلات، وحزمة تقارير مجمعة",
     "boq_pick_project": "اختر المشروع",
-    "boq_no_projects": "لا توجد مشاريع بعد — أنشئ مشروعًا واحفظ حسابات فيه أولًا",
+    "boq_no_projects":
+        "لا توجد مشاريع بعد — أنشئ مشروعًا واحفظ حسابات فيه أولًا",
     "boq_no_calculations": "المشروع لا يحتوي حسابات محفوظة بعد",
     "boq_takeoff": "المقايسة (BOQ)",
     "boq_cable_schedule": "جدول الكابلات",
@@ -1218,7 +1233,8 @@ class AppStrings {
     "boq_export_pdf": "تصدير PDF",
     "boq_export_csv": "تصدير CSV",
     "boq_csv_copied": "تم نسخ CSV — الصقه في ملف أو جدول",
-    "boq_rates_note": "الأسعار الافتراضية تقديرات سوق مصرية للميزانية فقط — حدّثها بأسعار الموردين الحالية قبل المناقصة أو الشراء",
+    "boq_rates_note":
+        "الأسعار الافتراضية تقديرات سوق مصرية للميزانية فقط — حدّثها بأسعار الموردين الحالية قبل المناقصة أو الشراء",
     "boq_from": "من",
     "boq_to": "إلى",
     "boq_cable_type": "النوع",
@@ -1232,10 +1248,12 @@ class AppStrings {
     "phase9_badge": "مرحلة ٩",
     "phase14_badge": "مرحلة ١٤",
     "drawing_title": "استوديو الرسم",
-    "drawing_hub_sub": "استوديو رسم احترافي: حوائط وأبواب ونوافذ وأبعاد وطبقات، كتالوج كشافات وحسابات إضاءة مباشرة، عرض ثلاثي الأبعاد، وتصدير PDF/DXF",
+    "drawing_hub_sub":
+        "استوديو رسم احترافي: حوائط وأبواب ونوافذ وأبعاد وطبقات، كتالوج كشافات وحسابات إضاءة مباشرة، عرض ثلاثي الأبعاد، وتصدير PDF/DXF",
     "drawing_new_plan": "مخطط جديد",
     "drawing_sample_plan": "مخطط تجريبي",
-    "drawing_no_plans": "لا توجد مخططات بعد — أنشئ مخططًا أو جرّب المخطط التجريبي",
+    "drawing_no_plans":
+        "لا توجد مخططات بعد — أنشئ مخططًا أو جرّب المخطط التجريبي",
     "drawing_plan_name": "اسم المخطط",
     "drawing_add_room": "إضافة غرفة",
     "drawing_room_name": "اسم الغرفة",
@@ -1273,7 +1291,8 @@ class AppStrings {
     "drawing_errors": "أخطاء",
     "drawing_warnings": "تنبيهات",
     "drawing_routed_total": "إجمالي طول الكابلات الممررة",
-    "drawing_tap_hint": "انقر على المخطط لوضع الجهاز المختار، واسحب الأجهزة لتحريكها",
+    "drawing_tap_hint":
+        "انقر على المخطط لوضع الجهاز المختار، واسحب الأجهزة لتحريكها",
     "drawing_room": "الغرفة",
     "drawing_luminaire": "الكشاف",
     "drawing_detector_type": "نوع الكاشف",
@@ -1546,18 +1565,24 @@ class AppStrings {
     "ob_start": "ابدأ",
     "ob_load_sample": "حمّل مشروع مثال",
     "ob1_title": "المهندس الكهربائي",
-    "ob1_body": "مساعد تصميم كهربائي كامل على موبايلك: إضاءة، لوحات، كابلات وحماية، توزيع قدرة، حريق وتيار خفيف، اختبارات موقع، مقايسات ورسومات — بالعربي والإنجليزي، وبيشتغل أوفلاين.",
+    "ob1_body":
+        "مساعد تصميم كهربائي كامل على موبايلك: إضاءة، لوحات، كابلات وحماية، توزيع قدرة، حريق وتيار خفيف، اختبارات موقع، مقايسات ورسومات — بالعربي والإنجليزي، وبيشتغل أوفلاين.",
     "ob2_title": "مرجع السويدي المصري",
-    "ob2_body": "حسابات الكابلات بتستخدم كتالوج السويدي كمرجع افتراضي معتمد، وكل نتيجة بتذكر صفحة الكتالوج. مرجع IEC متاح كبديل في أي وقت.",
+    "ob2_body":
+        "حسابات الكابلات بتستخدم كتالوج السويدي كمرجع افتراضي معتمد، وكل نتيجة بتذكر صفحة الكتالوج. مرجع IEC متاح كبديل في أي وقت.",
     "ob3_title": "المهندس الذكي",
-    "ob3_body": "اوصف المكان والأحمال بالعربي، والمهندس الذكي يطلع تصميم كامل: إضاءة ولوحة وكابلات ومقايسة ورسمة. كل رقم جاي من حاسبة وله مرجع كود — مفيش أرقام من الهوا.",
+    "ob3_body":
+        "اوصف المكان والأحمال بالعربي، والمهندس الذكي يطلع تصميم كامل: إضاءة ولوحة وكابلات ومقايسة ورسمة. كل رقم جاي من حاسبة وله مرجع كود — مفيش أرقام من الهوا.",
     "ob4_title": "استوديو الرسم",
-    "ob4_body": "ارسم مخطط الغرف، حط الكشافات والكواشف واللوحات، والتطبيق يحسب أطوال الكابلات والكميات من الرسمة ويصدّر PDF وDXF للأوتوكاد.",
+    "ob4_body":
+        "ارسم مخطط الغرف، حط الكشافات والكواشف واللوحات، والتطبيق يحسب أطوال الكابلات والكميات من الرسمة ويصدّر PDF وDXF للأوتوكاد.",
     "ob5_title": "تنبيه مهم",
-    "ob5_body": "النتائج مساعدة تصميم، مش اعتماد تنفيذ. بعض الجداول والقيم الإرشادية لسه مستنية مراجعة واعتماد المهندس المسؤول ضد الأكواد المرخصة. تقدر تشوف حالة الاعتماد بشفافية من «حالة التحقق» في حسابي.",
+    "ob5_body":
+        "النتائج مساعدة تصميم، مش اعتماد تنفيذ. بعض الجداول والقيم الإرشادية لسه مستنية مراجعة واعتماد المهندس المسؤول ضد الأكواد المرخصة. تقدر تشوف حالة الاعتماد بشفافية من «حالة التحقق» في حسابي.",
     "ob_sample_loaded": "اتحمّل مشروع المثال — هتلاقيه في المشاريع",
     "ver_title": "حالة التحقق والاعتماد",
-    "ver_subtitle": "جداول وقيم مستنية اعتماد المهندس المسؤول ضد الأكواد المرخصة",
+    "ver_subtitle":
+        "جداول وقيم مستنية اعتماد المهندس المسؤول ضد الأكواد المرخصة",
     "ver_signed": "معتمد",
     "ver_open": "مفتوح",
     "ver_blocking": "حاجب للإطلاق",
@@ -1567,7 +1592,8 @@ class AppStrings {
     "ver_section": "القسم",
     "ver_check": "المطلوب مراجعته",
     "ver_where": "مكان البيانات",
-    "ver_gate_note": "طول ما صفوف 1–10 مفتوحة، النتائج المرتبطة بيها تعتبر أولية/تعليمية. مرجع السويدي (صفوف 39–46) معتمد من محمد بتاريخ 2026-12-04 — وده اعتماد بيانات مصنع، مش مطابقة للكود المصري.",
+    "ver_gate_note":
+        "طول ما صفوف 1–10 مفتوحة، النتائج المرتبطة بيها تعتبر أولية/تعليمية. مرجع السويدي (صفوف 39–46) معتمد من محمد بتاريخ 2026-12-04 — وده اعتماد بيانات مصنع، مش مطابقة للكود المصري.",
     "ver_signed_on": "اعتمد بتاريخ",
     "val_total_rows": "إجمالي صفوف الاعتماد",
     "val_signed_rows": "صفوف معتمدة",
@@ -1576,10 +1602,13 @@ class AppStrings {
     "val_high_open": "صفوف أولوية عالية مفتوحة",
     "val_signed_pct": "نسبة الاعتماد",
     "val_release_gate": "بوابة الإطلاق (1=مفتوحة)",
-    "warn_verification_blocking": "لسه فيه صفوف اعتماد حاجبة للإطلاق (1–10) مفتوحة — النتائج المرتبطة بيها أولية لحد ما تتراجع ضد الأكواد المرخصة.",
-    "warn_verification_open": "فيه صفوف اعتماد مفتوحة — راجع حالة التحقق عشان تعرف إيه اللي لسه مستني مراجعة المهندس المسؤول.",
+    "warn_verification_blocking":
+        "لسه فيه صفوف اعتماد حاجبة للإطلاق (1–10) مفتوحة — النتائج المرتبطة بيها أولية لحد ما تتراجع ضد الأكواد المرخصة.",
+    "warn_verification_open":
+        "فيه صفوف اعتماد مفتوحة — راجع حالة التحقق عشان تعرف إيه اللي لسه مستني مراجعة المهندس المسؤول.",
     "err_title": "حصلت مشكلة",
-    "err_body": "التطبيق واجه خطأ غير متوقع. بياناتك المحفوظة سليمة. تقدر تنسخ تفاصيل الخطأ وتبعتها للدعم، أو ترجع للرئيسية.",
+    "err_body":
+        "التطبيق واجه خطأ غير متوقع. بياناتك المحفوظة سليمة. تقدر تنسخ تفاصيل الخطأ وتبعتها للدعم، أو ترجع للرئيسية.",
     "err_copy": "انسخ التفاصيل",
     "err_copied": "اتنسخت تفاصيل الخطأ",
     "err_home": "ارجع للرئيسية",
@@ -1597,9 +1626,11 @@ class AppStrings {
     "sample_project_client": "مشروع تعليمي",
     "sample_project_site": "مكتب إداري",
     "empty_projects_title": "لسه مفيش مشاريع",
-    "empty_projects_body": "ابدأ بمشروع جديد، أو حمّل مشروع المثال الجاهز عشان تشوف التطبيق بيشتغل إزاي.",
+    "empty_projects_body":
+        "ابدأ بمشروع جديد، أو حمّل مشروع المثال الجاهز عشان تشوف التطبيق بيشتغل إزاي.",
     "empty_recent_title": "لسه مفيش حسابات",
-    "empty_recent_body": "أي حاسبة هتستخدمها هتظهر هنا. جرّب المهندس الذكي أو حمّل مشروع المثال.",
+    "empty_recent_body":
+        "أي حاسبة هتستخدمها هتظهر هنا. جرّب المهندس الذكي أو حمّل مشروع المثال.",
     "about_version": "إصدار التطبيق",
     // Phase 14 — CAD workspace
     "cad_group_file": "ملف",
@@ -1630,6 +1661,20 @@ class AppStrings {
     "cad_snap": "الالتقاط",
     "cad_print_frame": "إطار الطباعة A4",
     "cad_zoom_fit": "ملاءمة العرض",
+    "cad_shortcuts": "اختصارات لوحة المفاتيح",
+    "cad_shortcuts_title": "اختصارات لوحة المفاتيح والماوس",
+    "cad_sc_undo": "تراجع",
+    "cad_sc_redo": "إعادة",
+    "cad_sc_save": "حفظ في مشروع",
+    "cad_sc_delete": "حذف العنصر المحدد",
+    "cad_sc_duplicate": "نسخ العنصر المحدد",
+    "cad_sc_nudge": "تحريك المحدد بمقدار خطوة الشبكة",
+    "cad_sc_nudge_fast": "تحريك المحدد ١ م",
+    "cad_sc_escape": "إلغاء الأداة الحالية ومسح التحديد",
+    "cad_sc_zoom": "تكبير / تصغير حول منتصف العرض",
+    "cad_sc_fit": "ملاءمة العرض",
+    "cad_sc_pan": "تحريك العرض (سحب بالزر الأيمن أو الأوسط)",
+    "cad_sc_wheel": "تكبير حول مؤشر الماوس",
     "cad_finish_wall": "إنهاء الحائط",
     "cad_cancel_wall": "إلغاء",
     "cad_layers": "الطبقات",
@@ -1664,7 +1709,8 @@ class AppStrings {
     "cad_hint_delete": "انقر عنصرًا لحذفه",
     "cad_hint_array": "اختر كشافًا وغرفة لعمل مصفوفة",
     "cad_hint_locked": "الطبقة مقفولة — العنصر ده مش هيتعدل",
-    "cad_hint_opening_rect_only": "الأبواب والشبابيك بتتحط على حوائط الغرف المستطيلة بس",
+    "cad_hint_opening_rect_only":
+        "الأبواب والشبابيك بتتحط على حوائط الغرف المستطيلة بس",
     "cad_hint_opening_edge": "انقر قريب من حائط الغرفة عشان الفتحة تتحط عليه",
     "cad_hint_place_outside": "لازم تحط العنصر داخل غرفة",
     "cad_prop_x": "X (م)",
@@ -1696,7 +1742,8 @@ class AppStrings {
     "cad_dim_aligned": "محاذي",
     "cad_dim_linear_x": "أفقي X",
     "cad_dim_linear_y": "رأسي Y",
-    "cad_no_selection": "مفيش عنصر محدد — انقر عنصرًا في المخطط أو من شجرة العناصر",
+    "cad_no_selection":
+        "مفيش عنصر محدد — انقر عنصرًا في المخطط أو من شجرة العناصر",
     "cad_multi_selected": "عنصر محدد",
     "cad_bulk_move": "تحريك الكل +٠٫٥ م",
     "cad_bulk_rotate": "تدوير الكل ١٥°",
@@ -1718,7 +1765,8 @@ class AppStrings {
     "cad_live_pass": "ناجح",
     "cad_live_fail": "مش ناجح",
     "cad_live_no_luminaires": "حط كشافات في الغرفة عشان الحسابات الحية تشتغل",
-    "cad_leni_fd1_note": "LENI محسوب من القدرة المركبة بعامل ضوء نهار F_D=1 (مفيش شبابيك)",
+    "cad_leni_fd1_note":
+        "LENI محسوب من القدرة المركبة بعامل ضوء نهار F_D=1 (مفيش شبابيك)",
     "cad_catalog_title": "كتالوج الكشافات",
     "cad_catalog_efficacy": "لومن/واط",
     "cad_catalog_place_hint": "انقر كشافًا وبعدين انقر مكانه في الغرفة",
@@ -1742,7 +1790,8 @@ class AppStrings {
     "cad_wall_room_created": "اتقفل الحائط واتكونت غرفة جديدة",
     "cad_wall_created": "اتضاف الحائط",
     "cad_room_created": "اتضافت الغرفة",
-    "cad_3d_no_luminaires": "الغرفة دي مفيهاش كشافات — حط كشافات الأول عشان العرض ثلاثي الأبعاد",
+    "cad_3d_no_luminaires":
+        "الغرفة دي مفيهاش كشافات — حط كشافات الأول عشان العرض ثلاثي الأبعاد",
     "cad_panels_toggle": "الطبقات والعناصر",
     "cad_inspector_toggle": "الخصائص",
     "cad_north": "شمال",
@@ -1769,7 +1818,8 @@ class AppStrings {
     "hub_welcome_sub":
         "Electrical calculations per Egyptian, Saudi and international codes",
     "ai_card_title": "Ask the AI Engineer",
-    "ai_card_sub": "Design assistant grounded in the calculation engine and codes — every number traced",
+    "ai_card_sub":
+        "Design assistant grounded in the calculation engine and codes — every number traced",
     "modules_title": "Modules",
     "recent_title": "Recent calculations",
     "recent_empty":
@@ -1798,7 +1848,8 @@ class AppStrings {
     "ai_title": "AI Engineer",
     "ai_body":
         "A design assistant running on the calculation engine itself: every number comes from a calculator with clause references. The AI assists and explains, but never approves designs — approval always stays with the responsible engineer.",
-    "ai_hint": "Type your request… e.g. Design an office 6x4 with 2 AC units and 6 sockets",
+    "ai_hint":
+        "Type your request… e.g. Design an office 6x4 with 2 AC units and 6 sockets",
     "ai_send": "Send",
     "ai_chat_mode": "Chat",
     "ai_brief_form": "Design brief form",
@@ -1899,7 +1950,8 @@ class AppStrings {
     "pm_kind_calculation": "Calculation",
     "pm_signoffs": "Pending sign-offs",
     "pm_signoffs_suggest": "Suggest rows from results",
-    "pm_signoffs_hint": "TABLE_VERIFICATION rows still awaiting Mohamed's sign-off that affect this project.",
+    "pm_signoffs_hint":
+        "TABLE_VERIFICATION rows still awaiting Mohamed's sign-off that affect this project.",
     "pm_signoff_row": "Row",
     "pm_report_export": "Progress report PDF",
     "pm_portfolio_boq": "Total BOQ",
@@ -1933,12 +1985,18 @@ class AppStrings {
     "val_avg_progress": "Average progress",
     "val_projects_overdue": "Projects overdue",
     "val_projects_at_risk": "Projects at risk",
-    "warn_pm_guidance": "Project Manager rollups are arithmetic over the tasks, milestones, site-progress entries and stored results you entered — progress percentages, the 50 % in-progress convention, the 14-day at-risk window and the 80 % milestone threshold are management guidance defaults pending Mohamed's sign-off (TABLE_VERIFICATION row 56). Verify site progress on site before reporting it externally.",
-    "warn_pm_no_progress": "No tasks or site-progress entries — overall progress stays 0 until data is entered.",
-    "warn_pm_overdue": "A milestone is past its date — review the schedule and update its percent or date.",
-    "warn_pm_at_risk": "Schedule at risk: a near milestone with low completion, or overdue/blocked tasks.",
-    "warn_pm_failed_checks": "Stored calculations contain failed checks — resolve them before construction or ordering.",
-    "warn_pm_signoffs": "Pending sign-off rows affect this project — linked results stay guidance until approved.",
+    "warn_pm_guidance":
+        "Project Manager rollups are arithmetic over the tasks, milestones, site-progress entries and stored results you entered — progress percentages, the 50 % in-progress convention, the 14-day at-risk window and the 80 % milestone threshold are management guidance defaults pending Mohamed's sign-off (TABLE_VERIFICATION row 56). Verify site progress on site before reporting it externally.",
+    "warn_pm_no_progress":
+        "No tasks or site-progress entries — overall progress stays 0 until data is entered.",
+    "warn_pm_overdue":
+        "A milestone is past its date — review the schedule and update its percent or date.",
+    "warn_pm_at_risk":
+        "Schedule at risk: a near milestone with low completion, or overdue/blocked tasks.",
+    "warn_pm_failed_checks":
+        "Stored calculations contain failed checks — resolve them before construction or ordering.",
+    "warn_pm_signoffs":
+        "Pending sign-off rows affect this project — linked results stay guidance until approved.",
     "val_detector_count": "Detectors",
     "val_circuit_count": "Circuits",
     "val_demand_kw": "Demand load (kW)",
@@ -1971,10 +2029,12 @@ class AppStrings {
         "AI Engineer proposals are design assistance assembled exclusively from calculator results (each number traces to a result_id and its clause references) — verify inputs, guidance values and licensed-code compliance before construction or ordering.",
     "warn_ai_brief_incomplete":
         "Brief is incomplete — the design pipeline will ask the returned questions rather than invent the missing values.",
-    "warn_ai_incomplete": "Design not produced: essential brief fields are missing.",
+    "warn_ai_incomplete":
+        "Design not produced: essential brief fields are missing.",
     "warn_ai_codes_verify":
         "Library summaries are metadata-level guidance flagged for licensed verification — confirm against the licensed standard/code edition before professional use.",
-    "warn_ai_no_match": "No library match — the assistant does not invent code text.",
+    "warn_ai_no_match":
+        "No library match — the assistant does not invent code text.",
     "warn_ai_project_no_answer":
         "No stored result answers this question — nothing was invented.",
     "warn_ai_guard":
@@ -2301,7 +2361,8 @@ class AppStrings {
     // Phase 13 — 3D & photometry
     "phase13_badge": "Phase 13",
     "lighting_photometry": "Import IES/LDT photometry",
-    "lighting_photometry_desc": "Real manufacturer photometric files instead of typical data",
+    "lighting_photometry_desc":
+        "Real manufacturer photometric files instead of typical data",
     "lighting_daylight": "Daylighting",
     "lighting_daylight_desc": "Daylight factor DF and lighting energy LENI",
     "view_heatmap": "Heatmap",
@@ -2310,8 +2371,10 @@ class AppStrings {
     "room3d_title": "3D room view",
     "room3d_hint": "Drag to rotate, pinch to zoom",
     "room3d_reset": "Reset view",
-    "room3d_walls_note": "Visible walls show direct vertical illuminance (lx) on the same colour scale",
-    "room3d_workplane_note": "Colours are on the workplane; ceiling markers are the luminaires",
+    "room3d_walls_note":
+        "Visible walls show direct vertical illuminance (lx) on the same colour scale",
+    "room3d_workplane_note":
+        "Colours are on the workplane; ceiling markers are the luminaires",
     "isolux_title": "Isolux contours (lx)",
     "photometry_import": "Import IES/LDT",
     "photometry_paste_hint": "Paste the IES or LDT file content here…",
@@ -2333,7 +2396,8 @@ class AppStrings {
     "photometry_lamp_lumens": "Lamp lumens",
     "photometry_input_watts": "Input watts in file",
     "photometry_watts_override": "Input watts (W) — manual correction",
-    "photometry_watts_hint": "The file has no valid input watts — enter the watts before saving.",
+    "photometry_watts_hint":
+        "The file has no valid input watts — enter the watts before saving.",
     "photometry_lorl": "Light output ratio LORL",
     "photometry_i0": "Intensity at 0° I(0)",
     "photometry_source_file": "Source file",
@@ -2951,9 +3015,11 @@ class AppStrings {
     // Phase 8 — BOQ & reports
     "phase8_badge": "Phase 8",
     "boq_title": "BOQ & Reports",
-    "boq_hub_sub": "Quantity takeoff from saved project calculations, priced BOQ in EGP, cable schedule, and a combined report pack",
+    "boq_hub_sub":
+        "Quantity takeoff from saved project calculations, priced BOQ in EGP, cable schedule, and a combined report pack",
     "boq_pick_project": "Pick a project",
-    "boq_no_projects": "No projects yet — create a project and save calculations in it first",
+    "boq_no_projects":
+        "No projects yet — create a project and save calculations in it first",
     "boq_no_calculations": "This project has no saved calculations yet",
     "boq_takeoff": "Bill of quantities (BOQ)",
     "boq_cable_schedule": "Cable schedule",
@@ -2979,7 +3045,8 @@ class AppStrings {
     "boq_export_pdf": "Export PDF",
     "boq_export_csv": "Export CSV",
     "boq_csv_copied": "CSV copied — paste it into a file or spreadsheet",
-    "boq_rates_note": "Seed rates are Egyptian market budget estimates only — update them with current supplier prices before tender or purchase",
+    "boq_rates_note":
+        "Seed rates are Egyptian market budget estimates only — update them with current supplier prices before tender or purchase",
     "boq_from": "From",
     "boq_to": "To",
     "boq_cable_type": "Type",
@@ -2993,7 +3060,8 @@ class AppStrings {
     "phase9_badge": "Phase 9",
     "phase14_badge": "Phase 14",
     "drawing_title": "Drawing Studio",
-    "drawing_hub_sub": "Professional drawing studio: walls, doors, windows, dimensions and layers, luminaire catalog with live lighting results, 3D view, PDF/DXF export",
+    "drawing_hub_sub":
+        "Professional drawing studio: walls, doors, windows, dimensions and layers, luminaire catalog with live lighting results, 3D view, PDF/DXF export",
     "drawing_new_plan": "New plan",
     "drawing_sample_plan": "Sample plan",
     "drawing_no_plans": "No plans yet — create one or try the sample plan",
@@ -3034,7 +3102,8 @@ class AppStrings {
     "drawing_errors": "Errors",
     "drawing_warnings": "Warnings",
     "drawing_routed_total": "Total routed cable length",
-    "drawing_tap_hint": "Tap the plan to place the selected device; drag devices to move them",
+    "drawing_tap_hint":
+        "Tap the plan to place the selected device; drag devices to move them",
     "drawing_room": "Room",
     "drawing_luminaire": "Luminaire",
     "drawing_detector_type": "Detector type",
@@ -3082,7 +3151,8 @@ class AppStrings {
         "Drawing Studio plans are design-assist layouts, not issued-for-construction drawings — verify dimensions, positions, routed lengths and criteria against the architectural drawings and licensed codes before installation or ordering.",
     "warn_drawing_unrouted":
         "Some devices have no circuit assignment and were not routed — assign them to circuits before using the lengths.",
-    "warn_drawing_empty_circuit": "Some circuits have no devices placed on them.",
+    "warn_drawing_empty_circuit":
+        "Some circuits have no devices placed on them.",
     "warn_drawing_circuit_loaded":
         "A circuit load is above 80% of its breaker rating — check continuous-load and spare-capacity practice.",
     "st_measured_mohm": "Measured resistance (MOhm)",
@@ -3307,18 +3377,24 @@ class AppStrings {
     "ob_start": "Start",
     "ob_load_sample": "Load sample project",
     "ob1_title": "Electro Engineer",
-    "ob1_body": "A complete electrical design assistant on your phone: lighting, panels, cables and protection, power distribution, fire and ELV, site testing, BOQs and drawings — Arabic and English, fully offline.",
+    "ob1_body":
+        "A complete electrical design assistant on your phone: lighting, panels, cables and protection, power distribution, fire and ELV, site testing, BOQs and drawings — Arabic and English, fully offline.",
     "ob2_title": "Elsewedy Egyptian reference",
-    "ob2_body": "Cable calculations use the Elsewedy catalogue as the approved default reference, and every result cites the catalogue page. The IEC reference stays available as an alternative.",
+    "ob2_body":
+        "Cable calculations use the Elsewedy catalogue as the approved default reference, and every result cites the catalogue page. The IEC reference stays available as an alternative.",
     "ob3_title": "AI Engineer",
-    "ob3_body": "Describe the space and loads in plain language and the AI Engineer produces a full design: lighting, panel, cables, BOQ and a plan. Every number comes from a calculator with a code reference — nothing is invented.",
+    "ob3_body":
+        "Describe the space and loads in plain language and the AI Engineer produces a full design: lighting, panel, cables, BOQ and a plan. Every number comes from a calculator with a code reference — nothing is invented.",
     "ob4_title": "Drawing Studio",
-    "ob4_body": "Draw the floor plan, place luminaires, detectors and panels, and the app derives cable lengths and quantities from the drawing and exports PDF and DXF for AutoCAD.",
+    "ob4_body":
+        "Draw the floor plan, place luminaires, detectors and panels, and the app derives cable lengths and quantities from the drawing and exports PDF and DXF for AutoCAD.",
     "ob5_title": "Important notice",
-    "ob5_body": "Results are design assistance, not construction approval. Some tables and guidance values still await the responsible engineer's review against licensed codes. You can see the sign-off status transparently under Verification status in Profile.",
+    "ob5_body":
+        "Results are design assistance, not construction approval. Some tables and guidance values still await the responsible engineer's review against licensed codes. You can see the sign-off status transparently under Verification status in Profile.",
     "ob_sample_loaded": "Sample project loaded — find it in Projects",
     "ver_title": "Verification & sign-off status",
-    "ver_subtitle": "Tables and values awaiting the responsible engineer's licensed review",
+    "ver_subtitle":
+        "Tables and values awaiting the responsible engineer's licensed review",
     "ver_signed": "Signed",
     "ver_open": "Open",
     "ver_blocking": "Release-blocking",
@@ -3328,7 +3404,8 @@ class AppStrings {
     "ver_section": "Section",
     "ver_check": "What to check",
     "ver_where": "Data location",
-    "ver_gate_note": "While rows 1-10 stay open, linked results remain preliminary/educational. The Elsewedy reference (rows 39-46) was signed by Mohamed on 2026-12-04 — manufacturer-data approval, not Egyptian Code compliance.",
+    "ver_gate_note":
+        "While rows 1-10 stay open, linked results remain preliminary/educational. The Elsewedy reference (rows 39-46) was signed by Mohamed on 2026-12-04 — manufacturer-data approval, not Egyptian Code compliance.",
     "ver_signed_on": "Signed on",
     "val_total_rows": "Sign-off rows",
     "val_signed_rows": "Signed rows",
@@ -3337,10 +3414,13 @@ class AppStrings {
     "val_high_open": "High-priority rows open",
     "val_signed_pct": "Signed share",
     "val_release_gate": "Release gate (1=open)",
-    "warn_verification_blocking": "Release-blocking sign-off rows (1-10) are still open — linked results stay preliminary until checked against licensed codes.",
-    "warn_verification_open": "Some sign-off rows are open — see Verification status for what still awaits the responsible engineer's review.",
+    "warn_verification_blocking":
+        "Release-blocking sign-off rows (1-10) are still open — linked results stay preliminary until checked against licensed codes.",
+    "warn_verification_open":
+        "Some sign-off rows are open — see Verification status for what still awaits the responsible engineer's review.",
     "err_title": "Something went wrong",
-    "err_body": "The app hit an unexpected error. Your saved data is safe. You can copy the error details for support, or go back home.",
+    "err_body":
+        "The app hit an unexpected error. Your saved data is safe. You can copy the error details for support, or go back home.",
     "err_copy": "Copy details",
     "err_copied": "Error details copied",
     "err_home": "Back to home",
@@ -3358,9 +3438,11 @@ class AppStrings {
     "sample_project_client": "Demo project",
     "sample_project_site": "Admin office",
     "empty_projects_title": "No projects yet",
-    "empty_projects_body": "Start a new project, or load the ready-made sample project to see how the app works.",
+    "empty_projects_body":
+        "Start a new project, or load the ready-made sample project to see how the app works.",
     "empty_recent_title": "No calculations yet",
-    "empty_recent_body": "Any calculator you use will appear here. Try the AI Engineer or load the sample project.",
+    "empty_recent_body":
+        "Any calculator you use will appear here. Try the AI Engineer or load the sample project.",
     "about_version": "App version",
     // Phase 14 — CAD workspace
     "cad_group_file": "File",
@@ -3391,6 +3473,20 @@ class AppStrings {
     "cad_snap": "Snap",
     "cad_print_frame": "A4 print frame",
     "cad_zoom_fit": "Zoom fit",
+    "cad_shortcuts": "Keyboard shortcuts",
+    "cad_shortcuts_title": "Keyboard & mouse shortcuts",
+    "cad_sc_undo": "Undo",
+    "cad_sc_redo": "Redo",
+    "cad_sc_save": "Save to project",
+    "cad_sc_delete": "Delete selection",
+    "cad_sc_duplicate": "Duplicate selection",
+    "cad_sc_nudge": "Nudge selection by grid step",
+    "cad_sc_nudge_fast": "Nudge selection by 1 m",
+    "cad_sc_escape": "Cancel current tool / clear selection",
+    "cad_sc_zoom": "Zoom in / out around viewport center",
+    "cad_sc_fit": "Fit to view",
+    "cad_sc_pan": "Pan view (right- or middle-drag)",
+    "cad_sc_wheel": "Zoom around the mouse pointer",
     "cad_finish_wall": "Finish wall",
     "cad_cancel_wall": "Cancel",
     "cad_layers": "Layers",
@@ -3407,10 +3503,13 @@ class AppStrings {
     "cad_layer_labels": "Labels",
     "cad_layer_circuits": "Circuits",
     "cad_layer_background": "Background",
-    "cad_hint_select": "Tap an object to select it; drag a box to select several",
-    "cad_hint_move": "Drag an object to move it; drag empty space to pan the view",
+    "cad_hint_select":
+        "Tap an object to select it; drag a box to select several",
+    "cad_hint_move":
+        "Drag an object to move it; drag empty space to pan the view",
     "cad_hint_wall": "Tap wall points one by one, then press Finish wall",
-    "cad_hint_wall_started": "Keep tapping wall points — closing the loop creates a room",
+    "cad_hint_wall_started":
+        "Keep tapping wall points — closing the loop creates a room",
     "cad_hint_room": "Drag a rectangle to draw a new room",
     "cad_hint_door": "Tap a room wall to place a door",
     "cad_hint_window": "Tap a room wall to place a window",
@@ -3421,12 +3520,15 @@ class AppStrings {
     "cad_hint_place_panel": "Tap to place a distribution panel",
     "cad_hint_copy": "Tap an object to duplicate it offset by 0.5 m",
     "cad_hint_rotate": "Each tap rotates the object by 15 degrees",
-    "cad_hint_mirror": "Tap an object to mirror it across a vertical axis through its center",
+    "cad_hint_mirror":
+        "Tap an object to mirror it across a vertical axis through its center",
     "cad_hint_delete": "Tap an object to delete it",
     "cad_hint_array": "Pick a luminaire and room to build an array",
     "cad_hint_locked": "That layer is locked — the object cannot be edited",
-    "cad_hint_opening_rect_only": "Doors and windows go on rectangular room walls only",
-    "cad_hint_opening_edge": "Tap close to a room wall so the opening lands on it",
+    "cad_hint_opening_rect_only":
+        "Doors and windows go on rectangular room walls only",
+    "cad_hint_opening_edge":
+        "Tap close to a room wall so the opening lands on it",
     "cad_hint_place_outside": "Devices must be placed inside a room",
     "cad_prop_x": "X (m)",
     "cad_prop_y": "Y (m)",
@@ -3457,7 +3559,8 @@ class AppStrings {
     "cad_dim_aligned": "Aligned",
     "cad_dim_linear_x": "Linear X",
     "cad_dim_linear_y": "Linear Y",
-    "cad_no_selection": "Nothing selected — tap an object on the plan or in the object tree",
+    "cad_no_selection":
+        "Nothing selected — tap an object on the plan or in the object tree",
     "cad_multi_selected": "objects selected",
     "cad_bulk_move": "Move all +0.5 m",
     "cad_bulk_rotate": "Rotate all 15°",
@@ -3478,8 +3581,10 @@ class AppStrings {
     "cad_live_limit": "limit",
     "cad_live_pass": "Pass",
     "cad_live_fail": "Fail",
-    "cad_live_no_luminaires": "Place luminaires in the room to run live calculations",
-    "cad_leni_fd1_note": "LENI from installed power with daylight factor F_D=1 (no windows)",
+    "cad_live_no_luminaires":
+        "Place luminaires in the room to run live calculations",
+    "cad_leni_fd1_note":
+        "LENI from installed power with daylight factor F_D=1 (no windows)",
     "cad_catalog_title": "Luminaire catalog",
     "cad_catalog_efficacy": "lm/W",
     "cad_catalog_place_hint": "Tap a luminaire, then tap its place in the room",
@@ -3503,7 +3608,8 @@ class AppStrings {
     "cad_wall_room_created": "Wall loop closed — a new room was created",
     "cad_wall_created": "Wall added",
     "cad_room_created": "Room added",
-    "cad_3d_no_luminaires": "This room has no luminaires — place some first for the 3D view",
+    "cad_3d_no_luminaires":
+        "This room has no luminaires — place some first for the 3D view",
     "cad_panels_toggle": "Layers & objects",
     "cad_inspector_toggle": "Properties",
     "cad_north": "N",

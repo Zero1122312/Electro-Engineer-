@@ -97,6 +97,10 @@ project) so screens show realistic data. Feature graphic:
   `icon-foreground-432.png`.
 - Feature graphic: 1024×500 (see above).
 - Screenshots: 8 phone (above); optional 7"/10" tablet sets later.
+- Desktop (Windows/Linux, app 1.2.0+4): same listing copy applies;
+  capture 3–4 wide screenshots (Drawing Studio three-pane, 3D
+  realistic, dashboard with navigation rail) at 1440×900 for the
+  Microsoft Store / website later. See `docs/DESKTOP_BUILD.md`.
 - Promo video: optional, post-launch backlog.
 
 ## 5. Privacy policy (template text)
