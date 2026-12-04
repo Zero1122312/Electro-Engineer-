@@ -1,5 +1,6 @@
 import "dart:math";
 import "calc_result.dart";
+import "clause_links.dart";
 import "constants.dart";
 
 CalcResult calculateLighting({
@@ -127,6 +128,7 @@ CalcResult calculateLighting({
       "CIE / IES lumen method",
       "Egyptian Code / SBC 601 lighting levels (verify adopted edition)",
     ],
+    clauseRefs: clauseRefsFor("lighting"),
     ok: ok,
   );
 }

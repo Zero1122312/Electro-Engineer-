@@ -1,4 +1,4 @@
-import "package:flutter/material.dart";
+import "package:material_ui/material_ui.dart";
 import "package:flutter_riverpod/flutter_riverpod.dart";
 import "package:intl/intl.dart" hide TextDirection;
 import "../../core/l10n/app_strings.dart";
@@ -7,6 +7,8 @@ import "../calculators/cable_sizing_screen.dart";
 import "../calculators/lighting_screen.dart";
 import "../calculators/load_schedule_screen.dart";
 import "../calculators/widgets/result_view.dart";
+import "../codes/codes_screen.dart";
+import "../projects/projects_screen.dart";
 import "../tools/tools_screen.dart";
 
 class _Module {
@@ -17,7 +19,7 @@ class _Module {
 }
 
 const _modules = <_Module>[
-  _Module("mod_codes", Icons.menu_book, false),
+  _Module("mod_codes", Icons.menu_book, true),
   _Module("mod_lighting", Icons.lightbulb_outline, true),
   _Module("mod_power", Icons.electrical_services, true),
   _Module("mod_cable", Icons.cable, true),
@@ -28,7 +30,7 @@ const _modules = <_Module>[
   _Module("mod_drawing", Icons.draw_outlined, false),
   _Module("mod_fire", Icons.fire_extinguisher_outlined, false),
   _Module("mod_site", Icons.construction, false),
-  _Module("mod_project", Icons.folder_outlined, false),
+  _Module("mod_project", Icons.folder_outlined, true),
 ];
 
 class DashboardScreen extends ConsumerWidget {
@@ -38,6 +40,12 @@ class DashboardScreen extends ConsumerWidget {
   void _openModule(BuildContext context, AppStrings s, _Module m) {
     Widget? screen;
     switch (m.key) {
+      case "mod_codes":
+        screen = const CodesScreen();
+        break;
+      case "mod_project":
+        screen = const ProjectsScreen();
+        break;
       case "mod_cable":
         screen = const CableSizingScreen();
         break;
@@ -136,7 +144,11 @@ class DashboardScreen extends ConsumerWidget {
                           Padding(
                             padding: const EdgeInsets.only(top: 4),
                             child: Chip(
-                              label: Text(s.t("phase1_badge"),
+                              label: Text(
+                                  s.t(m.key == "mod_codes" ||
+                                          m.key == "mod_project"
+                                      ? "phase2_badge"
+                                      : "phase1_badge"),
                                   style: const TextStyle(fontSize: 10)),
                               visualDensity: VisualDensity.compact,
                               padding: EdgeInsets.zero,

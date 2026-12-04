@@ -184,3 +184,41 @@ Applies to any external release (beta or store). **Nothing publishes without Moh
 - **Engineering owner:** calculation rules, standards verification, vector hand-checks (Mohamed in Phase 1; specialist reviewer added before professional release).
 - **Technical owner:** architecture, CI, security, releases (Mohamed or delegated engineer).
 - Changes to ENGINEERING_RULES.md, PRD scope (§5), or this roadmap's gates require Mohamed's approval and a version bump in the affected document. Progress is tracked against §3.2 steps and §3.3 done-criteria; status reports cite CI/QA evidence, not estimates.
+
+---
+
+## 9. Phase 2 Status Update (2026-12-04)
+
+Phase 2 (Knowledge Core) implementation started in parallel with the
+Phase 1 build stabilisation, at Mohamed's direction. Delivered in this
+increment (details in `PHASE2_REPORT.md`):
+
+- **Codes Library foundation:** standards/editions/clauses data model
+  (`knowledge_core/`), seed dataset (9 standards, 19 clauses: IEC 60364
+  parts 1/4-41/4-43/5-52/5-53/5-54, EN 12464-1, Egyptian Code and
+  SBC 401 at topic level), AR/EN keyword search with country/topic/
+  status/verification/calculator filters, and calculator↔clause linking
+  (every calculator result now carries `clause_refs`). Metadata +
+  originally-written summaries only; all clause detail remains flagged
+  `needs_licensed_verification` until licensed review.
+- **Saved-projects local model:** Project entity (jurisdiction +
+  pinned standard edition + calculations) with repository interface;
+  Phase 2 persistence is SharedPreferences JSON (no new dependencies
+  during build stabilisation); SQLite/drift migration is the documented
+  next step. Projects UI replaces the placeholder; results can be saved
+  into projects.
+- **Backend skeleton:** FastAPI (`backend/`) — health, standards read
+  API, projects CRUD (SQLite), calculation API reusing the Python
+  engine, OpenAPI docs, pytest coverage. Auth/PostgreSQL/sync remain
+  the gated next backend step (§4.2 entry gates unchanged).
+- **Licensed-table verification pack:** `docs/TABLE_VERIFICATION.md`
+  enumerates every Phase 1 table/guidance value with its verification
+  target and a sign-off checklist for Mohamed as engineering reviewer.
+  It also flags a doc↔engine ampacity discrepancy (§3.4 vs
+  `units.py`) to resolve during verification.
+
+Phase 2 done-criteria (§4.3) status: standards search returns only
+metadata/summaries with edition stamps ✓; project CRUD tested ✓
+(local + API); auth/roles and lossless sync NOT yet — they remain
+behind the §4.2 entry gates (hosting/privacy decisions). Offline
+Phase 1 flows unchanged ✓.

@@ -1,8 +1,10 @@
-import "package:flutter/material.dart";
+import "package:material_ui/material_ui.dart";
 import "package:flutter_riverpod/flutter_riverpod.dart";
 import "../../../core/calc/calc_result.dart";
 import "../../../core/l10n/app_strings.dart";
 import "../../../core/storage/saved_results_provider.dart";
+import "../../codes/clause_detail_screen.dart";
+import "../../projects/save_to_project_button.dart";
 import "../pdf_export.dart";
 
 /// Human labels + units for result value keys.
@@ -123,7 +125,33 @@ class ResultView extends ConsumerWidget {
                   padding: const EdgeInsets.symmetric(vertical: 2),
                   child: Text("• $r"),
                 )),
+            // Phase 2: linked Codes Library clauses.
+            if (result.clauseRefs.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text(s.t("clause_refs"), style: theme.textTheme.titleMedium),
+              const SizedBox(height: 4),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final ref_ in result.clauseRefs)
+                    ActionChip(
+                      avatar: const Icon(Icons.menu_book_outlined, size: 16),
+                      label: Text(ref_.refLabel,
+                          textDirection: TextDirection.ltr),
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              ClauseByIdScreen(clauseId: ref_.clauseId),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
             const SizedBox(height: 16),
+            SaveToProjectButton(result: result, title: title),
+            const SizedBox(height: 8),
             Row(
               children: [
                 Expanded(

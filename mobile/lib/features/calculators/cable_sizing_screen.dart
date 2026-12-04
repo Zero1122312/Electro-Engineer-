@@ -1,4 +1,4 @@
-import "package:flutter/material.dart";
+import "package:material_ui/material_ui.dart";
 import "package:flutter_riverpod/flutter_riverpod.dart";
 import "../../core/calc/cable_sizing.dart";
 import "../../core/calc/calc_result.dart";
@@ -112,7 +112,7 @@ class _CableSizingScreenState extends ConsumerState<CableSizingScreen> {
                   controller: _current,
                   validator: (v) => _num(v, s)),
             DropdownButtonFormField<int>(
-              value: _phases,
+              initialValue: _phases,
               decoration: InputDecoration(
                   labelText: s.t("phases"), border: const OutlineInputBorder()),
               items: [
@@ -132,7 +132,7 @@ class _CableSizingScreenState extends ConsumerState<CableSizingScreen> {
                 controller: _pf,
                 validator: (v) => _num(v, s)),
             DropdownButtonFormField<String>(
-              value: _material,
+              initialValue: _material,
               decoration: InputDecoration(
                   labelText: s.t("material"),
                   border: const OutlineInputBorder()),
@@ -144,7 +144,7 @@ class _CableSizingScreenState extends ConsumerState<CableSizingScreen> {
             ),
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
-              value: _insulation,
+              initialValue: _insulation,
               decoration: InputDecoration(
                   labelText: s.t("insulation"),
                   border: const OutlineInputBorder()),

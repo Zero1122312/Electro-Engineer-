@@ -17,6 +17,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from .clause_links import clause_refs_for
 from .result import CalculationResult
 from .units import (
     ALPHA_PER_C,
@@ -215,5 +216,6 @@ def voltage_drop(
             "IEC 60364-5-52, Annex G (voltage drop) — verify against licensed current edition",
             "Egyptian Code for electrical installations — verify current edition and applicable voltage-drop limits",
         ],
+        clause_refs=clause_refs_for("voltage_drop"),
         ok=ok,
     )

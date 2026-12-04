@@ -24,6 +24,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from .clause_links import clause_refs_for
 from .result import CalculationResult
 from .units import (
     AMPACITY_DISCLAIMER,
@@ -255,6 +256,7 @@ def size_cable(
             assumptions=assumptions,
             warnings=warnings,
             references=references,
+            clause_refs=clause_refs_for("size_cable"),
             ok=ok,
         )
 

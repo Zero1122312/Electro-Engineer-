@@ -1,4 +1,4 @@
-import "package:flutter/material.dart";
+import "package:material_ui/material_ui.dart";
 import "package:flutter_riverpod/flutter_riverpod.dart";
 import "../../core/calc/calc_result.dart";
 import "../../core/calc/constants.dart";
@@ -88,7 +88,7 @@ class _VoltageDropScreenState extends ConsumerState<VoltageDropScreen> {
                 controller: _length,
                 validator: (v) => _num(v, s)),
             DropdownButtonFormField<double>(
-              value: _size,
+              initialValue: _size,
               decoration: InputDecoration(
                   labelText: s.t("cable_size"),
                   border: const OutlineInputBorder()),
@@ -102,7 +102,7 @@ class _VoltageDropScreenState extends ConsumerState<VoltageDropScreen> {
             ),
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
-              value: _material,
+              initialValue: _material,
               decoration: InputDecoration(
                   labelText: s.t("material"),
                   border: const OutlineInputBorder()),
@@ -114,7 +114,7 @@ class _VoltageDropScreenState extends ConsumerState<VoltageDropScreen> {
             ),
             const SizedBox(height: 8),
             DropdownButtonFormField<int>(
-              value: _phases,
+              initialValue: _phases,
               decoration: InputDecoration(
                   labelText: s.t("phases"), border: const OutlineInputBorder()),
               items: [

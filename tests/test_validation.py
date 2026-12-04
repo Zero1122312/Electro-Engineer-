@@ -108,7 +108,7 @@ def test_result_structure_and_to_dict():
     payload = result.to_dict()
     assert set(payload) == {
         "calculator", "inputs", "values", "steps", "assumptions", "warnings",
-        "references", "ok", "engine_version", "created_at",
+        "references", "clause_refs", "ok", "engine_version", "created_at",
     }
     json.dumps(payload)  # must be JSON-serialisable for storage / Dart mirror
 

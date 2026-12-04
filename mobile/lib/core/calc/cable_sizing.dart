@@ -1,5 +1,6 @@
 import "dart:math";
 import "calc_result.dart";
+import "clause_links.dart";
 import "constants.dart";
 import "voltage_drop.dart";
 
@@ -122,6 +123,7 @@ CalcResult calculateCableSizing({
       assumptions: _assumptions(material, insulation),
       warningKeys: warnings,
       references: _refs(),
+      clauseRefs: clauseRefsFor("cable_sizing"),
       ok: false,
     );
   }
@@ -224,6 +226,7 @@ CalcResult calculateCableSizing({
     assumptions: _assumptions(material, insulation),
     warningKeys: warnings,
     references: _refs(),
+      clauseRefs: clauseRefsFor("cable_sizing"),
     ok: ok,
   );
 }

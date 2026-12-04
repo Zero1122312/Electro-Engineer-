@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from .clause_links import clause_refs_for
 from .result import CalculationResult
 from .units import SQRT3, smallest_breaker_at_least, smallest_transformer_at_least
 from .validation import (
@@ -305,5 +306,6 @@ def load_schedule(
             "IEC 60364-1 / Egyptian Code load-estimation practice — verify current edition and applicable demand/diversity guidance",
             "Preliminary sizing only: confirm with the project load study and utility requirements",
         ],
+        clause_refs=clause_refs_for("load_schedule"),
         ok=True,
     )

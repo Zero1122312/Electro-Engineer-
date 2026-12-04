@@ -1,5 +1,6 @@
 import "dart:math";
 import "calc_result.dart";
+import "clause_links.dart";
 import "constants.dart";
 
 double resistanceOhmPerKm(String material, double sizeMm2, double tempC) {
@@ -119,6 +120,7 @@ CalcResult calculateVoltageDrop({
       "IEC 60364-5-52 (voltage drop)",
       "Egyptian Code / SBC 401 (verify adopted edition)",
     ],
+    clauseRefs: clauseRefsFor("voltage_drop"),
     ok: ok,
   );
 }

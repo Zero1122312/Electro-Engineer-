@@ -1,6 +1,10 @@
 /// Result of a calculation. Steps are English engineering notation;
 /// warnings are stored as keys (localized in UI) with English defaults
 /// kept in [warningTextsEn] for PDF/tests fallback.
+library;
+
+import "../codes/standard_models.dart";
+
 class CalcResult {
   final String calculator;
   final Map<String, String> inputs; // label -> "value unit"
@@ -9,6 +13,9 @@ class CalcResult {
   final List<String> assumptions;
   final List<String> warningKeys;
   final List<String> references;
+
+  /// Codes Library clause references linked to this calculator (Phase 2).
+  final List<ClauseRef> clauseRefs;
   final bool ok;
 
   const CalcResult({
@@ -19,6 +26,7 @@ class CalcResult {
     required this.assumptions,
     required this.warningKeys,
     required this.references,
+    this.clauseRefs = const [],
     required this.ok,
   });
 
@@ -30,6 +38,7 @@ class CalcResult {
         "assumptions": assumptions,
         "warningKeys": warningKeys,
         "references": references,
+        "clauseRefs": clauseRefs.map((c) => c.toJson()).toList(),
         "ok": ok,
       };
 
@@ -44,6 +53,10 @@ class CalcResult {
         assumptions: List<String>.from(j["assumptions"] as List? ?? []),
         warningKeys: List<String>.from(j["warningKeys"] as List? ?? []),
         references: List<String>.from(j["references"] as List? ?? []),
+        clauseRefs: (j["clauseRefs"] as List? ?? [])
+            .map((e) =>
+                ClauseRef.fromJson(Map<String, dynamic>.from(e as Map)))
+            .toList(),
         ok: j["ok"] as bool? ?? true,
       );
 }

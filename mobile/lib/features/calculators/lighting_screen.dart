@@ -1,4 +1,4 @@
-import "package:flutter/material.dart";
+import "package:material_ui/material_ui.dart";
 import "package:flutter_riverpod/flutter_riverpod.dart";
 import "../../core/calc/calc_result.dart";
 import "../../core/calc/lighting.dart";
@@ -121,7 +121,7 @@ class _LightingScreenState extends ConsumerState<LightingScreen> {
                 controller: _mf,
                 validator: (v) => _num(v, s)),
             DropdownButtonFormField<String>(
-              value: _refl,
+              initialValue: _refl,
               decoration: InputDecoration(
                   labelText: s.t("reflectance"),
                   border: const OutlineInputBorder()),

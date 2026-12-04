@@ -35,6 +35,9 @@ class CalculationResult:
         warnings: Non-fatal engineering warnings (limits exceeded, guidance
             ranges, typical-data disclaimers, ...).
         references: Standards / method references for the calculation.
+        clause_refs: Codes Library clause references linked to this
+            calculator (Phase 2); each entry is a dict with ``clause_id``,
+            ``standard_id``, ``ref_label`` and ``topic``.
         ok: ``True`` when the calculation completed and all engineering
             checks passed; ``False`` when a check failed (the result still
             carries the computed values and explanatory warnings).
@@ -49,6 +52,7 @@ class CalculationResult:
     assumptions: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     references: list[str] = field(default_factory=list)
+    clause_refs: list[dict[str, Any]] = field(default_factory=list)
     ok: bool = True
     engine_version: str = ENGINE_VERSION
     created_at: str = field(default_factory=_utc_now_iso)
@@ -63,6 +67,7 @@ class CalculationResult:
             "assumptions": list(self.assumptions),
             "warnings": list(self.warnings),
             "references": list(self.references),
+            "clause_refs": copy.deepcopy(self.clause_refs),
             "ok": self.ok,
             "engine_version": self.engine_version,
             "created_at": self.created_at,

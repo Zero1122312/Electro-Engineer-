@@ -18,6 +18,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from .clause_links import clause_refs_for
 from .result import CalculationResult
 from .units import REFLECTANCE_SETS, UF_DISCLAIMER, utilisation_factor
 from .validation import (
@@ -239,5 +240,6 @@ def lumen_method(
             "EN 12464-1 (lighting of work places) for target illuminance guidance — verify applicability and current edition",
             "Manufacturer photometry (IES/LDT) required for detailed design verification",
         ],
+        clause_refs=clause_refs_for("lumen_method"),
         ok=True,
     )

@@ -15,19 +15,19 @@ const List<double> standardTransformers = [
   25, 50, 75, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600, 2000, 2500
 ];
 
-const Map<double, double> ampCuPvc = {
+final Map<double, double> ampCuPvc = {
   1.5: 15.5, 2.5: 21, 4: 28, 6: 36, 10: 50, 16: 66, 25: 83, 35: 103,
   50: 125, 70: 160, 95: 194, 120: 220, 150: 250, 185: 280, 240: 330, 300: 380,
 };
-const Map<double, double> ampCuXlpe = {
+final Map<double, double> ampCuXlpe = {
   1.5: 18, 2.5: 24, 4: 32, 6: 41, 10: 57, 16: 76, 25: 96, 35: 119,
   50: 144, 70: 184, 95: 223, 120: 259, 150: 294, 185: 341, 240: 403, 300: 461,
 };
-const Map<double, double> ampAlPvc = {
+final Map<double, double> ampAlPvc = {
   16: 51, 25: 65, 35: 81, 50: 98, 70: 125, 95: 152, 120: 172, 150: 196,
   185: 219, 240: 258, 300: 297,
 };
-const Map<double, double> ampAlXlpe = {
+final Map<double, double> ampAlXlpe = {
   16: 60, 25: 76, 35: 94, 50: 114, 70: 146, 95: 176, 120: 205, 150: 233,
   185: 268, 240: 317, 300: 363,
 };
@@ -86,7 +86,7 @@ double? nextTransformer(double kva) {
 }
 
 /// UF tables keyed by reflectance set id.
-const Map<String, Map<double, double>> ufTables = {
+final Map<String, Map<double, double>> ufTables = {
   "70/50/20": {
     0.6: 0.37, 0.8: 0.46, 1.0: 0.52, 1.25: 0.58, 1.5: 0.63,
     2.0: 0.70, 2.5: 0.75, 3.0: 0.79, 4.0: 0.84, 5.0: 0.87,

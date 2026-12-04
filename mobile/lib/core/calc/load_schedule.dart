@@ -1,5 +1,6 @@
 import "dart:math";
 import "calc_result.dart";
+import "clause_links.dart";
 import "constants.dart";
 
 class LoadItem {
@@ -179,6 +180,7 @@ CalcResult calculateLoadSchedule({
       "IEC 60364 / Egyptian Code load estimation (verify adopted edition)",
       "SBC 401 (verify adopted edition)",
     ],
+    clauseRefs: clauseRefsFor("load_schedule"),
     ok: imbalance <= 15,
   );
 }

@@ -1,4 +1,4 @@
-import "package:flutter/material.dart";
+import "package:material_ui/material_ui.dart";
 import "package:flutter_riverpod/flutter_riverpod.dart";
 import "../../core/calc/calc_result.dart";
 import "../../core/calc/load_schedule.dart";
@@ -167,7 +167,7 @@ class _LoadScheduleScreenState extends ConsumerState<LoadScheduleScreen> {
                         ],
                       ),
                       DropdownButtonFormField<int>(
-                        value: r.phases,
+                        initialValue: r.phases,
                         decoration: InputDecoration(
                             labelText: s.t("phases"),
                             border: const OutlineInputBorder()),
@@ -183,7 +183,7 @@ class _LoadScheduleScreenState extends ConsumerState<LoadScheduleScreen> {
                       if (r.phases == 1) ...[
                         const SizedBox(height: 8),
                         DropdownButtonFormField<String?>(
-                          value: r.phase,
+                          initialValue: r.phase,
                           decoration: InputDecoration(
                               labelText: s.t("phase_assign"),
                               border: const OutlineInputBorder()),
