@@ -1,11 +1,10 @@
 name: electro_engineer
-description: "Electro Engineer — electrical engineering assistant for Egypt and Saudi Arabia (Phase 1)."
+description: "Electro Engineer - electrical engineering assistant for Egypt and Saudi Arabia (Phase 1)."
 publish_to: 'none'
 version: 1.0.0+1
 
 environment:
   sdk: ^3.5.0
-  flutter: ">=3.24.0"
 
 dependencies:
   flutter:
