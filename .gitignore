@@ -1,0 +1,33 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Flutter / Dart
+mobile/.dart_tool/
+mobile/.flutter-plugins
+mobile/.flutter-plugins-dependencies
+mobile/.packages
+mobile/build/
+mobile/.pub-cache/
+mobile/.pub/
+
+# Android
+mobile/android/.gradle/
+mobile/android/local.properties
+*.keystore
+*.jks
+
+# Fonts are downloaded in CI / locally (see mobile/assets/fonts/README.md)
+mobile/assets/fonts/*.ttf
+
+# Release artifacts
+release/
+*.apk
+*.aab
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
