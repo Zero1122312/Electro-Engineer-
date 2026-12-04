@@ -8,6 +8,14 @@ const Map<String, List<ClauseRef>> clauseLinksByCalculator = {
     ClauseRef(clauseId: "en60839:power", standardId: "en-60839-11", refLabel: "EN 60839-11 (access power)", topic: "access-control"),
     ClauseRef(clauseId: "eg-code:elv", standardId: "eg-code", refLabel: "الكود المصري — التيار الخفيف", topic: "elv"),
   ],
+  "ai_design_package": [
+    ClauseRef(clauseId: "iec60364-5-52:523", standardId: "iec-60364-5-52", refLabel: "IEC 60364-5-52 §523", topic: "cables"),
+    ClauseRef(clauseId: "iec60364-4-43:433", standardId: "iec-60364-4-43", refLabel: "IEC 60364-4-43 §433", topic: "protection"),
+    ClauseRef(clauseId: "iec60364-4-41:411", standardId: "iec-60364-4-41", refLabel: "IEC 60364-4-41 §411", topic: "shock-protection"),
+    ClauseRef(clauseId: "en12464-1:illuminance", standardId: "en-12464-1", refLabel: "EN 12464-1 (illuminance requirements)", topic: "lighting"),
+    ClauseRef(clauseId: "eg-code:protection", standardId: "eg-code", refLabel: "الكود المصري — الحماية", topic: "protection"),
+    ClauseRef(clauseId: "en5414:detector-siting", standardId: "en-54-14", refLabel: "EN 54-14 (detector siting)", topic: "fire-alarm"),
+  ],
   "cable_sizing": [
     ClauseRef(clauseId: "iec60364-5-52:521", standardId: "iec-60364-5-52", refLabel: "IEC 60364-5-52 §521", topic: "wiring-systems"),
     ClauseRef(clauseId: "iec60364-5-52:523", standardId: "iec-60364-5-52", refLabel: "IEC 60364-5-52 §523", topic: "cables"),

@@ -52,6 +52,16 @@ from calculation_engine import (
     drawing_route_cables,
     drawing_suggest_layout,
     drawing_validate_plan,
+    ai_answer,
+    codes_qa,
+    design_package,
+    guard_numbers,
+    parse_brief_text,
+    project_qa,
+    dashboard_summary,
+    document_register,
+    progress_report,
+    project_status,
 )
 
 from ..schemas import CalculationRequest
@@ -96,6 +106,16 @@ _CALCULATORS = {
     "drawing_route": drawing_route_cables,
     "drawing_validate": drawing_validate_plan,
     "drawing_export": drawing_export,
+    "ai_parse_brief": parse_brief_text,
+    "ai_design_package": design_package,
+    "ai_codes_qa": codes_qa,
+    "ai_project_qa": project_qa,
+    "ai_answer": ai_answer,
+    "ai_number_guard": guard_numbers,
+    "pm_project_status": project_status,
+    "pm_document_register": document_register,
+    "pm_dashboard": dashboard_summary,
+    "pm_progress_report": progress_report,
 }
 
 

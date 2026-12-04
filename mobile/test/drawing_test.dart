@@ -124,8 +124,8 @@ FloorPlan failPlan() => FloorPlan(
     );
 
 void main() {
-  test("engine version is 1.8.0", () {
-    expect(engineVersion, "1.8.0");
+  test("engine version is 1.9.0", () {
+    expect(engineVersion, "1.10.0");
   });
 
   test("snapToGrid rounds half up", () {

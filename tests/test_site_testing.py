@@ -51,7 +51,7 @@ def test_insulation_pass_with_temperature_correction():
     assert r.ok
     assert r.values["corrected_resistance_mohm"] == pytest.approx(4.0)
     assert r.values["margin_ratio"] == pytest.approx(8.0)
-    assert r.engine_version == "1.8.0"
+    assert r.engine_version == "1.10.0"
     assert r.clause_refs  # IEC 60364-6 linked
 
 

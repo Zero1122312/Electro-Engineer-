@@ -1,7 +1,7 @@
 name: electro_engineer
 description: "Electro Engineer - electrical engineering assistant for Egypt and Saudi Arabia (Phase 1)."
 publish_to: 'none'
-version: 1.8.0+6
+version: 1.10.0+7
 
 environment:
   sdk: ^3.5.0

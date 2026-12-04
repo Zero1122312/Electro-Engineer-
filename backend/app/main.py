@@ -23,6 +23,7 @@ from calculation_engine import ENGINE_VERSION  # noqa: E402
 from knowledge_core import dataset_version  # noqa: E402
 
 from .routers import (  # noqa: E402
+    ai,
     boq,
     calculations,
     drawing,
@@ -39,7 +40,7 @@ from .store import LuminaireStore, ProjectStore  # noqa: E402
 
 app = FastAPI(
     title="Electro Engineer API",
-    version="0.9.0",
+    version="0.11.0",
     description=(
         "Knowledge Core backend: standards library (metadata + original "
         "summaries), projects, the shared calculation engine, the "
@@ -57,7 +58,12 @@ app = FastAPI(
         "(quantity takeoff, priced bills of quantities, cable "
         "schedules, report-pack manifests, CSV/XLSX exports) and the "
         "Phase 9 Drawing Studio API (floor-plan auto-layout, Manhattan "
-        "cable routing, plan validation, SVG/DXF exports)."
+        "cable routing, plan validation, SVG/DXF exports) and the "
+        "Phase 10 AI Engineer API (rule-based brief parser, design "
+        "pipeline, Codes Library and project Q&A, number-guarded "
+        "optional LLM chat) and the Phase 11 Project Manager API "
+        "(tasks, milestones, site progress, document register, "
+        "multi-project dashboard, progress reports)."
     ),
 )
 
@@ -76,6 +82,7 @@ app.include_router(elv.router)
 app.include_router(testing.router)
 app.include_router(boq.router)
 app.include_router(drawing.router)
+app.include_router(ai.router)
 
 
 @app.get("/health", tags=["meta"])

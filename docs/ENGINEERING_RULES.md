@@ -516,4 +516,89 @@ AutoCAD handoff — symbols are circles with text tags, not blocks.
 The app renders the A4/A3 landscape plan PDF (title block, legend,
 optional lux heatmap and validation summary) from the same model.
 
+## 13. AI Engineer (Phase 10)
+
+### 13.1 Grounding rule
+
+The AI Engineer never originates engineering numbers. Every number
+it reports is produced by a Phase 1–9 calculator or copied from a
+stored calculation result / Codes Library entry, and carries the
+`result_id` of the producing run plus that run's clause references.
+When an essential brief field is missing, the assistant returns
+questions instead of guessing. An optional backend LLM may only
+rephrase tool outputs: the number guard (§13.5) strips any sentence
+whose numbers do not appear in the tool outputs.
+
+### 13.2 Brief parser (`ai_parse_brief`)
+
+Rule-based AR/EN extraction over digit-folded, search-normalised
+text (Arabic-Indic digits supported): dimensions (`6×4`, `في`,
+`by`, length/width phrases), area, ceiling height, space type
+(SPACE_TYPES + apartment), target lux, supply (3φ/400 V or
+1φ/230 V), transformer kVA/uk, Ik, feeder length, detector
+on/off + heat, socket count, and loads from a fixed load-type
+table (AC, heater, motor, pump, fridge, washer, oven, computer,
+printer, TV) with per-type pf/demand defaults and documented
+default unit powers for computer (300 W), printer (500 W) and TV
+(150 W). Horsepower converts at 746 W/hp. Each load's power and
+phases are read from its own text segment (boundaries at load/
+socket keywords); a load is 3-phase only when the phase phrase
+sits between its keyword and its power value, so a trailing supply
+phrase is never misread as a load phase. Missing essentials
+(dimensions, space type or target lux, loads, load power) are
+returned as AR/EN questions; `ok` only when complete.
+
+### 13.3 Design pipeline (`ai_design_package`)
+
+One space per brief. Sequence: R1 fault level (transformer/
+utility, else brief Ik, else the 6 kA Phase 9 default) → R2
+lighting layout → R3 Drawing Studio suggested devices → R4
+detector layout → circuits (lighting groups ≤ 12 luminaires with
+10 A breakers; socket groups ≤ 8 at 200 W, pf 0.9, demand 0.5,
+16 A + 30 mA RCD; one switch per lighting circuit; detectors on
+the first lighting circuit; brief loads ≥ 1 kW/unit get one
+circuit per unit, smaller loads aggregate) → R5 load schedule →
+panel pass 1 on estimated lengths (Manhattan to farthest device /
+room centre + route-height riser/drop allowances) → R6 Manhattan
+routing → R7 per-circuit cable sizing (Elsewedy default;
+ampacity + VD — SC thermal/disconnection stay with the panel
+design's far-end-fault basis, not double-applied) → final size =
+max(Elsewedy, panel) → R8 final panel design on routed lengths
+with the panel engine's phase-balance suggestion applied and an
+upsize loop (≤ 3 rounds) for failed circuits → R9 plan validation
+→ R10 feeder sized at the incoming rating with a 4 mm² minimum
+(VD re-verified at the raised size; SC thermal vs upstream
+let-through I²t remains a stated verification item) → R11–R13
+BOQ takeoff, pricing and cable schedule. Validation issues map to
+bilingual fix suggestions. Package `ok` = panel ∧ validation ∧
+feeder ∧ lighting.
+
+### 13.4 Q&A layers
+
+Codes Q&A (`ai_codes_qa`): synonym-expanded (AR/EN) Phase 2
+search; answers are assembled from library summaries only, each
+citing `ref_label (standard code)` with verification status and
+linked calculators; no match returns guidance, never invented
+code text. Project Q&A (`ai_project_qa`): intent keywords
+(AR/EN, normalised) route to deterministic lookups over stored
+results — incomer, failed circuits, cable schedule, cable sizes,
+BOQ total, demand, lighting, transformer/generator/UPS/PF/
+earthing headlines, project summary; answers copy stored values
+and report sources with clause refs. Chat routing (`ai_answer`):
+project intent → project Q&A; brief-like text (dimensions, loads,
+sockets, or design hint + space type) → design package; else
+Codes Q&A.
+
+### 13.5 Number guard (`ai_number_guard`)
+
+Allowed numbers = every numeric value in the tool outputs, every
+number inside their step/summary/answer strings, and every list
+length. A number in candidate text is allowed when it matches an
+allowed value within display-rounding tolerance (0.5·10^-decimals).
+Sentences containing disallowed numbers are stripped and flagged;
+if nothing usable remains, the deterministic answer is used. The
+backend `/ai/chat` applies the guard to every LLM reply and falls
+back to the rule-based answer without a key, on LLM error, or when
+the guard leaves nothing usable.
+
 **Standing disclaimer (appears in-app and in PDFs):** Electro Engineer Phase 1 provides preliminary calculations based on standard engineering formulas and typical tabulated values. Verify all results against the licensed current editions of the applicable standards and project specifications, and obtain specialist review before construction or professional release.

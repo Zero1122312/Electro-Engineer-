@@ -504,6 +504,35 @@ releases are preliminary/educational only (Roadmap §7).
   ordering. Routed lengths are Manhattan estimates — measure final
   routes on issued drawings.
 
+### 2.34 AI Engineer pipeline guidance defaults (Phase 10)
+
+- **Current source:** design-assist rules embedded in the AI
+  pipeline (all brief-overridable, all stated in result
+  assumptions): socket load 200 W each at pf 0.9 with demand
+  factor 0.5, socket circuits ≤ 8 outlets on 16 A + 30 mA RCD,
+  lighting circuits ≤ 12 luminaires on 10 A at pf 0.95; loads of
+  1 kW+ per unit get one circuit per unit; incoming device sized
+  with spare factor 1.25 on demand current; feeder minimum size
+  4 mm² (VD re-verified at the raised size); generic-load lengths
+  estimated to the room centre with route-height allowances;
+  detectors assigned to the first lighting circuit for plan
+  routing (fire loop designed separately in Phase 6); parser
+  defaults — 746 W/hp, per-load-type pf/demand factors, computer
+  300 W / printer 500 W / TV 150 W when no power is stated;
+  default fault level 6 kA when the brief states none (Phase 9
+  default). Circuit cable sizing covers ampacity + VD with SC
+  thermal/disconnection verified by the panel design; feeder SC
+  thermal vs upstream let-through I²t is a stated verification
+  item, not computed. Every AI result carries the Phase 10
+  disclaimer (`warn_ai_assist` in the app).
+- **Verify against:** project load data and nameplates (hp
+  conversions, pf/demand defaults), the supply fault study,
+  containment/cable-fill practice, and the licensed IEC 60364 /
+  Egyptian Code criteria behind the underlying calculators
+  (§2.1–§2.33). Confirm the grouping limits, spare factor and
+  feeder minimum against company practice before adopting AI
+  packages as issued designs.
+
 ## 3. What "verified" changes in the product
 
 - Per-table: replace typical values with licensed values, keep the
@@ -573,6 +602,7 @@ releases are preliminary/educational only (Roadmap §7).
 | 52 | IEC 60364-6 / 61008 / 61557 editions confirmed + clause refs recorded | | | | |
 | 53 | BOQ seed rate library + pattern formulas + waste/contingency/VAT defaults vs current market quotations (§2.32) | | | | |
 | 54 | Drawing Studio guidance: coverage radius, socket load, route height, conduit classes, default Ik (§2.33) | | | | |
+| 55 | AI Engineer pipeline defaults: socket 200 W/demand 0.5, grouping limits, spare 1.25, feeder min 4 mm², parser pf/demand + hp defaults, SC bases (§2.34) | | | | |
 
 **Sign-off:** ______________________  **Date:** ____________
 

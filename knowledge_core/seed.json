@@ -36,7 +36,8 @@
    "applicability_ar": "تحجيم الكابلات: البحث في جداول سعة التحمل ومعاملا التصحيح للحرارة والتجميع.",
    "applicability_en": "Cable sizing: ampacity lookup and correction factors kt and kg.",
    "calculator_ids": [
-    "size_cable"
+    "size_cable",
+    "ai_design_package"
    ],
    "id": "iec60364-5-52:523",
    "keywords_ar": [
@@ -126,7 +127,8 @@
    "applicability_en": "Cable/breaker coordination in every cable-sizing result.",
    "calculator_ids": [
     "size_cable",
-    "panel_design"
+    "panel_design",
+    "ai_design_package"
    ],
    "id": "iec60364-4-43:433",
    "keywords_ar": [
@@ -192,7 +194,8 @@
    "calculator_ids": [
     "panel_design",
     "fault_level",
-    "earthing"
+    "earthing",
+    "ai_design_package"
    ],
    "id": "iec60364-4-41:411",
    "keywords_ar": [
@@ -351,7 +354,8 @@
    "calculator_ids": [
     "lumen_method",
     "lighting_point_grid",
-    "lighting_layout"
+    "lighting_layout",
+    "ai_design_package"
    ],
    "id": "en12464-1:illuminance",
    "keywords_ar": [
@@ -476,7 +480,8 @@
     "panel_design",
     "fault_level",
     "earthing",
-    "sld_generation"
+    "sld_generation",
+    "ai_design_package"
    ],
    "id": "eg-code:protection",
    "keywords_ar": [
@@ -792,7 +797,8 @@
    "applicability_ar": "حاسبة توزيع الكواشف: مسافات الشبكة والمساحة لكل كاشف والمسافات من الحوائط.",
    "applicability_en": "Detector layout calculator: grid spacing, area per detector and wall distances.",
    "calculator_ids": [
-    "detector_layout"
+    "detector_layout",
+    "ai_design_package"
    ],
    "id": "en5414:detector-siting",
    "keywords_ar": [
@@ -1354,7 +1360,7 @@
    "verification_status": "needs_licensed_verification"
   }
  ],
- "dataset_version": "phase7-seed-1",
+ "dataset_version": "phase10-seed-1",
  "notice": "Metadata and originally-written topic summaries only. No text or tables are reproduced from any standard. Entries marked needs_licensed_verification must be checked against a licensed copy before professional reliance.",
  "standards": [
   {

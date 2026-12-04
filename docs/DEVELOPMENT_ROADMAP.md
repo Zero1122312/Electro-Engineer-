@@ -574,3 +574,46 @@ errors/warnings.
   existing calculators and cited to library clauses; guided
   Q&A over saved projects; no free-form engineering numbers
   outside the engine.
+
+## 17. Phase 10 — AI Engineer (delivered 2026-12-04)
+
+- **Status:** delivered (engine 1.8.0 → 1.9.0, API 0.9.0 → 0.10.0,
+  codes dataset `phase10-seed-1`; Python 419 tests, Dart 169 tests,
+  analyze 0 errors). See `PHASE10_REPORT.md`.
+- **Delivered:** rule-based AR/EN brief parser (dimensions, space
+  type, loads with hp conversion, sockets, supply, fault data;
+  Arabic-Indic digits; missing essentials returned as questions,
+  never guessed); design pipeline orchestrator (fault level →
+  lighting layout → plan devices → detector layout → load schedule
+  → panel pass 1 → Manhattan routing → Elsewedy cable sizing →
+  final panel design with balance suggestion + upsize loop → plan
+  validation → feeder with minimum-size rule → BOQ takeoff/pricing/
+  cable schedule) returning one design package whose every number
+  traces to a result_id (R1–R13) with clause refs; Codes Library
+  Q&A (synonym-expanded search, answers assembled from library
+  summaries only, always cited); project Q&A (deterministic lookups
+  over stored results: incomer, failed circuits, cable sizes, BOQ
+  total, demand, lighting, equipment, summary); number guard that
+  strips any LLM sentence containing numbers absent from tool
+  outputs; backend `/ai/*` API with key-gated `/ai/chat` (rule-based
+  fallback without a key or on any LLM error); Flutter AI Engineer
+  chat module (AR/EN RTL, free text + brief form, design-package
+  view with plan preview, BOQ summary, per-calculator sections,
+  save-to-project, open-in-Drawing-Studio, follow-up chips),
+  fully offline. Vectors AX–BA.
+- **Limitations:** the parser covers the documented load/space
+  vocabulary — unusual phrasings fall back to missing-field
+  questions or the brief form; the pipeline designs one space per
+  brief (multi-room = one package per room); generic-load circuit
+  lengths are centre estimates until placed on a plan; pipeline
+  guidance defaults (socket 200 W/demand 0.5, grouping limits,
+  incoming spare 1.25, feeder minimum 4 mm², parser pf/demand
+  defaults) pending Mohamed's sign-off (TABLE_VERIFICATION §2.34,
+  row 55). The LLM layer is backend-only and optional; the app
+  never calls it directly. Device runtime verification remains
+  Mohamed's phone test.
+- **Next (Phase 11 proposal):** Project Manager depth — tasks and
+  milestones per project, site-progress tracking linked to the
+  Phase 7 test sessions/certificates, document register (report
+  packs, plans, certificates), and a multi-project dashboard
+  (status, BOQ totals, open failed checks, upcoming milestones).

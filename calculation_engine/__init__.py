@@ -10,6 +10,18 @@ inputs. The engine is independent of any UI or backend so the same numbers
 can be reproduced by the Dart mirror (see ``reference_vectors.json``).
 """
 
+from .ai_engineer import (
+    AI_DISCLAIMER,
+    ai_answer,
+    codes_qa,
+    design_package,
+    detect_language,
+    guard_llm_answer,
+    guard_numbers,
+    normalize_ai_text,
+    parse_brief_text,
+    project_qa,
+)
 from .boq import (
     SEED_RATES,
     boq_to_csv,
@@ -67,6 +79,21 @@ from .luminaires import (
     Luminaire,
     get_seed_luminaire,
     resolve_luminaire,
+)
+from .project_manager import (
+    HEALTH_CODES,
+    PM_DISCLAIMER,
+    SITE_SYSTEMS,
+    TASK_STATUSES,
+    dashboard_summary,
+    document_register,
+    progress_report,
+    progress_report_text,
+    project_status,
+    validate_milestones,
+    validate_project,
+    validate_site_progress,
+    validate_tasks,
 )
 from .result import ENGINE_VERSION, CalculationResult
 from .site_testing import (
@@ -145,4 +172,14 @@ __all__ = [
     "snap_to_grid",
     "DEVICE_KINDS",
     "DXF_LAYERS",
+    "AI_DISCLAIMER",
+    "ai_answer",
+    "codes_qa",
+    "design_package",
+    "detect_language",
+    "guard_llm_answer",
+    "guard_numbers",
+    "normalize_ai_text",
+    "parse_brief_text",
+    "project_qa",
 ]

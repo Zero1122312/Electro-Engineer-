@@ -31,7 +31,7 @@ const _modules = <_Module>[
   _Module("mod_cable", "cable", true),
   _Module("mod_panel", "panel", true),
   _Module("mod_tools", "tools", true),
-  _Module("mod_ai", "ai", false),
+  _Module("mod_ai", "ai", true),
   _Module("mod_boq", "boq", true),
   _Module("mod_drawing", "drawing", true),
   _Module("mod_fire", "fire", true),
@@ -72,6 +72,13 @@ String _illustrationForCalculator(String calculator) {
     "drawing_validate" ||
     "drawing_export" =>
       "drawing",
+    "ai_parse_brief" ||
+    "ai_design_package" ||
+    "ai_codes_qa" ||
+    "ai_project_qa" ||
+    "ai_answer" ||
+    "ai_number_guard" =>
+      "ai",
     _ => "tools",
   };
 }
@@ -205,7 +212,9 @@ class DashboardScreen extends ConsumerWidget {
                             padding: const EdgeInsets.only(top: 4),
                             child: Chip(
                               label: Text(
-                                  s.t(m.key == "mod_drawing"
+                                  s.t(m.key == "mod_ai"
+                                      ? "phase10_badge"
+                                      : (m.key == "mod_drawing"
                                       ? "phase9_badge"
                                       : (m.key == "mod_boq"
                                       ? "phase8_badge"
@@ -223,7 +232,7 @@ class DashboardScreen extends ConsumerWidget {
                                                               m.key ==
                                                                   "mod_project"
                                                           ? "phase2_badge"
-                                                          : "phase1_badge")))))))),
+                                                          : "phase1_badge"))))))))),
                                   style: const TextStyle(fontSize: 10)),
                               visualDensity: VisualDensity.compact,
                               padding: EdgeInsets.zero,

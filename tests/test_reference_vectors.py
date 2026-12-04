@@ -47,6 +47,13 @@ from calculation_engine import (
     drawing_route_cables,
     drawing_suggest_layout,
     drawing_validate_plan,
+    design_package,
+    guard_numbers,
+    parse_brief_text,
+    dashboard_summary,
+    document_register,
+    progress_report,
+    project_status,
 )
 
 CALCULATORS = {
@@ -86,6 +93,13 @@ CALCULATORS = {
     "drawing_route": drawing_route_cables,
     "drawing_validate": drawing_validate_plan,
     "drawing_export": drawing_export,
+    "ai_parse_brief": parse_brief_text,
+    "ai_design_package": design_package,
+    "ai_number_guard": guard_numbers,
+    "pm_project_status": project_status,
+    "pm_document_register": document_register,
+    "pm_dashboard": dashboard_summary,
+    "pm_progress_report": progress_report,
 }
 
 VECTORS_PATH = os.path.join(

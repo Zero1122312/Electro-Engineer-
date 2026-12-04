@@ -75,6 +75,59 @@ class ProjectsNotifier extends StateNotifier<List<Project>> {
     await _repo.saveAll(state);
   }
 
+  Future<void> _patchPm(
+      String projectId, Project Function(Project) patch) async {
+    await _ready;
+    state = [
+      for (final p in state)
+        if (p.id == projectId) patch(p).copyWith(updatedAt: DateTime.now()) else p
+    ];
+    await _repo.saveAll(state);
+  }
+
+  Future<void> saveTask(String projectId, PmTask task) => _patchPm(projectId,
+      (p) => p.copyWith(tasks: [
+            for (final t in p.tasks)
+              if (t.id == task.id) task else t,
+            if (!p.tasks.any((t) => t.id == task.id)) task,
+          ]));
+
+  Future<void> deleteTask(String projectId, String taskId) => _patchPm(
+      projectId,
+      (p) => p.copyWith(
+          tasks: p.tasks.where((t) => t.id != taskId).toList()));
+
+  Future<void> saveMilestone(String projectId, PmMilestone milestone) =>
+      _patchPm(projectId,
+          (p) => p.copyWith(milestones: [
+                for (final m in p.milestones)
+                  if (m.id == milestone.id) milestone else m,
+                if (!p.milestones.any((m) => m.id == milestone.id)) milestone,
+              ]));
+
+  Future<void> deleteMilestone(String projectId, String milestoneId) =>
+      _patchPm(projectId,
+          (p) => p.copyWith(
+              milestones:
+                  p.milestones.where((m) => m.id != milestoneId).toList()));
+
+  Future<void> saveSiteProgress(String projectId, PmSiteProgress entry) =>
+      _patchPm(projectId,
+          (p) => p.copyWith(siteProgress: [
+                for (final e in p.siteProgress)
+                  if (e.id == entry.id) entry else e,
+                if (!p.siteProgress.any((e) => e.id == entry.id)) entry,
+              ]));
+
+  Future<void> deleteSiteProgress(String projectId, String entryId) =>
+      _patchPm(projectId,
+          (p) => p.copyWith(
+              siteProgress:
+                  p.siteProgress.where((e) => e.id != entryId).toList()));
+
+  Future<void> setPendingSignoffs(String projectId, List<int> rows) =>
+      _patchPm(projectId, (p) => p.copyWith(pendingSignoffs: rows));
+
   Future<void> removeCalculation(String projectId, String calculationId) async {
     await _ready;
     state = [

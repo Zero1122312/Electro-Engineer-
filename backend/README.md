@@ -151,3 +151,31 @@ also run via `POST /calculations/run`.
 
 `drawing_suggest_layout`, `drawing_route`, `drawing_validate` and
 `drawing_export` also run via `POST /calculations/run`.
+
+## AI Engineer endpoints (Phase 10)
+
+| Method | Path | Description |
+|---|---|---|
+| POST | `/ai/parse-brief` | Free-text brief (AR/EN) → structured brief + missing-field questions |
+| POST | `/ai/design` | Structured brief or text → full design package (R1–R13 traced results, plan, BOQ) |
+| POST | `/ai/codes-qa` | Question → cited Codes Library answers (library text only) |
+| POST | `/ai/project-qa` | Question + stored project → deterministic answer from stored results |
+| POST | `/ai/chat` | Conversational assistant over the tools above (see below) |
+
+`ai_parse_brief`, `ai_design_package`, `ai_codes_qa`,
+`ai_project_qa`, `ai_answer` and `ai_number_guard` also run via
+`POST /calculations/run`. Every AI number traces to a calculator
+result; missing brief essentials come back as questions, never
+guesses.
+
+`/ai/chat` always runs the deterministic tools first. When
+`ELECTRO_AI_API_KEY` is set in the backend environment, the tool
+outputs are handed to an OpenAI-compatible chat-completions
+endpoint (`ELECTRO_AI_BASE_URL`, default
+`https://api.openai.com/v1`; `ELECTRO_AI_MODEL`, default
+`gpt-4o-mini`) instructed to rephrase only those outputs. The
+reply then passes the number guard: any sentence containing a
+number absent from the tool outputs is stripped, and if nothing
+usable remains — or no key is configured, or the LLM call fails —
+the deterministic answer is returned (`mode: "rule_based"` vs
+`"llm"`). The API key never reaches the mobile app.

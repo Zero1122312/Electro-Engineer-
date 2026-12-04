@@ -52,6 +52,7 @@ class ProjectStore:
                 """
             )
             self._conn.commit()
+        self.pm = ProjectManagerStore(self._conn, self._lock)
 
     # -- projects ---------------------------------------------------------
     def create_project(self, data: dict[str, Any]) -> dict[str, Any]:
@@ -110,6 +111,7 @@ class ProjectStore:
         return self.get_project(project_id)
 
     def delete_project(self, project_id: str) -> bool:
+        self.pm.delete_project_pm(project_id)
         with self._lock:
             self._conn.execute(
                 "DELETE FROM project_calculations WHERE project_id = ?",
@@ -324,3 +326,128 @@ class LuminaireStore:
             )
             self._conn.commit()
         return cur.rowcount > 0
+
+
+class ProjectManagerStore:
+    """Phase 11 PM data: tasks, milestones, site progress, sign-offs.
+
+    Items are stored as the engine-validated JSON dicts so the API and
+    the app share one shape. Validation authority is the engine
+    (``calculation_engine.project_manager`` validators).
+    """
+
+    _KINDS = ("task", "milestone", "site_progress")
+
+    def __init__(self, conn: sqlite3.Connection, lock: threading.Lock) -> None:
+        self._conn = conn
+        self._lock = lock
+        with self._lock:
+            self._conn.executescript(
+                """
+                CREATE TABLE IF NOT EXISTS project_pm_items (
+                    id TEXT PRIMARY KEY,
+                    project_id TEXT NOT NULL REFERENCES projects(id),
+                    kind TEXT NOT NULL,
+                    data_json TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS project_pm_meta (
+                    project_id TEXT PRIMARY KEY REFERENCES projects(id),
+                    pending_signoffs_json TEXT NOT NULL DEFAULT '[]'
+                );
+                """
+            )
+            self._conn.commit()
+
+    def _validate(self, kind: str, data: dict[str, Any]) -> dict[str, Any]:
+        from calculation_engine import (
+            validate_milestones,
+            validate_site_progress,
+            validate_tasks,
+        )
+
+        validator = {
+            "task": validate_tasks,
+            "milestone": validate_milestones,
+            "site_progress": validate_site_progress,
+        }[kind]
+        return validator([data])[0]
+
+    def list_items(self, project_id: str, kind: str) -> list[dict[str, Any]]:
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT data_json FROM project_pm_items "
+                "WHERE project_id = ? AND kind = ? "
+                "ORDER BY created_at ASC, id ASC",
+                (project_id, kind),
+            ).fetchall()
+        return [json.loads(r["data_json"]) for r in rows]
+
+    def add_item(self, project_id: str, kind: str,
+                 data: dict[str, Any]) -> dict[str, Any]:
+        item = self._validate(kind, data)
+        if not item.get("id") or item["id"].endswith("-1"):
+            item["id"] = uuid.uuid4().hex
+        now = _now()
+        with self._lock:
+            self._conn.execute(
+                "INSERT INTO project_pm_items VALUES (?,?,?,?,?,?)",
+                (item["id"], project_id, kind,
+                 json.dumps(item, ensure_ascii=False), now, now),
+            )
+            self._conn.commit()
+        return item
+
+    def update_item(self, project_id: str, kind: str, item_id: str,
+                    data: dict[str, Any]) -> dict[str, Any] | None:
+        item = self._validate(kind, {**data, "id": item_id})
+        with self._lock:
+            cur = self._conn.execute(
+                "UPDATE project_pm_items SET data_json = ?, updated_at = ? "
+                "WHERE id = ? AND project_id = ? AND kind = ?",
+                (json.dumps(item, ensure_ascii=False), _now(),
+                 item_id, project_id, kind),
+            )
+            self._conn.commit()
+        return item if cur.rowcount > 0 else None
+
+    def delete_item(self, project_id: str, kind: str, item_id: str) -> bool:
+        with self._lock:
+            cur = self._conn.execute(
+                "DELETE FROM project_pm_items "
+                "WHERE id = ? AND project_id = ? AND kind = ?",
+                (item_id, project_id, kind),
+            )
+            self._conn.commit()
+        return cur.rowcount > 0
+
+    def get_signoffs(self, project_id: str) -> list[int]:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT pending_signoffs_json FROM project_pm_meta "
+                "WHERE project_id = ?", (project_id,),
+            ).fetchone()
+        return json.loads(row["pending_signoffs_json"]) if row else []
+
+    def set_signoffs(self, project_id: str, rows: list[int]) -> list[int]:
+        clean = [int(r) for r in rows]
+        with self._lock:
+            self._conn.execute(
+                "INSERT INTO project_pm_meta VALUES (?,?) "
+                "ON CONFLICT(project_id) DO UPDATE SET "
+                "pending_signoffs_json = excluded.pending_signoffs_json",
+                (project_id, json.dumps(clean)),
+            )
+            self._conn.commit()
+        return clean
+
+    def delete_project_pm(self, project_id: str) -> None:
+        with self._lock:
+            self._conn.execute(
+                "DELETE FROM project_pm_items WHERE project_id = ?",
+                (project_id,))
+            self._conn.execute(
+                "DELETE FROM project_pm_meta WHERE project_id = ?",
+                (project_id,))
+            self._conn.commit()

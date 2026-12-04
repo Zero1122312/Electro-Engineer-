@@ -90,7 +90,11 @@ class CalculationRequest(BaseModel):
             "|commissioning_checklist"
             "|quantity_takeoff|boq_pricing|cable_schedule|report_pack"
             "|drawing_suggest_layout|drawing_route|drawing_validate"
-            "|drawing_export)$"
+            "|drawing_export"
+            "|ai_parse_brief|ai_design_package|ai_codes_qa"
+            "|ai_project_qa|ai_answer|ai_number_guard"
+            "|pm_project_status|pm_document_register|pm_dashboard"
+            "|pm_progress_report)$"
         )
     )
     inputs: dict[str, Any]
@@ -229,3 +233,49 @@ class SpaceTypeOut(BaseModel):
 
 class LightingRequest(BaseModel):
     inputs: dict[str, Any]
+
+
+# -- AI Engineer (Phase 10) ------------------------------------------------
+# Permissive like the other module requests: inputs mirror the
+# ai_engineer function kwargs (text / brief / question / project).
+
+
+class AiRequest(BaseModel):
+    inputs: dict[str, Any]
+
+
+# -- Project Manager (Phase 11) --------------------------------------------
+# Permissive like the other phase requests: the engine validators produce
+# the {field, message} errors.
+
+
+class PmTaskIn(BaseModel):
+    id: str = ""
+    title_en: str = ""
+    title_ar: str = ""
+    status: str = "todo"
+    due_date: str = ""
+    weight: float = 1.0
+    linked_result_ids: list[str] = []
+
+
+class PmMilestoneIn(BaseModel):
+    id: str = ""
+    name_en: str = ""
+    name_ar: str = ""
+    date: str
+    percent_complete: float = 0.0
+
+
+class PmSiteProgressIn(BaseModel):
+    id: str = ""
+    date: str
+    lighting_pct: Optional[float] = None
+    power_pct: Optional[float] = None
+    fire_pct: Optional[float] = None
+    earthing_pct: Optional[float] = None
+    notes: str = ""
+
+
+class PmSignoffsIn(BaseModel):
+    rows: list[int] = []

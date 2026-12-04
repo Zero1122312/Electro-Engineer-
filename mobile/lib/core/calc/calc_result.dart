@@ -77,7 +77,7 @@ class CalcValidationException implements Exception {
   String toString() => "CalcValidationException($field): $message";
 }
 
-const String engineVersion = "1.8.0";
+const String engineVersion = "1.10.0";
 
 const Map<String, String> warningTextsEn = {
   "warn_low_pf": "Low power factor (< 0.8) — consider power-factor correction.",
@@ -295,4 +295,32 @@ const Map<String, String> warningTextsEn = {
       "Some circuits have no devices placed on them.",
   "warn_drawing_circuit_loaded":
       "A circuit load is above 80% of its breaker rating — check continuous-load and spare-capacity practice.",
+  // Phase 10 — AI Engineer
+  "warn_ai_assist":
+      "AI Engineer proposals are design assistance assembled exclusively from calculator results (each number traces to a result_id and its clause references) — verify inputs, guidance values and licensed-code compliance before construction or ordering.",
+  "warn_ai_brief_incomplete":
+      "Brief is incomplete — the design pipeline will ask the returned questions rather than invent the missing values.",
+  "warn_ai_incomplete":
+      "Design not produced: essential brief fields are missing.",
+  "warn_ai_codes_verify":
+      "Library summaries are metadata-level guidance flagged for licensed verification — confirm against the licensed standard/code edition before professional use.",
+  "warn_ai_no_match":
+      "No library match — the assistant does not invent code text.",
+  "warn_ai_project_no_answer":
+      "No stored result answers this question — nothing was invented.",
+  "warn_ai_guard":
+      "LLM text contained numbers absent from tool outputs — offending sentences were stripped.",
+  // Phase 11 — Project Manager
+  "warn_pm_guidance":
+      "Project Manager rollups are arithmetic over the tasks, milestones, site-progress entries and stored results you entered — progress percentages, the 50 % in-progress convention, the 14-day at-risk window and the 80 % milestone threshold are management guidance defaults pending Mohamed's sign-off (TABLE_VERIFICATION row 56). Verify site progress on site before reporting it externally.",
+  "warn_pm_no_progress":
+      "No tasks or site-progress entries — overall progress stays 0 until data is entered.",
+  "warn_pm_overdue":
+      "A milestone is past its date — review the schedule and update its percent or date.",
+  "warn_pm_at_risk":
+      "Schedule at risk: a near milestone with low completion, or overdue/blocked tasks.",
+  "warn_pm_failed_checks":
+      "Stored calculations contain failed checks — resolve them before construction or ordering.",
+  "warn_pm_signoffs":
+      "Pending sign-off rows affect this project — linked results stay guidance until approved.",
 };
