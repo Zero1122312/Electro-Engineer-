@@ -1,0 +1,186 @@
+# Electro Engineer — Development Roadmap
+
+**Document version:** 1.0 — Phase 1  
+**Status:** Execution plan (nothing publishes without Mohamed's decision)  
+**Source:** Electro Engineer Project Blueprint v1.0, §12–§15, §18  
+**Last updated:** 2026-12-04
+
+---
+
+## 1. How to Read This Roadmap
+
+- Phases 0–9 map the Blueprint roadmap (§12) to concrete deliverables. **Phase 1 (this build)** is specified in executable detail (§3) with done-criteria tied to PRD acceptance criteria. Later phases are proposals with entry gates, not commitments.
+- The Blueprint estimates 6–12 months for the complete system with a small-to-medium team (§12) — a planning estimate dependent on team size, standards licensing, and CAD/lighting-simulation complexity. Phase 1 is scoped to be shippable and verifiable on its own.
+- **Release rule:** no phase publishes to app stores, and no calculation is presented for professional use, without Mohamed's explicit decision after the release checklist (§7) passes.
+
+---
+
+## 2. Phases 0–9 Map
+
+| Phase | Name | Deliverable | Key contents |
+|---|---|---|---|
+| **0** | Discovery | Approved foundation documents | This five-document set (PRD, ARCHITECTURE, DATABASE_SCHEMA, ENGINEERING_RULES, ROADMAP); UX wireframes for shell + 4 calculators; risk analysis (§5). **Done when:** Mohamed approves documents + wireframes. |
+| **1** | Foundation + Engineering Core (this build) | Mobile Foundation with 4 verified calculators | Flutter shell (5-tab nav, dashboard, AR/EN, themes), Python engine + Dart mirror, cable sizing / voltage drop / load schedule / lumen-method lighting, SQLite saved calculations, PDF export, shared test vectors + CI. Projects/AI placeholders. Detailed in §3. |
+| **2** | Knowledge Core | Engineering Core (backend + Codes foundation) | FastAPI + PostgreSQL (DATABASE_SCHEMA.md), auth + roles, standards data model + admin ingestion, codes search (licensed content only), saved-projects sync design → build, calculation API reusing Python engine. Proposal in §4. |
+| **3** | Lighting | Lighting Module | Luminaire database (manufacturers, datasheets, IES/LDT), point-by-point calculation, uniformity/UGR where data permits, room presets by activity, emergency-lighting basics. Lumen method remains as preliminary mode. |
+| **4** | Power | Power Module | Full load/demand workflows, transformer/generator/UPS/capacitor sizing, fault-current + breaking-capacity checks, protection coordination basics, earthing calculators (IEC 60364-5-54 methods). |
+| **5** | Panels | Distribution Module | MDB/SMDB/DB editors, circuit schedules, phase balancing UI, busbar/neutral/earth-bar sizing by verified method, breaker schedules, SLD generation (view/export). |
+| **6** | AI | AI Engineer | RAG assistant over licensed/indexed content (pgvector), equation/step explanations, datasheet attribute extraction (review-gated), design-review findings with citations + verified/estimated/needs-review classification. Hard rule: no design approval, no invented code text. |
+| **7** | Project Suite | Project Suite | BOQ takeoff (lighting/power/cable/panel/containment), costing where reliable pricing exists, calculation sheets + technical reports, PDF/Excel/CSV exports, project revisions + audit UI. |
+| **8** | Advanced | Advanced Modules | Drawing Studio (PDF/DWG/DXF view → markup → symbols/quantities), Fire & ELV (per-system rules, e.g. NFPA 72 where applicable), Site & Testing (checklists, IR/continuity/earth/RCD tests, commissioning). |
+| **9** | Release | Production Release | Security hardening + pen-test fixes, performance passes, store listings (AR/EN), privacy policy, specialist engineering review sign-off, staged rollout. Per-phase store releases may occur earlier (e.g., Phase 1 internal/beta) only by Mohamed's decision. |
+
+Blueprint's “First Four Weeks” (§13) maps into Phases 0–1: Week 1 design/docs → Week 2 Flutter shell → Week 3 engine core + tests → Week 4 first calculators. This roadmap's Phase 1 extends that skeleton to four calculators + persistence + PDF, sequenced in §3.2.
+
+---
+
+## 3. Phase 1 — Detailed Plan (This Build)
+
+### 3.1 Deliverables
+
+1. **Docs:** the five core documents (Phase 0 output, prerequisite).
+2. **Python calculation engine** (`calculation_engine/`): models, validation, 4 calculators per ENGINEERING_RULES.md, typical-data tables with verification flags, pytest suite.
+3. **Shared reference vectors** (`tests/vectors/*.json`): ≥8 cases per calculator incl. edge/warning/rejection paths; ≥2 hand-verified cases per calculator.
+4. **Flutter app** (`mobile/`): shell + dashboard + Tools catalog; 4 calculator form/result flows; Dart engine mirror; SQLite saved calculations + settings; AR/EN + Light/Dark/System; PDF export (AR RTL + EN LTR); Projects/AI placeholders; Profile/settings.
+5. **CI:** GitHub Actions — Python tests, Flutter analyze/test, vector-parity + engine-version + table-mirror checks on every PR.
+6. **QA evidence:** acceptance-criteria checklist (PRD §10) executed and recorded; airplane-mode + restart-persistence test logs; device matrix results.
+
+### 3.2 Work sequence (dependency-ordered)
+
+| Step | Work | Output / gate |
+|---|---|---|
+| 1.1 | Repo scaffold: monorepo layout (ARCHITECTURE.md §4), CI skeletons, l10n/theme tokens, routing | App boots to 5-tab shell in AR/EN, both themes |
+| 1.2 | **Spikes (parallel):** Arabic PDF shaping with chosen library; SQLite (drift) migration test; mid-range Android perf baseline | Spike notes; PDF approach locked or fallback chosen before Step 1.6 |
+| 1.3 | Python engine: models/validation/units + voltage drop (simplest) + vectors | pytest green; vectors format frozen |
+| 1.4 | Python: cable sizing (incl. VD upsizing + optional SC check) + load schedule + lighting; full vector suite | All vectors green; hand-checks documented |
+| 1.5 | Dart mirror engine + parity tests wired to same vectors | `flutter test` parity green; version/table CI checks active |
+| 1.6 | Calculator UIs (form → result skeleton per PRD FR-CALC-04) ×4; dashboard/search/recents; placeholders | Widget tests green; AR/EN visual pass |
+| 1.7 | Persistence: saved calculations (save/list/open/duplicate/delete+undo), settings (language/theme/role/defaults) | Integration test: save → restart → identical result |
+| 1.8 | PDF export ×4 calculators ×2 languages; share sheet | PDF smoke tests + visual QA (RTL shaping, pagination) |
+| 1.9 | Hardening: accessibility pass, 200% text-scale, tablet layout, error/empty states, performance vs NFR-PERF-01 | QA matrix complete |
+| 1.10 | Acceptance run: PRD AC-01…AC-10 executed; defects fixed; Phase 1 demo to Mohamed | **Gate:** Mohamed's decision — internal beta / store submission / iterate |
+
+Suggested staffing (small team): 1 Flutter engineer, 1 Python/engine engineer (may be same person sequenced), Mohamed as product + engineering reviewer. Solo execution follows the same order; Steps 1.3–1.5 must not be skipped or reordered after UI work begins (engine-first prevents UI-driven math drift).
+
+### 3.3 Phase 1 done-criteria
+
+Phase 1 is done **only when all** hold:
+
+- [ ] PRD acceptance criteria AC-01…AC-10 pass with recorded evidence.
+- [ ] Python + Dart vector suites green in CI on the release commit; engine versions equal; table mirrors identical.
+- [ ] Airplane-mode full flow passes (calculate → save → export → restart → reopen) on Android + iOS.
+- [ ] Arabic RTL + English LTR visual QA passed in Light + Dark on phone + tablet; no overflow at 200% text scale.
+- [ ] PDFs for all 4 calculators verified in both languages (content + rendering).
+- [ ] Verification flags for typical ampacity/UF values present in UI, results, and PDFs (ENGINEERING_RULES.md §1.4).
+- [ ] No placeholder implies live functionality (Projects/AI copy honest; no fake data, no dead buttons).
+- [ ] Mohamed has reviewed the build and decided the release path (internal / beta / store / iterate). **Nothing auto-publishes.**
+
+### 3.4 Explicit non-goals (Phase 1)
+
+Backend/accounts/sync, codes content, AI chat, panels/SLD, point-by-point lighting, BOQ/Excel, drawings, subscriptions, push. See PRD §5.2. Requests in these areas route to Phase 2+ planning, not Phase 1 scope creep.
+
+---
+
+## 4. Phase 2 Proposal — Knowledge Core
+
+**Goal:** turn the offline calculator app into a synced engineering system with a trustworthy standards foundation — without weakening Phase 1's offline guarantees.
+
+### 4.1 Codes Library foundation
+- Standards data model live (DATABASE_SCHEMA.md §4): standards/editions/clauses with publisher, dates, status, requirement kind (mandatory/referenced/recommendation), source + license metadata.
+- Admin ingestion workflow: metadata first; clause summaries authored originally; full licensed text only under confirmed license, access-controlled. Edition supersession flow (new edition → impact notices, historical results untouched).
+- Search: by code/clause/topic, AR/EN keywords (PostgreSQL full-text + trigram); filters by jurisdiction/discipline; clause ↔ calculator linking (e.g., cable-sizing method → its governing clauses once verified).
+- Comparison view across two editions/standards with differences highlighted (Blueprint §4.1).
+- **Entry gate:** licensing path confirmed for at least one jurisdiction's content (Egyptian Electrical Code and/or IEC via licensed access). Without licensed content, Phase 2 ships the data model + metadata/search shell with clearly-labeled summaries only — never scraped standard text.
+
+### 4.2 Backend + sync design
+- FastAPI services: auth (Argon2id, token rotation), users/roles, projects + members, calculations API importing the Python engine (single formula source), standards read API, reports.
+- PostgreSQL per DATABASE_SCHEMA.md with Alembic migrations; S3-compatible storage for attachments/reports; FCM for sync/edition notifications.
+- **Saved-projects sync:** Phase 1 `saved_calculations` gain server sync (client UUID idempotency, `sync_state` machine, tombstones, last-write-wins + server audit). Projects (real CRUD) replace the placeholder: project pins `standard_edition_id`; calculations attach to projects; versions + audit trail visible.
+- Offline remains first-class: sync failures never block local work; conflict UI is explicit.
+- **Entry gates:** hosting + domain + store-account decisions by Mohamed; privacy policy drafted; backup/restore drill passed before any user data migrates.
+
+### 4.3 Phase 2 done-criteria (sketch)
+Auth + roles enforced server-side (tested); standards search returns only license-cleared content with edition stamps; Phase 1 local calculations sync losslessly (round-trip test); project CRUD + member permissions tested; offline flows still pass PRD AC-08.
+
+---
+
+## 5. Risks & Mitigations
+
+From Blueprint §15, expanded with owner + concrete action. Owner key: **M** = Mohamed (product/engineering decisions), **E** = engineering owner (calculations/standards), **T** = technical owner (code/security/release). In Phase 1, M holds E+T unless delegated.
+
+| ID | Risk | Impact | Mitigation | Owner / action |
+|---|---|---|---|---|
+| R-01 | Standards differ by jurisdiction/edition; wrong requirement applied | Unsafe/non-compliant designs | Separate requirements by jurisdiction + edition + scope; projects pin editions; results cite method + edition; defaults configurable (ENGINEERING_RULES §1.4) | E: maintain jurisdiction matrix; M: approve target editions |
+| R-02 | Copyright/licensing breach (reproducing standard tables/text) | Legal exposure, store removal | Cite methods, use typical values flagged for verification; licensed text only under license; license metadata gates display | M: confirm licensing path before Phase 2 content; E: audit every table's provenance |
+| R-03 | Calculation errors (formula/table/rounding bugs) | Wrong cable/breaker selections | UI-independent engine, shared vectors, hand-checks, specialist review, version stamps on every result | E: own vectors + hand-checks; T: parity CI must stay green |
+| R-04 | Python↔Dart mirror drift | Offline results differ from reference | Single spec + same vectors + version/table CI checks; dual-change PR rule (ARCHITECTURE §6) | T: enforce CI; block single-engine formula PRs |
+| R-05 | AI hallucinations (future phases) | Fabricated clauses, false approvals | RAG over licensed sources only, citations required, verified/estimated/needs-review labels, AI never approves designs or computes safety math | E+T: Phase 6 entry gate includes citation-coverage tests |
+| R-06 | Arabic PDF shaping/RTL rendering fails in chosen library | Unusable Arabic exports | Week-1 spike (Step 1.2) with real Arabic strings; fallback library/server-render decision before UI build-out | T: spike report gates Step 1.8 |
+| R-07 | Offline data loss / sync conflicts (Phase 2+) | Lost calculations, user distrust | Transactional SQLite, WAL, tombstones, idempotent sync, restore drills; Phase 1 airplane-mode gate | T: persistence integration tests; backup drill before sync launch |
+| R-08 | Standards updates invalidate prior work silently | Historical results misread as current | Editions immutable; supersession shows impact notice; results keep original edition/engine stamps forever | E: edition-change playbook in Phase 2 |
+| R-09 | Large CAD files / lighting-simulation complexity (Phases 3/8) | Performance failures, scope blowup | Separate processing, progressive loading, format/size limits; phone = view/markup first, not desktop-CAD replacement (Blueprint §4.9) | T: Phase 8 spike with worst-case files before committing |
+| R-10 | Scope creep into Phase 1 (backend/AI/panels requests) | Late, unverified release | PRD §5.2 exclusions enforced; new requests logged to Phase 2+ backlog; engine-first sequence protected | M: sole scope-change approver |
+| R-11 | Typical ampacity/UF values mistaken for licensed code values | Professional misuse | Persistent in-app + PDF verification flags; “preliminary” labeling; professional release blocked until licensed verification + specialist review (§7) | E: verification task before any professional positioning |
+| R-12 | Store rejection (privacy, metadata, broken flows) | Release delay | Privacy-by-design Phase 1 (no accounts/analytics); store checklist in §7; beta track before production | T: pre-submission review; M: store accounts + listing approval |
+
+---
+
+## 6. Testing Strategy
+
+### 6.1 Reference test vectors (core of the strategy)
+- One JSON vector set per calculator in `calculation_engine/tests/vectors/` (format: ARCHITECTURE.md §6 / ENGINEERING_RULES.md §8): inputs, expected outputs, expected warning codes, tolerances, hand-check notes.
+- The **same files** execute in Python (`pytest`) and Dart (`flutter test`). CI fails on: any vector mismatch, engine-version divergence, table-mirror divergence, or vector-copy divergence between engine and mobile assets.
+- Coverage rule: ≥8 vectors/calculator (defaults, boundaries, upsizing paths, warning paths, rejections); every ENGINEERING_RULES §7 error code exercised; every warning code exercised. New formula behavior without a vector does not merge.
+
+### 6.2 Test layers
+| Layer | What | Tooling / gate |
+|---|---|---|
+| Engine unit | Formulas, validation, selection tie-breaks | pytest + Dart test; 100% vector pass required |
+| Widget | Forms (validation messages AR/EN), result skeleton, placeholders, navigation | flutter test; golden files for result screens |
+| Integration | Save → kill/restart → reopen identical; settings persist; duplicate-&-edit | flutter integration_test on Android + iOS |
+| PDF | Generation smoke ×4×2 languages; text extraction contains inputs/steps/warnings; visual RTL check | Automated smoke + manual visual sign-off |
+| Manual QA | PRD AC-01…AC-10 checklist; airplane mode; 200% text; tablet; AA contrast spot-checks | Recorded checklist per release candidate |
+| Performance | NFR-PERF-01 budgets on mid-range Android (cold start, calc latency, 200-item schedule) | Profile build measurements logged |
+
+### 6.3 CI (GitHub Actions)
+- `engine-ci.yml`: Python lint + pytest (vectors) on `calculation_engine/**` changes.
+- `mobile-ci.yml`: `flutter analyze`, Dart engine parity tests, widget tests, vector-hash + version + table-mirror checks on `mobile/**` changes.
+- Branch rule: release branch requires both workflows green + Mohamed's approval. No `--no-verify` bypasses for engine changes.
+
+### 6.4 Engineering review
+Beyond automated tests: independent hand-verification of ≥2 vectors per calculator (documented in vector files), plus specialist review of ENGINEERING_RULES.md tables/formulas before professional release (§7). Test evidence (CI links, QA checklist, hand-check notes) is attached to the Phase 1 acceptance record.
+
+---
+
+## 7. Release Checklist
+
+Applies to any external release (beta or store). **Nothing publishes without Mohamed's decision.** All boxes required unless Mohamed explicitly waives one in writing (waiver recorded with the release).
+
+**Engineering correctness**
+- [ ] Licensed-table verification completed: ampacities (§3.4) and UF values (§6.3) checked against licensed current IEC 60364-5-52 / Egyptian Electrical Code (and SBC 401 if Saudi positioning is claimed); data files updated + vectors re-run + engine version bumped. *Until this passes, releases are labeled preliminary/educational only.*
+- [ ] Specialist engineering review signed off (formulas, defaults, warnings, guidance thresholds).
+- [ ] Full vector suites green in Python + Dart on the exact release commit; hand-checks on file.
+
+**Product & UX**
+- [ ] PRD AC-01…AC-10 evidence attached; known-issues list reviewed by Mohamed.
+- [ ] AR/EN store listings, screenshots (both languages/themes), app icon, support contact ready.
+- [ ] In-app disclaimers + verification flags verified in UI and PDFs.
+
+**Technical & store requirements**
+- [ ] Privacy policy published (Phase 1: on-device only, no data collection — stated accurately); store data-safety forms match reality.
+- [ ] Signed release builds (Android App Bundle + iOS archive); version/build numbers bumped; release notes AR/EN.
+- [ ] Crash-free smoke on low/mid/high devices; upgrade-over-previous-version test (SQLite migration) passed.
+- [ ] Google Play / App Store accounts, tax/banking (if paid), and review notes confirmed by Mohamed.
+
+**Decision**
+- [ ] Mohamed's explicit go decision recorded (channel: internal / closed beta / production; rollout % if staged).
+- [ ] Rollback plan noted (previous build retained; SQLite migrations are forward-compatible with rollback build or rollback is store-halt only — stated explicitly).
+
+---
+
+## 8. Governance
+
+- **Product owner:** Mohamed — scope, phase gates, release decisions, store accounts.
+- **Engineering owner:** calculation rules, standards verification, vector hand-checks (Mohamed in Phase 1; specialist reviewer added before professional release).
+- **Technical owner:** architecture, CI, security, releases (Mohamed or delegated engineer).
+- Changes to ENGINEERING_RULES.md, PRD scope (§5), or this roadmap's gates require Mohamed's approval and a version bump in the affected document. Progress is tracked against §3.2 steps and §3.3 done-criteria; status reports cite CI/QA evidence, not estimates.
