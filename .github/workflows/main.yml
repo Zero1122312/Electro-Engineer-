@@ -49,11 +49,6 @@ jobs:
         working-directory: mobile
         run: flutter pub get
 
-      - name: Fix TextDirection clash
-        working-directory: mobile
-        run: |
-          sed -i "s#^import 'package:intl/intl.dart';#import 'package:intl/intl.dart' hide TextDirection;#" lib/features/dashboard/dashboard_screen.dart
-          grep -n "intl" lib/features/dashboard/dashboard_screen.dart
 
       - name: Analyze
         working-directory: mobile
