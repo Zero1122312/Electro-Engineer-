@@ -4,8 +4,9 @@ import "package:intl/intl.dart" hide TextDirection;
 import "../../core/l10n/app_strings.dart";
 import "../../core/storage/saved_results_provider.dart";
 import "../calculators/cable_sizing_screen.dart";
-import "../calculators/lighting_screen.dart";
-import "../calculators/load_schedule_screen.dart";
+import "../power/power_home_screen.dart";
+import "../lighting/lighting_home_screen.dart";
+import "../panels/panels_home_screen.dart";
 import "../calculators/widgets/result_view.dart";
 import "../codes/codes_screen.dart";
 import "../projects/projects_screen.dart";
@@ -23,7 +24,7 @@ const _modules = <_Module>[
   _Module("mod_lighting", Icons.lightbulb_outline, true),
   _Module("mod_power", Icons.electrical_services, true),
   _Module("mod_cable", Icons.cable, true),
-  _Module("mod_panel", Icons.dashboard_customize, false),
+  _Module("mod_panel", Icons.dashboard_customize, true),
   _Module("mod_tools", Icons.handyman, true),
   _Module("mod_ai", Icons.smart_toy_outlined, false),
   _Module("mod_boq", Icons.receipt_long, false),
@@ -50,10 +51,13 @@ class DashboardScreen extends ConsumerWidget {
         screen = const CableSizingScreen();
         break;
       case "mod_lighting":
-        screen = const LightingScreen();
+        screen = const LightingHomeScreen();
         break;
       case "mod_power":
-        screen = const LoadScheduleScreen();
+        screen = const PowerHomeScreen();
+        break;
+      case "mod_panel":
+        screen = const PanelsHomeScreen();
         break;
       case "mod_tools":
         screen = const ToolsScreen();
@@ -145,10 +149,16 @@ class DashboardScreen extends ConsumerWidget {
                             padding: const EdgeInsets.only(top: 4),
                             child: Chip(
                               label: Text(
-                                  s.t(m.key == "mod_codes" ||
-                                          m.key == "mod_project"
-                                      ? "phase2_badge"
-                                      : "phase1_badge"),
+                                  s.t(m.key == "mod_power"
+                                      ? "phase5_badge"
+                                      : (m.key == "mod_panel"
+                                          ? "phase4_badge"
+                                      : (m.key == "mod_lighting"
+                                          ? "phase3_badge"
+                                          : (m.key == "mod_codes" ||
+                                                  m.key == "mod_project"
+                                              ? "phase2_badge"
+                                              : "phase1_badge")))),
                                   style: const TextStyle(fontSize: 10)),
                               visualDensity: VisualDensity.compact,
                               padding: EdgeInsets.zero,

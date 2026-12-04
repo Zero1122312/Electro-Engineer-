@@ -1,0 +1,163 @@
+import "package:flutter/material.dart";
+import "package:flutter_riverpod/flutter_riverpod.dart";
+
+import "../../core/l10n/app_strings.dart";
+import "../../core/lighting/luminaire_models.dart";
+import "../../core/lighting/luminaire_repository.dart";
+import "luminaire_detail_screen.dart";
+import "luminaire_form_screen.dart";
+
+/// Luminaire database browser / picker (Phase 3).
+///
+/// With [selectedId] set (picker mode) tapping a luminaire returns it;
+/// the info button opens the detail screen either way. Custom
+/// luminaires can be added, edited and deleted; seed entries are
+/// read-only and flagged as typical photometry.
+class LuminairePickerScreen extends ConsumerStatefulWidget {
+  final String? selectedId;
+  const LuminairePickerScreen({super.key, this.selectedId});
+
+  @override
+  ConsumerState<LuminairePickerScreen> createState() =>
+      _LuminairePickerScreenState();
+}
+
+class _LuminairePickerScreenState
+    extends ConsumerState<LuminairePickerScreen> {
+  String _query = "";
+  String? _typeFilter;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = ref.watch(stringsProvider);
+    final isArabic = s.t("app_title").contains("المهندس");
+    final all = ref.watch(allLuminairesProvider);
+    final types = <String>{for (final l in all) l.luminaireType}.toList()
+      ..sort();
+    final filtered = all.where((l) {
+      if (_typeFilter != null && l.luminaireType != _typeFilter) {
+        return false;
+      }
+      if (_query.isEmpty) return true;
+      final q = _query.toLowerCase();
+      return l.nameEn.toLowerCase().contains(q) ||
+          l.nameAr.contains(_query) ||
+          l.luminaireType.contains(q) ||
+          l.id.contains(q);
+    }).toList();
+
+    return Scaffold(
+      appBar: AppBar(title: Text(s.t("lighting_database"))),
+      floatingActionButton: FloatingActionButton.extended(
+        icon: const Icon(Icons.add),
+        label: Text(s.t("luminaire_add")),
+        onPressed: () async {
+          final created = await Navigator.of(context).push<Luminaire>(
+            MaterialPageRoute(builder: (_) => const LuminaireFormScreen()),
+          );
+          if (created != null && context.mounted) {
+            Navigator.of(context).pop(created);
+          }
+        },
+      ),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: TextField(
+              decoration: InputDecoration(
+                hintText: s.t("luminaire_search_hint"),
+                prefixIcon: const Icon(Icons.search),
+                border: const OutlineInputBorder(),
+              ),
+              onChanged: (v) => setState(() => _query = v.trim()),
+            ),
+          ),
+          SizedBox(
+            height: 44,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              children: [
+                ChoiceChip(
+                  label: Text(s.t("codes_all")),
+                  selected: _typeFilter == null,
+                  onSelected: (_) => setState(() => _typeFilter = null),
+                ),
+                for (final type in types) ...[
+                  const SizedBox(width: 6),
+                  ChoiceChip(
+                    label: Text(s.t("type_$type")),
+                    selected: _typeFilter == type,
+                    onSelected: (_) => setState(() => _typeFilter = type),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: Row(
+              children: [
+                const Icon(Icons.info_outline, size: 16),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(s.t("luminaire_typical_note"),
+                      style: Theme.of(context).textTheme.bodySmall),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: ListView.builder(
+              itemCount: filtered.length,
+              itemBuilder: (ctx, i) {
+                final lum = filtered[i];
+                final selected = lum.id == widget.selectedId;
+                return Card(
+                  margin:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                  child: ListTile(
+                    leading: Icon(
+                      lum.luminaireType == "emergency"
+                          ? Icons.emergency_outlined
+                          : Icons.lightbulb_outline,
+                    ),
+                    title: Text(isArabic ? lum.nameAr : lum.nameEn),
+                    subtitle: Text(
+                      "${lum.lumens.toStringAsFixed(0)} lm • ${lum.watts.toStringAsFixed(0)} W • ${lum.efficacyLmPerW.toStringAsFixed(0)} lm/W • ${s.t("dist_${lum.distribution}")}",
+                      textDirection: TextDirection.ltr,
+                    ),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (lum.custom)
+                          Chip(
+                            label: Text(s.t("luminaire_custom"),
+                                style: const TextStyle(fontSize: 10)),
+                            visualDensity: VisualDensity.compact,
+                          ),
+                        if (selected)
+                          const Icon(Icons.check_circle, color: Colors.green),
+                        IconButton(
+                          icon: const Icon(Icons.info_outline),
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  LuminaireDetailScreen(luminaire: lum),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    onTap: () => Navigator.of(context).pop(lum),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

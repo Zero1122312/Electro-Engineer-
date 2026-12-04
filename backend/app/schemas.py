@@ -1,4 +1,4 @@
-"""Pydantic schemas for the Electro Engineer backend API (Phase 2)."""
+"""Pydantic schemas for the Electro Engineer backend API (Phases 2-3)."""
 
 from __future__ import annotations
 
@@ -77,6 +77,106 @@ class ProjectCalculationOut(BaseModel):
 
 class CalculationRequest(BaseModel):
     calculator: str = Field(
-        pattern="^(size_cable|voltage_drop|load_schedule|lumen_method)$"
+        pattern=(
+            "^(size_cable|voltage_drop|load_schedule|lumen_method"
+            "|lighting_point_grid|lighting_layout|emergency_lighting"
+            "|fault_level|panel_design"
+            "|transformer_sizing|generator_sizing|ups_sizing"
+            "|pf_correction|earthing|sld_generation)$"
+        )
     )
+    inputs: dict[str, Any]
+
+
+# -- Panels (Phase 4) -----------------------------------------------------
+# Permissive like LightingRequest: the engine validates and produces the
+# {field, message} errors. Inputs mirror fault_level(**inputs) and
+# design_panel(panel=..., circuits=..., fault=... / ik_ka=...).
+
+
+class PanelRequest(BaseModel):
+    inputs: dict[str, Any]
+
+
+# -- Power (Phase 5) ------------------------------------------------------
+# Permissive like PanelRequest: the engine validates and produces the
+# {field, message} errors. Inputs mirror the power calculator kwargs.
+
+
+class PowerRequest(BaseModel):
+    inputs: dict[str, Any]
+
+
+# -- Lighting (Phase 3) ---------------------------------------------------
+# LuminaireIn is deliberately permissive: every field is optional and no
+# range constraints are applied, because Luminaire.from_dict in the engine
+# is the validation authority (it produces the {field, message} errors).
+# intensity_table accepts both engine forms ({angle_deg, cd_per_klm}
+# objects and [angle_deg, cd_per_klm] pairs), hence list[Any]. Routers
+# dump it with exclude_unset=True so engine defaults apply to omitted
+# fields exactly as they would for a raw engine call.
+
+
+class IntensityPointOut(BaseModel):
+    angle_deg: float
+    cd_per_klm: float
+
+
+class LuminaireIn(BaseModel):
+    id: Optional[str] = None
+    name_en: Optional[str] = None
+    name_ar: Optional[str] = None
+    luminaire_type: Optional[str] = None
+    lumens: Optional[float] = None
+    watts: Optional[float] = None
+    efficacy_lm_per_w: Optional[float] = None
+    cct_k: Optional[float] = None
+    cri: Optional[float] = None
+    distribution: Optional[str] = None
+    intensity_table: Optional[list[Any]] = None
+    length_mm: Optional[float] = None
+    width_mm: Optional[float] = None
+    height_mm: Optional[float] = None
+    mounting: Optional[str] = None
+    shr_max: Optional[float] = None
+    verification_status: Optional[str] = None
+    custom: Optional[bool] = None
+    note_en: Optional[str] = None
+    note_ar: Optional[str] = None
+
+
+class LuminaireOut(BaseModel):
+    id: str
+    name_en: str
+    name_ar: str
+    luminaire_type: str
+    lumens: float
+    watts: float
+    efficacy_lm_per_w: float
+    cct_k: float
+    cri: float
+    distribution: str
+    intensity_table: list[IntensityPointOut]
+    length_mm: float
+    width_mm: float
+    height_mm: float
+    mounting: str
+    shr_max: float
+    verification_status: str
+    custom: bool
+    note_en: str = ""
+    note_ar: str = ""
+
+
+class SpaceTypeOut(BaseModel):
+    id: str
+    name_en: str
+    name_ar: str
+    target_lux: float
+    u0_target: float
+    clause_id: str
+    verification_status: str
+
+
+class LightingRequest(BaseModel):
     inputs: dict[str, Any]

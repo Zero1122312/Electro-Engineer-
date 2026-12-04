@@ -1,1 +1,1108 @@
-{"clauses":[{"applicability_ar":"كل حسابات تحجيم الكابلات: اختر طريقة التركيب المرجعية أولًا.","applicability_en":"All cable-sizing calculations: select the reference method first.","calculator_ids":["size_cable"],"id":"iec60364-5-52:521","keywords_ar":["طريقة التركيب","طريقة مرجعية","تثبيت مباشر","مواسير","حوامل كابلات"],"keywords_en":["installation method","reference method","clipped direct","conduit","tray"],"ref_label":"IEC 60364-5-52 §521","requirement_kind":"referenced_standard","section":"521","standard_id":"iec-60364-5-52","summary_ar":"يصنف أنظمة التمديدات وطرق التركيب المرجعية (مثل التثبيت المباشر، داخل مواسير، على حوامل). طريقة التركيب المختارة هنا تحدد عمود جدول سعة التحمل ومعاملات التصحيح المطبقة في تحجيم الكابل.","summary_en":"Classifies wiring systems and reference installation methods (e.g. clipped direct, in conduit, on tray). The installation method chosen here determines which ampacity table column and correction factors apply in cable sizing.","title_ar":"أنواع أنظمة التمديدات","title_en":"Types of wiring systems","topic":"wiring-systems","verification_status":"needs_licensed_verification"},{"applicability_ar":"تحجيم الكابلات: البحث في جداول سعة التحمل ومعاملا التصحيح للحرارة والتجميع.","applicability_en":"Cable sizing: ampacity lookup and correction factors kt and kg.","calculator_ids":["size_cable"],"id":"iec60364-5-52:523","keywords_ar":["سعة تحمل التيار","معامل تصحيح","درجة حرارة المحيط","التجميع","تحمل الكابل"],"keywords_en":["ampacity","Iz","correction factor","ambient temperature","grouping"],"ref_label":"IEC 60364-5-52 §523","requirement_kind":"referenced_standard","section":"523","standard_id":"iec-60364-5-52","summary_ar":"يحدد كيفية تصحيح سعات التحمل الجدولية (Iz0) لدرجة حرارة المحيط والتجميع وظروف التركيب الأخرى للحصول على سعة التحمل الفعلية Iz. هذه هي منهجية سعة التحمل المطبقة في حاسبة تحجيم الكابلات؛ أما الجداول الرقمية نفسها فيجب التحقق منها من نسخة مرخصة.","summary_en":"Defines how tabulated ampacities (Iz0) are corrected for ambient temperature, grouping and other installation conditions to obtain the effective ampacity Iz. This is the ampacity method implemented by the cable-sizing calculator; the numeric tables themselves must be verified against a licensed copy.","title_ar":"سعات تحمل التيار في الخدمة العادية","title_en":"Current-carrying capacities in normal service","topic":"cables","verification_status":"needs_licensed_verification"},{"applicability_ar":"تحجيم الكابلات: قيود الحد الأدنى للمقطع.","applicability_en":"Cable sizing: minimum size constraints.","calculator_ids":["size_cable"],"id":"iec60364-5-52:524","keywords_ar":["الحد الأدنى للمقطع","مقطع الموصل","المتانة الميكانيكية"],"keywords_en":["minimum cross-section","conductor size","mechanical strength"],"ref_label":"IEC 60364-5-52 §524","requirement_kind":"referenced_standard","section":"524","standard_id":"iec-60364-5-52","summary_ar":"الحدود الدنيا لمقاطع الموصلات من أجل المتانة الميكانيكية واعتبارات أخرى، حسب نوع الدائرة. الحاسبة تعرض فقط المقاطع القياسية عند هذه الحدود أو أعلى لدوائر القدرة.","summary_en":"Minimum cross-sectional areas of conductors for mechanical strength and other considerations, by circuit type. The calculator only offers standard sizes at or above these minima for power circuits.","title_ar":"مقاطع الموصلات","title_en":"Cross-sectional areas of conductors","topic":"cables","verification_status":"needs_licensed_verification"},{"applicability_ar":"فحوصات هبوط الجهد وزيادة مقطع الكابل بسبب هبوط الجهد.","applicability_en":"Voltage-drop checks and cable upsizing for voltage drop.","calculator_ids":["voltage_drop","size_cable"],"id":"iec60364-5-52:525","keywords_ar":["حد هبوط الجهد","تركيبات المستهلكين","نسبة الهبوط"],"keywords_en":["voltage drop limit","consumers installation","percent drop"],"ref_label":"IEC 60364-5-52 §525","requirement_kind":"recommendation","section":"525","standard_id":"iec-60364-5-52","summary_ar":"إرشادات للحد من هبوط الجهد بين بداية التركيبة ونقطة الاستخدام حتى تعمل المعدات بصورة صحيحة. حاسبة هبوط الجهد تتحقق من الهبوط المحسوب مقابل حد قابل للضبط (الافتراضي ٥٪).","summary_en":"Guidance on limiting voltage drop between the origin of the installation and the point of use so equipment operates correctly. The voltage-drop calculator checks the computed drop against a configurable limit (default 5%).","title_ar":"هبوط الجهد في تركيبات المستهلكين","title_en":"Voltage drop in consumers' installations","topic":"voltage-drop","verification_status":"needs_licensed_verification"},{"applicability_ar":"تنسيق الكابل والقاطع في كل نتيجة تحجيم كابلات.","applicability_en":"Cable/breaker coordination in every cable-sizing result.","calculator_ids":["size_cable"],"id":"iec60364-4-43:433","keywords_ar":["الحماية ضد الحمل الزائد","التنسيق","تيار القاطع","تيار التصميم"],"keywords_en":["overload protection","Ib In Iz","coordination","breaker rating"],"ref_label":"IEC 60364-4-43 §433","requirement_kind":"referenced_standard","section":"433","standard_id":"iec-60364-4-43","summary_ar":"شروط التنسيق للحماية ضد الحمل الزائد: يجب أن يحقق تيار التصميم Ib وتيار جهاز الحماية In وسعة تحمل الكابل Iz العلاقة Ib ≤ In ≤ Iz، مع ارتباط مناسب بين تيار تشغيل الجهاز و Iz. حاسبة تحجيم الكابلات تطبق هذه السلسلة.","summary_en":"Coordination conditions for overload protection: the design current Ib, the protective-device rating In and the cable ampacity Iz must satisfy Ib ≤ In ≤ Iz, with the device operating current suitably related to Iz. The cable-sizing calculator enforces this chain.","title_ar":"الحماية ضد تيارات الحمل الزائد","title_en":"Protection against overload currents","topic":"protection","verification_status":"needs_licensed_verification"},{"applicability_ar":"فحص التحمل الحراري ضد القصر الاختياري في تحجيم الكابلات.","applicability_en":"Optional short-circuit thermal check in cable sizing.","calculator_ids":["size_cable"],"id":"iec60364-4-43:434","keywords_ar":["القصر","التحمل الحراري","معامل k","تيار العطل","تيار القصر"],"keywords_en":["short-circuit","adiabatic","thermal withstand","k factor","fault current"],"ref_label":"IEC 60364-4-43 §434","requirement_kind":"referenced_standard","section":"434","standard_id":"iec-60364-4-43","summary_ar":"متطلبات الحماية ضد تيارات القصر، وتشمل فحص التحمل الحراري الأدياباتيكي S ≥ Isc·√t / k لمقطع الموصل تحت ظروف العطل. الحاسبة تطبق هذا الفحص عند إدخال تيار القصر وزمن الفصل.","summary_en":"Short-circuit protection requirements, including the adiabatic thermal-withstand check S ≥ Isc·√t / k for conductor cross-section under fault conditions. The calculator applies this check when fault current and disconnection time are provided.","title_ar":"الحماية ضد تيارات القصر","title_en":"Protection against short-circuit currents","topic":"protection","verification_status":"needs_licensed_verification"},{"applicability_ar":"مرجع خلفي لتصميم الحماية؛ التحقق التفصيلي من الفصل التلقائي في مرحلة لاحقة.","applicability_en":"Background reference for protection design; detailed ADS verification is a later phase.","calculator_ids":[],"id":"iec60364-4-41:411","keywords_ar":["الفصل التلقائي","الحماية من الأعطال","زمن الفصل"],"keywords_en":["automatic disconnection","ADS","fault protection","disconnection time"],"ref_label":"IEC 60364-4-41 §411","requirement_kind":"referenced_standard","section":"411","standard_id":"iec-60364-4-41","summary_ar":"تدبير الحماية الأساسي ضد الصدمة الكهربائية في معظم التركيبات: الحماية من الأعطال بالفصل التلقائي خلال الأزمنة المطلوبة، بالتنسيق مع ترتيبات التأريض وأجهزة الحماية.","summary_en":"The principal protective measure against electric shock in most installations: fault protection by automatic disconnection within required times, coordinated with earthing arrangements and protective devices.","title_ar":"الفصل التلقائي لمصدر التغذية","title_en":"Automatic disconnection of supply","topic":"shock-protection","verification_status":"needs_licensed_verification"},{"applicability_ar":"الحماية الإضافية بقواطع التسرب في الدوائر النهائية.","applicability_en":"RCD additional protection in final circuits.","calculator_ids":[],"id":"iec60364-4-41:415","keywords_ar":["الحماية الإضافية","قاطع التسرب ٣٠ مللي أمبير","تيار التسرب"],"keywords_en":["additional protection","RCD 30 mA","residual current"],"ref_label":"IEC 60364-4-41 §415","requirement_kind":"referenced_standard","section":"415","standard_id":"iec-60364-4-41","summary_ar":"تدابير الحماية الإضافية، وأهمها قواطع التسرب الأرضي بتيار تسرب مقنن لا يتجاوز ٣٠ مللي أمبير لدوائر ومواقع محددة.","summary_en":"Additional protection measures, notably residual-current devices with rated residual operating current not exceeding 30 mA for specified circuits and locations.","title_ar":"الحماية الإضافية","title_en":"Additional protection","topic":"shock-protection","verification_status":"needs_licensed_verification"},{"applicability_ar":"اختيار تيار القاطع في تحجيم الكابلات وجداول الأحمال.","applicability_en":"Breaker rating selection in cable sizing and load schedules.","calculator_ids":["size_cable","load_schedule"],"id":"iec60364-5-53:533","keywords_ar":["اختيار القاطع","قدرة القطع","قاطع مصغر","فيوز"],"keywords_en":["breaker selection","breaking capacity","MCB","MCCB","fuse"],"ref_label":"IEC 60364-5-53 §533","requirement_kind":"referenced_standard","section":"533","standard_id":"iec-60364-5-53","summary_ar":"اختيار أجهزة الحماية ضد التيار الزائد (القواطع والفيوزات): يجب أن يناسب التيار المقنن وقدرة القطع والخصائص الدائرة وتيار العطل المتوقع عند نقطة التركيب.","summary_en":"Selection of overcurrent protective devices (circuit-breakers, fuses): rated current, breaking capacity and characteristics must suit the circuit and the prospective fault current at the point of installation.","title_ar":"أجهزة الحماية ضد التيار الزائد","title_en":"Devices for protection against overcurrent","topic":"devices","verification_status":"needs_licensed_verification"},{"applicability_ar":"تحجيم الموصلات الوقائية (حاسبة تأريض مستقبلية).","applicability_en":"Protective-conductor sizing (future earthing calculator).","calculator_ids":[],"id":"iec60364-5-54:543","keywords_ar":["الموصل الوقائي","تحجيم موصل التأريض","موصل الأرضي"],"keywords_en":["protective conductor","PE sizing","earthing conductor"],"ref_label":"IEC 60364-5-54 §543","requirement_kind":"referenced_standard","section":"543","standard_id":"iec-60364-5-54","summary_ar":"تحجيم الموصلات الوقائية، ويشمل الطريقة الأدياباتيكية والعلاقة المبسطة بمقطع موصل الطور. حاسبات التأريض مخططة لمرحلة القدرة؛ هذا المدخل يثبت الموضوع في المكتبة.","summary_en":"Sizing of protective conductors, including the adiabatic method and the simplified relation to phase-conductor cross-section. Earthing calculators are planned for the Power phase; this entry anchors the topic in the library.","title_ar":"الموصلات الوقائية","title_en":"Protective conductors","topic":"earthing","verification_status":"needs_licensed_verification"},{"applicability_ar":"جداول الأحمال: تقدير الطلب ومعامل التنوع.","applicability_en":"Load schedules: demand estimation and diversity.","calculator_ids":["load_schedule"],"id":"iec60364-1:assessment","keywords_ar":["الطلب","معامل التنوع","تقييم الأحمال","أقصى طلب"],"keywords_en":["demand","diversity factor","load assessment","maximum demand"],"ref_label":"IEC 60364-1 (general characteristics)","requirement_kind":"referenced_standard","section":"31-35","standard_id":"iec-60364-1","summary_ar":"تقييم الخصائص العامة للتركيبة — الغرض وخصائص التغذية والأحمال والطلب — كأساس للتصميم. معالجة حاسبة جدول الأحمال للحمل الموصّل وحمل الطلب ومعامل التنوع تتبع منهج التقييم هذا.","summary_en":"Assessment of an installation's general characteristics — purpose, supply characteristics, loads and demand — as the basis for design. The load-schedule calculator's connected/demand load and diversity treatment follows this assessment approach.","title_ar":"تقييم الخصائص العامة","title_en":"Assessment of general characteristics","topic":"loads","verification_status":"needs_licensed_verification"},{"applicability_ar":"اختيار اللوكس المستهدف في حسابات الإضاءة.","applicability_en":"Target lux selection in lighting calculations.","calculator_ids":["lumen_method"],"id":"en12464-1:illuminance","keywords_ar":["شدة الاستضاءة","مستويات اللوكس","إضاءة المهام"],"keywords_en":["illuminance","lux levels","maintained illuminance","task lighting"],"ref_label":"EN 12464-1 (illuminance requirements)","requirement_kind":"referenced_standard","section":"4/5","standard_id":"en-12464-1","summary_ar":"مستويات شدة الاستضاءة المطلوبة (باللوكس) للأنشطة والمساحات في أماكن العمل الداخلية، وتستخدم كقيمة مستهدفة في حاسبة طريقة التجويف. التصميم التفصيلي يتحقق أيضًا من التجانس والوهج بالبيانات الضوئية.","summary_en":"Required maintained illuminance levels (lux) for tasks and areas in indoor work places, used as the target input of the lumen-method calculator. Detailed design additionally verifies uniformity and glare with photometric data.","title_ar":"شدة الاستضاءة المطلوبة حسب النشاط والمساحة","title_en":"Maintained illuminance by task and area","topic":"lighting","verification_status":"needs_licensed_verification"},{"applicability_ar":"فحوصات جودة الإضاءة بعد متوسط طريقة التجويف.","applicability_en":"Lighting quality checks beyond the lumen-method average.","calculator_ids":["lumen_method"],"id":"en12464-1:uniformity","keywords_ar":["التجانس","الوهج","تمييز الألوان","جودة الإضاءة"],"keywords_en":["uniformity","UGR","glare","CRI","colour rendering"],"ref_label":"EN 12464-1 (uniformity & glare)","requirement_kind":"referenced_standard","section":"4","standard_id":"en-12464-1","summary_ar":"معايير جودة تتجاوز متوسط شدة الاستضاءة: تجانس الاستضاءة، والحد من الوهج (UGR)، وتمييز الألوان (CRI). طريقة التجويف تعطي متوسطًا أوليًا فقط؛ هذه المعايير تحتاج تحققًا ضوئيًا نقطة بنقطة في التصميم التفصيلي.","summary_en":"Quality criteria beyond average illuminance: illuminance uniformity, glare limitation (UGR) and colour rendering (CRI). The lumen method gives a preliminary average only; these criteria need point-by-point photometric verification in detailed design.","title_ar":"معايير التجانس والوهج وتمييز الألوان","title_en":"Uniformity, glare and colour rendering criteria","topic":"lighting","verification_status":"needs_licensed_verification"},{"applicability_ar":"المشروعات المصرية: أساس الأحمال والطلب.","applicability_en":"Egyptian projects: load and demand basis.","calculator_ids":["load_schedule"],"id":"eg-code:loads","keywords_ar":["الأحمال","الطلب","الكود المصري الأحمال"],"keywords_en":["Egyptian loads","demand Egypt"],"ref_label":"الكود المصري — الأحمال الكهربائية","requirement_kind":"mandatory_code","section":"topic","standard_id":"eg-code","summary_ar":"مدخل على مستوى الموضوع لأحكام الأحمال والطلب في الكود المصري. سيستبدل بمراجع بنود موثقة بعد تأكيد الطبعة المرخصة الحالية من المراجع الهندسي.","summary_en":"Topic-level placeholder for the Egyptian Code's load and demand provisions. To be replaced by verified clause references once the current licensed edition is confirmed by the engineering reviewer.","title_ar":"الأحمال الكهربائية والطلب (موضوع في الكود المصري)","title_en":"Electrical loads and demand (Egyptian Code topic)","topic":"loads","verification_status":"needs_licensed_verification"},{"applicability_ar":"المشروعات المصرية: تحجيم الكابلات وهبوط الجهد.","applicability_en":"Egyptian projects: cable sizing and voltage drop.","calculator_ids":["size_cable","voltage_drop"],"id":"eg-code:cables","keywords_ar":["الكابلات","الموصلات","سعة التحمل مصر"],"keywords_en":["Egyptian cables","ampacity Egypt"],"ref_label":"الكود المصري — الكابلات والموصلات","requirement_kind":"mandatory_code","section":"topic","standard_id":"eg-code","summary_ar":"مدخل على مستوى الموضوع لأحكام اختيار الكابلات وسعة التحمل وهبوط الجهد في الكود المصري. الجداول الرقمية يجب التحقق منها من الكود المصري المرخص قبل الإصدار الاحترافي (انظر docs/TABLE_VERIFICATION.md).","summary_en":"Topic-level placeholder for the Egyptian Code's cable selection, ampacity and voltage-drop provisions. Numeric tables must be verified against the licensed Egyptian Code before professional release (see docs/TABLE_VERIFICATION.md).","title_ar":"الكابلات والموصلات (موضوع في الكود المصري)","title_en":"Cables and conductors (Egyptian Code topic)","topic":"cables","verification_status":"needs_licensed_verification"},{"applicability_ar":"المشروعات المصرية: أساس تصميم الحماية.","applicability_en":"Egyptian projects: protection design basis.","calculator_ids":["size_cable"],"id":"eg-code:protection","keywords_ar":["الحماية","الكود المصري الحماية"],"keywords_en":["Egyptian protection"],"ref_label":"الكود المصري — الحماية","requirement_kind":"mandatory_code","section":"topic","standard_id":"eg-code","summary_ar":"مدخل على مستوى الموضوع لأحكام الحماية في الكود المصري (التيار الزائد، الحماية ضد الصدمة، تنسيق التأريض). سيستبدل بمراجع بنود موثقة بعد تأكيد الطبعة المرخصة.","summary_en":"Topic-level placeholder for the Egyptian Code's protection provisions (overcurrent, shock protection, earthing coordination). To be replaced by verified clause references after licensed-edition confirmation.","title_ar":"الحماية (موضوع في الكود المصري)","title_en":"Protection (Egyptian Code topic)","topic":"protection","verification_status":"needs_licensed_verification"},{"applicability_ar":"المشروعات المصرية: مستهدفات الإضاءة.","applicability_en":"Egyptian projects: lighting targets.","calculator_ids":["lumen_method"],"id":"eg-code:lighting","keywords_ar":["الإضاءة","الكود المصري الإضاءة"],"keywords_en":["Egyptian lighting"],"ref_label":"الكود المصري — الإضاءة","requirement_kind":"mandatory_code","section":"topic","standard_id":"eg-code","summary_ar":"مدخل على مستوى الموضوع لمتطلبات الإضاءة المصرية ومستويات شدة الاستضاءة الموصى بها. سيستبدل بمراجع موثقة بعد تأكيد الطبعة المرخصة.","summary_en":"Topic-level placeholder for Egyptian lighting requirements and recommended illuminance levels. To be replaced by verified references after licensed-edition confirmation.","title_ar":"الإضاءة (موضوع في الكود المصري)","title_en":"Lighting (Egyptian Code topic)","topic":"lighting","verification_status":"needs_licensed_verification"},{"applicability_ar":"المشروعات السعودية: أساس الحماية.","applicability_en":"Saudi projects: protection basis.","calculator_ids":["size_cable"],"id":"sbc401:protection","keywords_ar":["الحماية السعودية","كود البناء السعودي الحماية"],"keywords_en":["SBC protection","Saudi protection"],"ref_label":"SBC 401 — Protection (topic)","requirement_kind":"mandatory_code","section":"topic","standard_id":"sbc-401","summary_ar":"مدخل على مستوى الموضوع لأحكام الحماية في SBC 401. المشروعات السعودية يجب أن تؤكد طبعة SBC 401 الحالية ومراجعها قبل الاعتماد على تفاصيل البنود.","summary_en":"Topic-level placeholder for SBC 401 protection provisions. Saudi projects must confirm the current SBC 401 edition and its referenced standards before relying on clause-level detail.","title_ar":"متطلبات الحماية (موضوع في SBC 401)","title_en":"Protection requirements (SBC 401 topic)","topic":"protection","verification_status":"needs_licensed_verification"},{"applicability_ar":"المشروعات السعودية: أساس تحجيم الكابلات.","applicability_en":"Saudi projects: cable sizing basis.","calculator_ids":["size_cable","voltage_drop"],"id":"sbc401:cables","keywords_ar":["الكابلات السعودية","طرق التمديد السعودية"],"keywords_en":["SBC cables","Saudi wiring"],"ref_label":"SBC 401 — Wiring & cables (topic)","requirement_kind":"mandatory_code","section":"topic","standard_id":"sbc-401","summary_ar":"مدخل على مستوى الموضوع لأحكام طرق التمديد والموصلات في SBC 401، ويشمل أساس سعة التحمل. تحقق من الجداول من SBC 401 المرخص ومراجعه قبل الإصدار الاحترافي.","summary_en":"Topic-level placeholder for SBC 401 wiring-method and conductor provisions, including ampacity basis. Verify tables against the licensed SBC 401 / referenced standards before professional release.","title_ar":"طرق التمديد والكابلات (موضوع في SBC 401)","title_en":"Wiring methods and cables (SBC 401 topic)","topic":"cables","verification_status":"needs_licensed_verification"}],"dataset_version":"phase2-seed-1","notice":"Metadata and originally-written topic summaries only. No text or tables are reproduced from any standard. Entries marked needs_licensed_verification must be checked against a licensed copy before professional reliance.","standards":[{"code":"IEC 60364-1","country":"INT","edition":"2005 + A1:2014","id":"iec-60364-1","keywords_ar":["المبادئ الأساسية","الخصائص العامة","الطلب","الأحمال"],"keywords_en":["fundamental principles","general characteristics","demand","assessment"],"name_ar":"التركيبات الكهربائية منخفضة الجهد — الجزء ١: المبادئ الأساسية وتقييم الخصائص العامة والتعريفات","name_en":"Low-voltage electrical installations — Part 1: Fundamental principles, assessment of general characteristics, definitions","note_ar":"الجزء التأسيسي من سلسلة IEC 60364: النطاق ومبادئ السلامة الأساسية وتقييم الخصائص العامة للتركيبة الكهربائية.","note_en":"Foundation part of the IEC 60364 series: scope, fundamental principles of safety, and assessment of general characteristics of an installation.","publisher_ar":"اللجنة الكهروتقنية الدولية (IEC)","publisher_en":"International Electrotechnical Commission (IEC)","status":"current","topics":["fundamentals","loads"],"verification_status":"bibliographic"},{"code":"IEC 60364-4-41","country":"INT","edition":"2005 + A1:2017","id":"iec-60364-4-41","keywords_ar":["الصدمة الكهربائية","الفصل التلقائي","قاطع التسرب الأرضي","الحماية الإضافية"],"keywords_en":["electric shock","automatic disconnection","ADS","RCD","additional protection"],"name_ar":"التركيبات الكهربائية منخفضة الجهد — الجزء ٤-٤١: الحماية من أجل السلامة — الحماية ضد الصدمة الكهربائية","name_en":"Low-voltage electrical installations — Part 4-41: Protection for safety — Protection against electric shock","note_ar":"تدابير الحماية ضد الصدمة الكهربائية، وتشمل الفصل التلقائي لمصدر التغذية والحماية الإضافية بقواطع التسرب الأرضي.","note_en":"Protective measures against electric shock, including automatic disconnection of supply and additional protection by RCDs.","publisher_ar":"اللجنة الكهروتقنية الدولية (IEC)","publisher_en":"International Electrotechnical Commission (IEC)","status":"current","topics":["protection","shock-protection"],"verification_status":"bibliographic"},{"code":"IEC 60364-4-43","country":"INT","edition":"2008 + A1:2014","id":"iec-60364-4-43","keywords_ar":["التيار الزائد","الحمل الزائد","القصر","التنسيق","الحماية الحرارية"],"keywords_en":["overcurrent","overload","short-circuit","coordination","adiabatic"],"name_ar":"التركيبات الكهربائية منخفضة الجهد — الجزء ٤-٤٣: الحماية من أجل السلامة — الحماية ضد التيار الزائد","name_en":"Low-voltage electrical installations — Part 4-43: Protection for safety — Protection against overcurrent","note_ar":"حماية الموصلات ضد تيارات الحمل الزائد والقصر، وتشمل شروط التنسيق بين تيار الحمل وتيار القاطع وسعة تحمل الكابل.","note_en":"Protection of conductors against overload and short-circuit currents, including the coordination conditions between load current, protective-device rating and cable ampacity.","publisher_ar":"اللجنة الكهروتقنية الدولية (IEC)","publisher_en":"International Electrotechnical Commission (IEC)","status":"current","topics":["protection","cables"],"verification_status":"bibliographic"},{"code":"IEC 60364-5-52","country":"INT","edition":"2009 + A1:2020","id":"iec-60364-5-52","keywords_ar":["أنظمة التمديدات","سعة تحمل التيار","هبوط الجهد","اختيار الكابل","مقطع الكابل"],"keywords_en":["wiring systems","current-carrying capacity","ampacity","voltage drop","cable selection"],"name_ar":"التركيبات الكهربائية منخفضة الجهد — الجزء ٥-٥٢: اختيار وتركيب المعدات الكهربائية — أنظمة التمديدات","name_en":"Low-voltage electrical installations — Part 5-52: Selection and erection of electrical equipment — Wiring systems","note_ar":"اختيار وتركيب أنظمة التمديدات: طرق التركيب وسعات تحمل التيار مع معاملات التصحيح ومقاطع الموصلات وإرشادات هبوط الجهد. المرجع المنهجي لحاسبة تحجيم الكابلات.","note_en":"Selection and erection of wiring systems: installation methods, current-carrying capacities with correction factors, conductor cross-sectional areas and voltage-drop guidance. The ampacity method reference for the cable-sizing calculator.","publisher_ar":"اللجنة الكهروتقنية الدولية (IEC)","publisher_en":"International Electrotechnical Commission (IEC)","status":"current","topics":["cables","wiring-systems","voltage-drop"],"verification_status":"bibliographic"},{"code":"IEC 60364-5-53","country":"INT","edition":"2019 + A1:2020","id":"iec-60364-5-53","keywords_ar":["أجهزة الحماية","اختيار القاطع","اختيار قاطع التسرب","العزل","الفصل"],"keywords_en":["protective devices","breaker selection","RCD selection","isolation","switching"],"name_ar":"التركيبات الكهربائية منخفضة الجهد — الجزء ٥-٥٣: اختيار وتركيب المعدات الكهربائية — الحماية والعزل والفصل والتحكم والمراقبة","name_en":"Low-voltage electrical installations — Part 5-53: Selection and erection of electrical equipment — Protection, isolation, switching, control and monitoring","note_ar":"اختيار وتركيب أجهزة الحماية (أجهزة التيار الزائد وقواطع التسرب الأرضي) وأجهزة العزل والفصل والتحكم والمراقبة.","note_en":"Selection and erection of protective devices (overcurrent devices, RCDs) and devices for isolation, switching, control and monitoring.","publisher_ar":"اللجنة الكهروتقنية الدولية (IEC)","publisher_en":"International Electrotechnical Commission (IEC)","status":"current","topics":["protection","devices"],"verification_status":"bibliographic"},{"code":"IEC 60364-5-54","country":"INT","edition":"2011 + A1:2021","id":"iec-60364-5-54","keywords_ar":["التأريض","الموصل الوقائي","قطب التأريض","الربط متساوي الجهد"],"keywords_en":["earthing","protective conductor","earth electrode","bonding"],"name_ar":"التركيبات الكهربائية منخفضة الجهد — الجزء ٥-٥٤: اختيار وتركيب المعدات الكهربائية — ترتيبات التأريض والموصلات الوقائية","name_en":"Low-voltage electrical installations — Part 5-54: Selection and erection of electrical equipment — Earthing arrangements and protective conductors","note_ar":"ترتيبات التأريض وأقطاب التأريض والموصلات الوقائية وموصلات الربط، وتشمل طرق تحجيم الموصلات الوقائية.","note_en":"Earthing arrangements, earth electrodes, protective conductors and protective bonding conductors, including sizing methods for protective conductors.","publisher_ar":"اللجنة الكهروتقنية الدولية (IEC)","publisher_en":"International Electrotechnical Commission (IEC)","status":"current","topics":["earthing","protection"],"verification_status":"bibliographic"},{"code":"EN 12464-1","country":"INT","edition":"2021","id":"en-12464-1","keywords_ar":["الإضاءة","شدة الاستضاءة","اللوكس","التجانس","الوهج","أماكن العمل"],"keywords_en":["lighting","illuminance","lux","uniformity","UGR","work places"],"name_ar":"الضوء والإضاءة — إضاءة أماكن العمل — الجزء ١: أماكن العمل الداخلية","name_en":"Light and lighting — Lighting of work places — Part 1: Indoor work places","note_ar":"متطلبات إضاءة أماكن العمل الداخلية: مستويات شدة الاستضاءة المطلوبة حسب النشاط، والتجانس، والوهج، وتمييز الألوان. مرجع المتطلبات لحاسبة طريقة التجويف.","note_en":"Lighting requirements for indoor work places: maintained illuminance levels by task/area, uniformity, glare and colour-rendering criteria. The requirements reference for the lumen-method calculator.","publisher_ar":"اللجنة الأوروبية للتقييس (CEN)","publisher_en":"European Committee for Standardization (CEN)","status":"current","topics":["lighting"],"verification_status":"bibliographic"},{"code":"الكود المصري للتركيبات الكهربائية","country":"EG","edition":"Latest edition — confirm current edition before reliance","id":"eg-code","keywords_ar":["الكود المصري","التركيبات الكهربائية","الكود المصري للتركيبات الكهربائية"],"keywords_en":["Egyptian code","electrical installations Egypt","HBRC"],"name_ar":"الكود المصري للتركيبات الكهربائية","name_en":"Egyptian Code for Electrical Installations","note_ar":"الكود المصري الحاكم للتركيبات الكهربائية في المباني. مراجع البنود في هذه المكتبة على مستوى الموضوعات مؤقتًا حتى يتم تأكيد الطبعة المرخصة الحالية من المراجع الهندسي.","note_en":"The governing Egyptian code for electrical installations in buildings. Clause-level references in this library are topic-level placeholders until the current licensed edition is confirmed by the engineering reviewer.","publisher_ar":"المركز القومي لبحوث الإسكان والبناء — وزارة الإسكان، مصر","publisher_en":"Housing and Building National Research Center (HBRC), Ministry of Housing — Egypt","status":"current","topics":["cables","protection","loads","lighting","earthing"],"verification_status":"needs_licensed_verification"},{"code":"SBC 401","country":"SA","edition":"Confirm current edition before reliance","id":"sbc-401","keywords_ar":["كود البناء السعودي","المتطلبات الكهربائية السعودية"],"keywords_en":["Saudi building code","SBC 401","electrical Saudi"],"name_ar":"كود البناء السعودي — المتطلبات الكهربائية (SBC 401)","name_en":"Saudi Building Code — Electrical Requirements (SBC 401)","note_ar":"المتطلبات الكهربائية في كود البناء السعودي، متوافقة إلى حد كبير مع الممارسات الدولية. مراجع على مستوى الموضوعات فقط حتى يتم تأكيد الطبعة المرخصة الحالية.","note_en":"Electrical requirements of the Saudi Building Code, largely aligned with international practice (IEC/NEC-based provisions). Topic-level references only until the current licensed edition is confirmed.","publisher_ar":"اللجنة الوطنية لكود البناء السعودي","publisher_en":"Saudi Building Code National Committee (SBCNC)","status":"current","topics":["cables","protection","loads","lighting","earthing"],"verification_status":"needs_licensed_verification"}]}
+{
+ "clauses": [
+  {
+   "applicability_ar": "كل حسابات تحجيم الكابلات: اختر طريقة التركيب المرجعية أولًا.",
+   "applicability_en": "All cable-sizing calculations: select the reference method first.",
+   "calculator_ids": [
+    "size_cable"
+   ],
+   "id": "iec60364-5-52:521",
+   "keywords_ar": [
+    "طريقة التركيب",
+    "طريقة مرجعية",
+    "تثبيت مباشر",
+    "مواسير",
+    "حوامل كابلات"
+   ],
+   "keywords_en": [
+    "installation method",
+    "reference method",
+    "clipped direct",
+    "conduit",
+    "tray"
+   ],
+   "ref_label": "IEC 60364-5-52 §521",
+   "requirement_kind": "referenced_standard",
+   "section": "521",
+   "standard_id": "iec-60364-5-52",
+   "summary_ar": "يصنف أنظمة التمديدات وطرق التركيب المرجعية (مثل التثبيت المباشر، داخل مواسير، على حوامل). طريقة التركيب المختارة هنا تحدد عمود جدول سعة التحمل ومعاملات التصحيح المطبقة في تحجيم الكابل.",
+   "summary_en": "Classifies wiring systems and reference installation methods (e.g. clipped direct, in conduit, on tray). The installation method chosen here determines which ampacity table column and correction factors apply in cable sizing.",
+   "title_ar": "أنواع أنظمة التمديدات",
+   "title_en": "Types of wiring systems",
+   "topic": "wiring-systems",
+   "verification_status": "needs_licensed_verification"
+  },
+  {
+   "applicability_ar": "تحجيم الكابلات: البحث في جداول سعة التحمل ومعاملا التصحيح للحرارة والتجميع.",
+   "applicability_en": "Cable sizing: ampacity lookup and correction factors kt and kg.",
+   "calculator_ids": [
+    "size_cable"
+   ],
+   "id": "iec60364-5-52:523",
+   "keywords_ar": [
+    "سعة تحمل التيار",
+    "معامل تصحيح",
+    "درجة حرارة المحيط",
+    "التجميع",
+    "تحمل الكابل"
+   ],
+   "keywords_en": [
+    "ampacity",
+    "Iz",
+    "correction factor",
+    "ambient temperature",
+    "grouping"
+   ],
+   "ref_label": "IEC 60364-5-52 §523",
+   "requirement_kind": "referenced_standard",
+   "section": "523",
+   "standard_id": "iec-60364-5-52",
+   "summary_ar": "يحدد كيفية تصحيح سعات التحمل الجدولية (Iz0) لدرجة حرارة المحيط والتجميع وظروف التركيب الأخرى للحصول على سعة التحمل الفعلية Iz. هذه هي منهجية سعة التحمل المطبقة في حاسبة تحجيم الكابلات؛ أما الجداول الرقمية نفسها فيجب التحقق منها من نسخة مرخصة.",
+   "summary_en": "Defines how tabulated ampacities (Iz0) are corrected for ambient temperature, grouping and other installation conditions to obtain the effective ampacity Iz. This is the ampacity method implemented by the cable-sizing calculator; the numeric tables themselves must be verified against a licensed copy.",
+   "title_ar": "سعات تحمل التيار في الخدمة العادية",
+   "title_en": "Current-carrying capacities in normal service",
+   "topic": "cables",
+   "verification_status": "needs_licensed_verification"
+  },
+  {
+   "applicability_ar": "تحجيم الكابلات: قيود الحد الأدنى للمقطع.",
+   "applicability_en": "Cable sizing: minimum size constraints.",
+   "calculator_ids": [
+    "size_cable"
+   ],
+   "id": "iec60364-5-52:524",
+   "keywords_ar": [
+    "الحد الأدنى للمقطع",
+    "مقطع الموصل",
+    "المتانة الميكانيكية"
+   ],
+   "keywords_en": [
+    "minimum cross-section",
+    "conductor size",
+    "mechanical strength"
+   ],
+   "ref_label": "IEC 60364-5-52 §524",
+   "requirement_kind": "referenced_standard",
+   "section": "524",
+   "standard_id": "iec-60364-5-52",
+   "summary_ar": "الحدود الدنيا لمقاطع الموصلات من أجل المتانة الميكانيكية واعتبارات أخرى، حسب نوع الدائرة. الحاسبة تعرض فقط المقاطع القياسية عند هذه الحدود أو أعلى لدوائر القدرة.",
+   "summary_en": "Minimum cross-sectional areas of conductors for mechanical strength and other considerations, by circuit type. The calculator only offers standard sizes at or above these minima for power circuits.",
+   "title_ar": "مقاطع الموصلات",
+   "title_en": "Cross-sectional areas of conductors",
+   "topic": "cables",
+   "verification_status": "needs_licensed_verification"
+  },
+  {
+   "applicability_ar": "فحوصات هبوط الجهد وزيادة مقطع الكابل بسبب هبوط الجهد.",
+   "applicability_en": "Voltage-drop checks and cable upsizing for voltage drop.",
+   "calculator_ids": [
+    "voltage_drop",
+    "size_cable"
+   ],
+   "id": "iec60364-5-52:525",
+   "keywords_ar": [
+    "حد هبوط الجهد",
+    "تركيبات المستهلكين",
+    "نسبة الهبوط"
+   ],
+   "keywords_en": [
+    "voltage drop limit",
+    "consumers installation",
+    "percent drop"
+   ],
+   "ref_label": "IEC 60364-5-52 §525",
+   "requirement_kind": "recommendation",
+   "section": "525",
+   "standard_id": "iec-60364-5-52",
+   "summary_ar": "إرشادات للحد من هبوط الجهد بين بداية التركيبة ونقطة الاستخدام حتى تعمل المعدات بصورة صحيحة. حاسبة هبوط الجهد تتحقق من الهبوط المحسوب مقابل حد قابل للضبط (الافتراضي ٥٪).",
+   "summary_en": "Guidance on limiting voltage drop between the origin of the installation and the point of use so equipment operates correctly. The voltage-drop calculator checks the computed drop against a configurable limit (default 5%).",
+   "title_ar": "هبوط الجهد في تركيبات المستهلكين",
+   "title_en": "Voltage drop in consumers' installations",
+   "topic": "voltage-drop",
+   "verification_status": "needs_licensed_verification"
+  },
+  {
+   "applicability_ar": "تنسيق الكابل والقاطع في كل نتيجة تحجيم كابلات.",
+   "applicability_en": "Cable/breaker coordination in every cable-sizing result.",
+   "calculator_ids": [
+    "size_cable",
+    "panel_design"
+   ],
+   "id": "iec60364-4-43:433",
+   "keywords_ar": [
+    "الحماية ضد الحمل الزائد",
+    "التنسيق",
+    "تيار القاطع",
+    "تيار التصميم"
+   ],
+   "keywords_en": [
+    "overload protection",
+    "Ib In Iz",
+    "coordination",
+    "breaker rating"
+   ],
+   "ref_label": "IEC 60364-4-43 §433",
+   "requirement_kind": "referenced_standard",
+   "section": "433",
+   "standard_id": "iec-60364-4-43",
+   "summary_ar": "شروط التنسيق للحماية ضد الحمل الزائد: يجب أن يحقق تيار التصميم Ib وتيار جهاز الحماية In وسعة تحمل الكابل Iz العلاقة Ib ≤ In ≤ Iz، مع ارتباط مناسب بين تيار تشغيل الجهاز و Iz. حاسبة تحجيم الكابلات تطبق هذه السلسلة.",
+   "summary_en": "Coordination conditions for overload protection: the design current Ib, the protective-device rating In and the cable ampacity Iz must satisfy Ib ≤ In ≤ Iz, with the device operating current suitably related to Iz. The cable-sizing calculator enforces this chain.",
+   "title_ar": "الحماية ضد تيارات الحمل الزائد",
+   "title_en": "Protection against overload currents",
+   "topic": "protection",
+   "verification_status": "needs_licensed_verification"
+  },
+  {
+   "applicability_ar": "فحص التحمل الحراري ضد القصر الاختياري في تحجيم الكابلات.",
+   "applicability_en": "Optional short-circuit thermal check in cable sizing.",
+   "calculator_ids": [
+    "size_cable",
+    "panel_design",
+    "fault_level"
+   ],
+   "id": "iec60364-4-43:434",
+   "keywords_ar": [
+    "القصر",
+    "التحمل الحراري",
+    "معامل k",
+    "تيار العطل",
+    "تيار القصر"
+   ],
+   "keywords_en": [
+    "short-circuit",
+    "adiabatic",
+    "thermal withstand",
+    "k factor",
+    "fault current"
+   ],
+   "ref_label": "IEC 60364-4-43 §434",
+   "requirement_kind": "referenced_standard",
+   "section": "434",
+   "standard_id": "iec-60364-4-43",
+   "summary_ar": "متطلبات الحماية ضد تيارات القصر، وتشمل فحص التحمل الحراري الأدياباتيكي S ≥ Isc·√t / k لمقطع الموصل تحت ظروف العطل. الحاسبة تطبق هذا الفحص عند إدخال تيار القصر وزمن الفصل.",
+   "summary_en": "Short-circuit protection requirements, including the adiabatic thermal-withstand check S ≥ Isc·√t / k for conductor cross-section under fault conditions. The calculator applies this check when fault current and disconnection time are provided.",
+   "title_ar": "الحماية ضد تيارات القصر",
+   "title_en": "Protection against short-circuit currents",
+   "topic": "protection",
+   "verification_status": "needs_licensed_verification"
+  },
+  {
+   "applicability_ar": "مرجع خلفي لتصميم الحماية؛ التحقق التفصيلي من الفصل التلقائي في مرحلة لاحقة.",
+   "applicability_en": "Background reference for protection design; detailed ADS verification is a later phase.",
+   "calculator_ids": [
+    "panel_design",
+    "fault_level",
+    "earthing"
+   ],
+   "id": "iec60364-4-41:411",
+   "keywords_ar": [
+    "الفصل التلقائي",
+    "الحماية من الأعطال",
+    "زمن الفصل"
+   ],
+   "keywords_en": [
+    "automatic disconnection",
+    "ADS",
+    "fault protection",
+    "disconnection time"
+   ],
+   "ref_label": "IEC 60364-4-41 §411",
+   "requirement_kind": "referenced_standard",
+   "section": "411",
+   "standard_id": "iec-60364-4-41",
+   "summary_ar": "تدبير الحماية الأساسي ضد الصدمة الكهربائية في معظم التركيبات: الحماية من الأعطال بالفصل التلقائي خلال الأزمنة المطلوبة، بالتنسيق مع ترتيبات التأريض وأجهزة الحماية.",
+   "summary_en": "The principal protective measure against electric shock in most installations: fault protection by automatic disconnection within required times, coordinated with earthing arrangements and protective devices.",
+   "title_ar": "الفصل التلقائي لمصدر التغذية",
+   "title_en": "Automatic disconnection of supply",
+   "topic": "shock-protection",
+   "verification_status": "needs_licensed_verification"
+  },
+  {
+   "applicability_ar": "الحماية الإضافية بقواطع التسرب في الدوائر النهائية.",
+   "applicability_en": "RCD additional protection in final circuits.",
+   "calculator_ids": [
+    "panel_design"
+   ],
+   "id": "iec60364-4-41:415",
+   "keywords_ar": [
+    "الحماية الإضافية",
+    "قاطع التسرب ٣٠ مللي أمبير",
+    "تيار التسرب"
+   ],
+   "keywords_en": [
+    "additional protection",
+    "RCD 30 mA",
+    "residual current"
+   ],
+   "ref_label": "IEC 60364-4-41 §415",
+   "requirement_kind": "referenced_standard",
+   "section": "415",
+   "standard_id": "iec-60364-4-41",
+   "summary_ar": "تدابير الحماية الإضافية، وأهمها قواطع التسرب الأرضي بتيار تسرب مقنن لا يتجاوز ٣٠ مللي أمبير لدوائر ومواقع محددة.",
+   "summary_en": "Additional protection measures, notably residual-current devices with rated residual operating current not exceeding 30 mA for specified circuits and locations.",
+   "title_ar": "الحماية الإضافية",
+   "title_en": "Additional protection",
+   "topic": "shock-protection",
+   "verification_status": "needs_licensed_verification"
+  },
+  {
+   "applicability_ar": "اختيار تيار القاطع في تحجيم الكابلات وجداول الأحمال.",
+   "applicability_en": "Breaker rating selection in cable sizing and load schedules.",
+   "calculator_ids": [
+    "size_cable",
+    "load_schedule",
+    "panel_design",
+    "transformer_sizing",
+    "generator_sizing",
+    "ups_sizing",
+    "pf_correction",
+    "sld_generation"
+   ],
+   "id": "iec60364-5-53:533",
+   "keywords_ar": [
+    "اختيار القاطع",
+    "قدرة القطع",
+    "قاطع مصغر",
+    "فيوز"
+   ],
+   "keywords_en": [
+    "breaker selection",
+    "breaking capacity",
+    "MCB",
+    "MCCB",
+    "fuse"
+   ],
+   "ref_label": "IEC 60364-5-53 §533",
+   "requirement_kind": "referenced_standard",
+   "section": "533",
+   "standard_id": "iec-60364-5-53",
+   "summary_ar": "اختيار أجهزة الحماية ضد التيار الزائد (القواطع والفيوزات): يجب أن يناسب التيار المقنن وقدرة القطع والخصائص الدائرة وتيار العطل المتوقع عند نقطة التركيب.",
+   "summary_en": "Selection of overcurrent protective devices (circuit-breakers, fuses): rated current, breaking capacity and characteristics must suit the circuit and the prospective fault current at the point of installation.",
+   "title_ar": "أجهزة الحماية ضد التيار الزائد",
+   "title_en": "Devices for protection against overcurrent",
+   "topic": "devices",
+   "verification_status": "needs_licensed_verification"
+  },
+  {
+   "applicability_ar": "تحجيم الموصلات الوقائية (حاسبة تأريض مستقبلية).",
+   "applicability_en": "Protective-conductor sizing (future earthing calculator).",
+   "calculator_ids": [
+    "earthing"
+   ],
+   "id": "iec60364-5-54:543",
+   "keywords_ar": [
+    "الموصل الوقائي",
+    "تحجيم موصل التأريض",
+    "موصل الأرضي"
+   ],
+   "keywords_en": [
+    "protective conductor",
+    "PE sizing",
+    "earthing conductor"
+   ],
+   "ref_label": "IEC 60364-5-54 §543",
+   "requirement_kind": "referenced_standard",
+   "section": "543",
+   "standard_id": "iec-60364-5-54",
+   "summary_ar": "تحجيم الموصلات الوقائية، ويشمل الطريقة الأدياباتيكية والعلاقة المبسطة بمقطع موصل الطور. حاسبات التأريض مخططة لمرحلة القدرة؛ هذا المدخل يثبت الموضوع في المكتبة.",
+   "summary_en": "Sizing of protective conductors, including the adiabatic method and the simplified relation to phase-conductor cross-section. Earthing calculators are planned for the Power phase; this entry anchors the topic in the library.",
+   "title_ar": "الموصلات الوقائية",
+   "title_en": "Protective conductors",
+   "topic": "earthing",
+   "verification_status": "needs_licensed_verification"
+  },
+  {
+   "applicability_ar": "جداول الأحمال: تقدير الطلب ومعامل التنوع.",
+   "applicability_en": "Load schedules: demand estimation and diversity.",
+   "calculator_ids": [
+    "load_schedule",
+    "transformer_sizing",
+    "generator_sizing",
+    "ups_sizing",
+    "pf_correction"
+   ],
+   "id": "iec60364-1:assessment",
+   "keywords_ar": [
+    "الطلب",
+    "معامل التنوع",
+    "تقييم الأحمال",
+    "أقصى طلب"
+   ],
+   "keywords_en": [
+    "demand",
+    "diversity factor",
+    "load assessment",
+    "maximum demand"
+   ],
+   "ref_label": "IEC 60364-1 (general characteristics)",
+   "requirement_kind": "referenced_standard",
+   "section": "31-35",
+   "standard_id": "iec-60364-1",
+   "summary_ar": "تقييم الخصائص العامة للتركيبة — الغرض وخصائص التغذية والأحمال والطلب — كأساس للتصميم. معالجة حاسبة جدول الأحمال للحمل الموصّل وحمل الطلب ومعامل التنوع تتبع منهج التقييم هذا.",
+   "summary_en": "Assessment of an installation's general characteristics — purpose, supply characteristics, loads and demand — as the basis for design. The load-schedule calculator's connected/demand load and diversity treatment follows this assessment approach.",
+   "title_ar": "تقييم الخصائص العامة",
+   "title_en": "Assessment of general characteristics",
+   "topic": "loads",
+   "verification_status": "needs_licensed_verification"
+  },
+  {
+   "applicability_ar": "اختيار اللوكس المستهدف في حسابات الإضاءة.",
+   "applicability_en": "Target lux selection in lighting calculations.",
+   "calculator_ids": [
+    "lumen_method",
+    "lighting_point_grid",
+    "lighting_layout"
+   ],
+   "id": "en12464-1:illuminance",
+   "keywords_ar": [
+    "شدة الاستضاءة",
+    "مستويات اللوكس",
+    "إضاءة المهام"
+   ],
+   "keywords_en": [
+    "illuminance",
+    "lux levels",
+    "maintained illuminance",
+    "task lighting"
+   ],
+   "ref_label": "EN 12464-1 (illuminance requirements)",
+   "requirement_kind": "referenced_standard",
+   "section": "4/5",
+   "standard_id": "en-12464-1",
+   "summary_ar": "مستويات شدة الاستضاءة المطلوبة (باللوكس) للأنشطة والمساحات في أماكن العمل الداخلية، وتستخدم كقيمة مستهدفة في حاسبة طريقة التجويف. التصميم التفصيلي يتحقق أيضًا من التجانس والوهج بالبيانات الضوئية.",
+   "summary_en": "Required maintained illuminance levels (lux) for tasks and areas in indoor work places, used as the target input of the lumen-method calculator. Detailed design additionally verifies uniformity and glare with photometric data.",
+   "title_ar": "شدة الاستضاءة المطلوبة حسب النشاط والمساحة",
+   "title_en": "Maintained illuminance by task and area",
+   "topic": "lighting",
+   "verification_status": "needs_licensed_verification"
+  },
+  {
+   "applicability_ar": "فحوصات جودة الإضاءة بعد متوسط طريقة التجويف.",
+   "applicability_en": "Lighting quality checks beyond the lumen-method average.",
+   "calculator_ids": [
+    "lumen_method",
+    "lighting_point_grid",
+    "lighting_layout"
+   ],
+   "id": "en12464-1:uniformity",
+   "keywords_ar": [
+    "التجانس",
+    "الوهج",
+    "تمييز الألوان",
+    "جودة الإضاءة"
+   ],
+   "keywords_en": [
+    "uniformity",
+    "UGR",
+    "glare",
+    "CRI",
+    "colour rendering"
+   ],
+   "ref_label": "EN 12464-1 (uniformity & glare)",
+   "requirement_kind": "referenced_standard",
+   "section": "4",
+   "standard_id": "en-12464-1",
+   "summary_ar": "معايير جودة تتجاوز متوسط شدة الاستضاءة: تجانس الاستضاءة، والحد من الوهج (UGR)، وتمييز الألوان (CRI). طريقة التجويف تعطي متوسطًا أوليًا فقط؛ هذه المعايير تحتاج تحققًا ضوئيًا نقطة بنقطة في التصميم التفصيلي.",
+   "summary_en": "Quality criteria beyond average illuminance: illuminance uniformity, glare limitation (UGR) and colour rendering (CRI). The lumen method gives a preliminary average only; these criteria need point-by-point photometric verification in detailed design.",
+   "title_ar": "معايير التجانس والوهج وتمييز الألوان",
+   "title_en": "Uniformity, glare and colour rendering criteria",
+   "topic": "lighting",
+   "verification_status": "needs_licensed_verification"
+  },
+  {
+   "applicability_ar": "المشروعات المصرية: أساس الأحمال والطلب.",
+   "applicability_en": "Egyptian projects: load and demand basis.",
+   "calculator_ids": [
+    "load_schedule",
+    "transformer_sizing",
+    "generator_sizing",
+    "ups_sizing",
+    "pf_correction"
+   ],
+   "id": "eg-code:loads",
+   "keywords_ar": [
+    "الأحمال",
+    "الطلب",
+    "الكود المصري الأحمال"
+   ],
+   "keywords_en": [
+    "Egyptian loads",
+    "demand Egypt"
+   ],
+   "ref_label": "الكود المصري — الأحمال الكهربائية",
+   "requirement_kind": "mandatory_code",
+   "section": "topic",
+   "standard_id": "eg-code",
+   "summary_ar": "مدخل على مستوى الموضوع لأحكام الأحمال والطلب في الكود المصري. سيستبدل بمراجع بنود موثقة بعد تأكيد الطبعة المرخصة الحالية من المراجع الهندسي.",
+   "summary_en": "Topic-level placeholder for the Egyptian Code's load and demand provisions. To be replaced by verified clause references once the current licensed edition is confirmed by the engineering reviewer.",
+   "title_ar": "الأحمال الكهربائية والطلب (موضوع في الكود المصري)",
+   "title_en": "Electrical loads and demand (Egyptian Code topic)",
+   "topic": "loads",
+   "verification_status": "needs_licensed_verification"
+  },
+  {
+   "applicability_ar": "المشروعات المصرية: تحجيم الكابلات وهبوط الجهد.",
+   "applicability_en": "Egyptian projects: cable sizing and voltage drop.",
+   "calculator_ids": [
+    "size_cable",
+    "voltage_drop"
+   ],
+   "id": "eg-code:cables",
+   "keywords_ar": [
+    "الكابلات",
+    "الموصلات",
+    "سعة التحمل مصر"
+   ],
+   "keywords_en": [
+    "Egyptian cables",
+    "ampacity Egypt"
+   ],
+   "ref_label": "الكود المصري — الكابلات والموصلات",
+   "requirement_kind": "mandatory_code",
+   "section": "topic",
+   "standard_id": "eg-code",
+   "summary_ar": "مدخل على مستوى الموضوع لأحكام اختيار الكابلات وسعة التحمل وهبوط الجهد في الكود المصري. الجداول الرقمية يجب التحقق منها من الكود المصري المرخص قبل الإصدار الاحترافي (انظر docs/TABLE_VERIFICATION.md).",
+   "summary_en": "Topic-level placeholder for the Egyptian Code's cable selection, ampacity and voltage-drop provisions. Numeric tables must be verified against the licensed Egyptian Code before professional release (see docs/TABLE_VERIFICATION.md).",
+   "title_ar": "الكابلات والموصلات (موضوع في الكود المصري)",
+   "title_en": "Cables and conductors (Egyptian Code topic)",
+   "topic": "cables",
+   "verification_status": "needs_licensed_verification"
+  },
+  {
+   "applicability_ar": "المشروعات المصرية: أساس تصميم الحماية.",
+   "applicability_en": "Egyptian projects: protection design basis.",
+   "calculator_ids": [
+    "size_cable",
+    "panel_design",
+    "fault_level",
+    "earthing",
+    "sld_generation"
+   ],
+   "id": "eg-code:protection",
+   "keywords_ar": [
+    "الحماية",
+    "الكود المصري الحماية"
+   ],
+   "keywords_en": [
+    "Egyptian protection"
+   ],
+   "ref_label": "الكود المصري — الحماية",
+   "requirement_kind": "mandatory_code",
+   "section": "topic",
+   "standard_id": "eg-code",
+   "summary_ar": "مدخل على مستوى الموضوع لأحكام الحماية في الكود المصري (التيار الزائد، الحماية ضد الصدمة، تنسيق التأريض). سيستبدل بمراجع بنود موثقة بعد تأكيد الطبعة المرخصة.",
+   "summary_en": "Topic-level placeholder for the Egyptian Code's protection provisions (overcurrent, shock protection, earthing coordination). To be replaced by verified clause references after licensed-edition confirmation.",
+   "title_ar": "الحماية (موضوع في الكود المصري)",
+   "title_en": "Protection (Egyptian Code topic)",
+   "topic": "protection",
+   "verification_status": "needs_licensed_verification"
+  },
+  {
+   "applicability_ar": "المشروعات المصرية: مستهدفات الإضاءة.",
+   "applicability_en": "Egyptian projects: lighting targets.",
+   "calculator_ids": [
+    "lumen_method",
+    "lighting_point_grid",
+    "lighting_layout",
+    "emergency_lighting"
+   ],
+   "id": "eg-code:lighting",
+   "keywords_ar": [
+    "الإضاءة",
+    "الكود المصري الإضاءة"
+   ],
+   "keywords_en": [
+    "Egyptian lighting"
+   ],
+   "ref_label": "الكود المصري — الإضاءة",
+   "requirement_kind": "mandatory_code",
+   "section": "topic",
+   "standard_id": "eg-code",
+   "summary_ar": "مدخل على مستوى الموضوع لمتطلبات الإضاءة المصرية ومستويات شدة الاستضاءة الموصى بها. سيستبدل بمراجع موثقة بعد تأكيد الطبعة المرخصة.",
+   "summary_en": "Topic-level placeholder for Egyptian lighting requirements and recommended illuminance levels. To be replaced by verified references after licensed-edition confirmation.",
+   "title_ar": "الإضاءة (موضوع في الكود المصري)",
+   "title_en": "Lighting (Egyptian Code topic)",
+   "topic": "lighting",
+   "verification_status": "needs_licensed_verification"
+  },
+  {
+   "applicability_ar": "المشروعات السعودية: أساس الحماية.",
+   "applicability_en": "Saudi projects: protection basis.",
+   "calculator_ids": [
+    "size_cable",
+    "panel_design",
+    "fault_level",
+    "earthing"
+   ],
+   "id": "sbc401:protection",
+   "keywords_ar": [
+    "الحماية السعودية",
+    "كود البناء السعودي الحماية"
+   ],
+   "keywords_en": [
+    "SBC protection",
+    "Saudi protection"
+   ],
+   "ref_label": "SBC 401 — Protection (topic)",
+   "requirement_kind": "mandatory_code",
+   "section": "topic",
+   "standard_id": "sbc-401",
+   "summary_ar": "مدخل على مستوى الموضوع لأحكام الحماية في SBC 401. المشروعات السعودية يجب أن تؤكد طبعة SBC 401 الحالية ومراجعها قبل الاعتماد على تفاصيل البنود.",
+   "summary_en": "Topic-level placeholder for SBC 401 protection provisions. Saudi projects must confirm the current SBC 401 edition and its referenced standards before relying on clause-level detail.",
+   "title_ar": "متطلبات الحماية (موضوع في SBC 401)",
+   "title_en": "Protection requirements (SBC 401 topic)",
+   "topic": "protection",
+   "verification_status": "needs_licensed_verification"
+  },
+  {
+   "applicability_ar": "المشروعات السعودية: أساس تحجيم الكابلات.",
+   "applicability_en": "Saudi projects: cable sizing basis.",
+   "calculator_ids": [
+    "size_cable",
+    "voltage_drop"
+   ],
+   "id": "sbc401:cables",
+   "keywords_ar": [
+    "الكابلات السعودية",
+    "طرق التمديد السعودية"
+   ],
+   "keywords_en": [
+    "SBC cables",
+    "Saudi wiring"
+   ],
+   "ref_label": "SBC 401 — Wiring & cables (topic)",
+   "requirement_kind": "mandatory_code",
+   "section": "topic",
+   "standard_id": "sbc-401",
+   "summary_ar": "مدخل على مستوى الموضوع لأحكام طرق التمديد والموصلات في SBC 401، ويشمل أساس سعة التحمل. تحقق من الجداول من SBC 401 المرخص ومراجعه قبل الإصدار الاحترافي.",
+   "summary_en": "Topic-level placeholder for SBC 401 wiring-method and conductor provisions, including ampacity basis. Verify tables against the licensed SBC 401 / referenced standards before professional release.",
+   "title_ar": "طرق التمديد والكابلات (موضوع في SBC 401)",
+   "title_en": "Wiring methods and cables (SBC 401 topic)",
+   "topic": "cables",
+   "verification_status": "needs_licensed_verification"
+  },
+  {
+   "applicability_ar": "فحص إضاءة ممرات الهروب: الحد الأدنى لشدة الاستضاءة على خط المنتصف.",
+   "applicability_en": "Escape-route lighting check: minimum illuminance on the route centre line.",
+   "calculator_ids": [
+    "emergency_lighting"
+   ],
+   "id": "en1838:escape-route",
+   "keywords_ar": [
+    "ممر الهروب",
+    "لوكس واحد",
+    "خط المنتصف",
+    "إضاءة الطوارئ"
+   ],
+   "keywords_en": [
+    "escape route",
+    "1 lux",
+    "centre line",
+    "emergency illuminance"
+   ],
+   "ref_label": "EN 1838 (escape routes)",
+   "requirement_kind": "referenced_standard",
+   "section": "4",
+   "standard_id": "en-1838",
+   "summary_ar": "مستويات شدة الاستضاءة الدنيا لإضاءة الهروب على ممرات الهروب: حد أدنى على خط منتصف الممر وقيمة أدنى في الشريط المركزي، مع تقييم عند مستوى الأرضية وفي نهاية المدة المقننة. حاسبة إضاءة الطوارئ تتحقق من الحد الأدنى على خط المنتصف؛ القيم الرقمية يجب تأكيدها من النسخة المرخصة ومتطلبات الحريق/البناء الحاكمة.",
+   "summary_en": "Minimum illuminance levels for emergency escape lighting on escape routes: a minimum on the route centre line and a lower value in the central band, assessed at floor level and at the end of the rated duration. The emergency-lighting checker verifies the centre-line minimum; numeric values must be confirmed against the licensed standard and the governing fire/building code.",
+   "title_ar": "شدة الاستضاءة على ممرات الهروب",
+   "title_en": "Illuminance on escape routes",
+   "topic": "emergency-lighting",
+   "verification_status": "needs_licensed_verification"
+  },
+  {
+   "applicability_ar": "فحص تجانس إضاءة الهروب: نسبة القيمة القصوى إلى الدنيا.",
+   "applicability_en": "Escape-lighting uniformity check: max:min illuminance ratio.",
+   "calculator_ids": [
+    "emergency_lighting"
+   ],
+   "id": "en1838:uniformity",
+   "keywords_ar": [
+    "تجانس إضاءة الطوارئ",
+    "نسبة القصوى للدنيا",
+    "الوهج"
+   ],
+   "keywords_en": [
+    "emergency uniformity",
+    "max min ratio",
+    "40:1",
+    "glare"
+   ],
+   "ref_label": "EN 1838 (uniformity & glare)",
+   "requirement_kind": "referenced_standard",
+   "section": "4",
+   "standard_id": "en-1838",
+   "summary_ar": "معايير جودة إضاءة الهروب تتجاوز الحد الأدنى: حد لنسبة شدة الاستضاءة القصوى إلى الدنيا على ممر الهروب وحدود للوهج المسبب للعمى. الحاسبة تتحقق من نسبة القصوى إلى الدنيا على خط المنتصف؛ حدود الوهج تحتاج تحققًا تفصيليًا بالبيانات الضوئية.",
+   "summary_en": "Quality criteria for escape lighting beyond the minimum level: a limit on the maximum-to-minimum illuminance ratio along the escape route and limits on disabling glare. The checker verifies the centre-line max:min ratio; glare limits need detailed photometric verification.",
+   "title_ar": "تجانس إضاءة الهروب وحدود الوهج",
+   "title_en": "Escape-lighting uniformity and glare limits",
+   "topic": "emergency-lighting",
+   "verification_status": "needs_licensed_verification"
+  },
+  {
+   "applicability_ar": "اختيار مدة تشغيل إضاءة الطوارئ وتقدير سعة البطارية.",
+   "applicability_en": "Emergency-lighting duration selection and battery sizing.",
+   "calculator_ids": [
+    "emergency_lighting"
+   ],
+   "id": "en1838:duration",
+   "keywords_ar": [
+    "مدة التشغيل",
+    "ساعة",
+    "ثلاث ساعات",
+    "بطارية الطوارئ"
+   ],
+   "keywords_en": [
+    "rated duration",
+    "1 hour",
+    "3 hour",
+    "battery"
+   ],
+   "ref_label": "EN 1838 (duration)",
+   "requirement_kind": "referenced_standard",
+   "section": "4/5",
+   "standard_id": "en-1838",
+   "summary_ar": "مدة التشغيل المقننة لإضاءة الهروب (ساعة أو ثلاث ساعات بحسب تقييم المخاطر ومتطلبات الإخلاء) وضرورة الحفاظ على مستويات الاستضاءة حتى نهاية المدة. الحاسبة تقدّر طاقة البطارية المطلوبة لكل وحدة للمدة المختارة؛ الاختيار النهائي يخضع لتقييم المخاطر والمتطلبات الحاكمة.",
+   "summary_en": "Rated operating duration for escape lighting (1 h or 3 h depending on risk assessment and evacuation requirements) and the need to maintain illuminance levels until the end of that duration. The checker estimates the battery energy per luminaire for the chosen duration; the final choice is subject to risk assessment and the governing code.",
+   "title_ar": "مدة التشغيل المقننة لإضاءة الهروب",
+   "title_en": "Rated duration of escape lighting",
+   "topic": "emergency-lighting",
+   "verification_status": "needs_licensed_verification"
+  },
+  {
+   "applicability_ar": "المشروعات المصرية: إضاءة الطوارئ والهروب.",
+   "applicability_en": "Egyptian projects: emergency and escape lighting.",
+   "calculator_ids": [
+    "emergency_lighting"
+   ],
+   "id": "eg-code:emergency-lighting",
+   "keywords_ar": [
+    "إضاءة الطوارئ مصر",
+    "الكود المصري إضاءة الطوارئ"
+   ],
+   "keywords_en": [
+    "Egyptian emergency lighting",
+    "escape lighting Egypt"
+   ],
+   "ref_label": "الكود المصري — إضاءة الطوارئ",
+   "requirement_kind": "mandatory_code",
+   "section": "topic",
+   "standard_id": "eg-code",
+   "summary_ar": "مدخل على مستوى الموضوع لمتطلبات إضاءة الطوارئ والهروب في الأكواد المصرية الحاكمة (الكود المصري للتركيبات الكهربائية وأكواد الحريق/البناء ذات الصلة). سيستبدل بمراجع موثقة بعد تأكيد الطبعات المرخصة الحالية.",
+   "summary_en": "Topic-level placeholder for emergency/escape lighting requirements in the governing Egyptian codes (electrical installations code and related fire/building codes). To be replaced by verified references after licensed-edition confirmation.",
+   "title_ar": "إضاءة الطوارئ والهروب (موضوع في الكود المصري)",
+   "title_en": "Emergency and escape lighting (Egyptian Code topic)",
+   "topic": "emergency-lighting",
+   "verification_status": "needs_licensed_verification"
+  },
+  {
+   "applicability_ar": "تصميم أقطاب التأريض (حاسبة التأريض في المرحلة الخامسة).",
+   "applicability_en": "Earthing electrode design (Phase 5 earthing calculator).",
+   "calculator_ids": [
+    "earthing"
+   ],
+   "id": "iec60364-5-54:542",
+   "keywords_ar": [
+    "قطب التأريض",
+    "قضيب التأريض",
+    "مقاومة الأرضي",
+    "مقاومية التربة"
+   ],
+   "keywords_en": [
+    "earth electrode",
+    "earth rod",
+    "grid resistance",
+    "soil resistivity"
+   ],
+   "ref_label": "IEC 60364-5-54 §542",
+   "requirement_kind": "referenced_standard",
+   "section": "542",
+   "standard_id": "iec-60364-5-54",
+   "summary_ar": "أنواع أقطاب التأريض وتركيبها (قضبان وألواح وشبكات وأقطاب أساسات) وسلوك مقاومتها في التربة. حاسبة التأريض في المرحلة الخامسة تطبق نماذج مقاومة القضبان والألواح والشبكات المرتبطة بهذا الموضوع.",
+   "summary_en": "Earth electrode types and installation (rods, plates, grids, foundation electrodes) and their resistance behaviour in soil. The Phase 5 earthing calculator implements rod/plate/grid resistance models linked to this topic.",
+   "title_ar": "أقطاب التأريض",
+   "title_en": "Earth electrodes",
+   "topic": "earthing",
+   "verification_status": "needs_licensed_verification"
+  },
+  {
+   "applicability_ar": "تصميم التأريض في مصر (حاسبة التأريض في المرحلة الخامسة).",
+   "applicability_en": "Earthing design in Egypt (Phase 5 earthing calculator).",
+   "calculator_ids": [
+    "earthing"
+   ],
+   "id": "eg-code:earthing",
+   "keywords_ar": [
+    "التأريض",
+    "قطب التأريض",
+    "الكود المصري"
+   ],
+   "keywords_en": [
+    "earthing",
+    "earth electrode",
+    "Egyptian code"
+   ],
+   "ref_label": "الكود المصري — التأريض",
+   "requirement_kind": "referenced_standard",
+   "section": "topic",
+   "standard_id": "eg-code",
+   "summary_ar": "موضوع التأريض بالكود المصري على مستوى البيانات الوصفية: ترتيبات الأقطاب ومتطلبات المقاومة للتركيبات. تحقق من أرقام البنود والحدود من النسخة المرخصة الحالية للكود المصري.",
+   "summary_en": "Egyptian Code earthing topic at metadata level: electrode arrangements and resistance expectations for installations. Verify clause numbers and limits against the licensed current Egyptian Code edition.",
+   "title_ar": "التأريض (موضوع بالكود المصري)",
+   "title_en": "Earthing (Egyptian Code topic)",
+   "topic": "earthing",
+   "verification_status": "needs_licensed_verification"
+  },
+  {
+   "applicability_ar": "تحجيم المحولات والمولدات وUPS ومعامل القدرة في مصر (حاسبات القدرة في المرحلة الخامسة).",
+   "applicability_en": "Transformer/generator/UPS/PF sizing in Egypt (Phase 5 power calculators).",
+   "calculator_ids": [
+    "transformer_sizing",
+    "generator_sizing",
+    "ups_sizing",
+    "pf_correction"
+   ],
+   "id": "eg-code:power-supply",
+   "keywords_ar": [
+    "المحول",
+    "المولد",
+    "معامل القدرة",
+    "الكود المصري"
+   ],
+   "keywords_en": [
+    "transformer",
+    "generator",
+    "UPS",
+    "power factor",
+    "Egyptian code"
+   ],
+   "ref_label": "الكود المصري — مصادر القدرة",
+   "requirement_kind": "referenced_standard",
+   "section": "topic",
+   "standard_id": "eg-code",
+   "summary_ar": "موضوع مصادر القدرة بالكود المصري على مستوى البيانات الوصفية: المحولات والمولدات الاحتياطية ووحدات UPS وتصحيح معامل القدرة. تحقق من أرقام البنود والحدود من النسخة المرخصة الحالية للكود المصري.",
+   "summary_en": "Egyptian Code power-source topic at metadata level: transformers, standby generators, UPS and power-factor correction expectations. Verify clause numbers and limits against the licensed current Egyptian Code edition.",
+   "title_ar": "مصادر القدرة (موضوع بالكود المصري)",
+   "title_en": "Power sources (Egyptian Code topic)",
+   "topic": "loads",
+   "verification_status": "needs_licensed_verification"
+  }
+ ],
+ "dataset_version": "phase5-seed-1",
+ "notice": "Metadata and originally-written topic summaries only. No text or tables are reproduced from any standard. Entries marked needs_licensed_verification must be checked against a licensed copy before professional reliance.",
+ "standards": [
+  {
+   "code": "IEC 60364-1",
+   "country": "INT",
+   "edition": "2005 + A1:2014",
+   "id": "iec-60364-1",
+   "keywords_ar": [
+    "المبادئ الأساسية",
+    "الخصائص العامة",
+    "الطلب",
+    "الأحمال"
+   ],
+   "keywords_en": [
+    "fundamental principles",
+    "general characteristics",
+    "demand",
+    "assessment"
+   ],
+   "name_ar": "التركيبات الكهربائية منخفضة الجهد — الجزء ١: المبادئ الأساسية وتقييم الخصائص العامة والتعريفات",
+   "name_en": "Low-voltage electrical installations — Part 1: Fundamental principles, assessment of general characteristics, definitions",
+   "note_ar": "الجزء التأسيسي من سلسلة IEC 60364: النطاق ومبادئ السلامة الأساسية وتقييم الخصائص العامة للتركيبة الكهربائية.",
+   "note_en": "Foundation part of the IEC 60364 series: scope, fundamental principles of safety, and assessment of general characteristics of an installation.",
+   "publisher_ar": "اللجنة الكهروتقنية الدولية (IEC)",
+   "publisher_en": "International Electrotechnical Commission (IEC)",
+   "status": "current",
+   "topics": [
+    "fundamentals",
+    "loads"
+   ],
+   "verification_status": "bibliographic"
+  },
+  {
+   "code": "IEC 60364-4-41",
+   "country": "INT",
+   "edition": "2005 + A1:2017",
+   "id": "iec-60364-4-41",
+   "keywords_ar": [
+    "الصدمة الكهربائية",
+    "الفصل التلقائي",
+    "قاطع التسرب الأرضي",
+    "الحماية الإضافية"
+   ],
+   "keywords_en": [
+    "electric shock",
+    "automatic disconnection",
+    "ADS",
+    "RCD",
+    "additional protection"
+   ],
+   "name_ar": "التركيبات الكهربائية منخفضة الجهد — الجزء ٤-٤١: الحماية من أجل السلامة — الحماية ضد الصدمة الكهربائية",
+   "name_en": "Low-voltage electrical installations — Part 4-41: Protection for safety — Protection against electric shock",
+   "note_ar": "تدابير الحماية ضد الصدمة الكهربائية، وتشمل الفصل التلقائي لمصدر التغذية والحماية الإضافية بقواطع التسرب الأرضي.",
+   "note_en": "Protective measures against electric shock, including automatic disconnection of supply and additional protection by RCDs.",
+   "publisher_ar": "اللجنة الكهروتقنية الدولية (IEC)",
+   "publisher_en": "International Electrotechnical Commission (IEC)",
+   "status": "current",
+   "topics": [
+    "protection",
+    "shock-protection"
+   ],
+   "verification_status": "bibliographic"
+  },
+  {
+   "code": "IEC 60364-4-43",
+   "country": "INT",
+   "edition": "2008 + A1:2014",
+   "id": "iec-60364-4-43",
+   "keywords_ar": [
+    "التيار الزائد",
+    "الحمل الزائد",
+    "القصر",
+    "التنسيق",
+    "الحماية الحرارية"
+   ],
+   "keywords_en": [
+    "overcurrent",
+    "overload",
+    "short-circuit",
+    "coordination",
+    "adiabatic"
+   ],
+   "name_ar": "التركيبات الكهربائية منخفضة الجهد — الجزء ٤-٤٣: الحماية من أجل السلامة — الحماية ضد التيار الزائد",
+   "name_en": "Low-voltage electrical installations — Part 4-43: Protection for safety — Protection against overcurrent",
+   "note_ar": "حماية الموصلات ضد تيارات الحمل الزائد والقصر، وتشمل شروط التنسيق بين تيار الحمل وتيار القاطع وسعة تحمل الكابل.",
+   "note_en": "Protection of conductors against overload and short-circuit currents, including the coordination conditions between load current, protective-device rating and cable ampacity.",
+   "publisher_ar": "اللجنة الكهروتقنية الدولية (IEC)",
+   "publisher_en": "International Electrotechnical Commission (IEC)",
+   "status": "current",
+   "topics": [
+    "protection",
+    "cables"
+   ],
+   "verification_status": "bibliographic"
+  },
+  {
+   "code": "IEC 60364-5-52",
+   "country": "INT",
+   "edition": "2009 + A1:2020",
+   "id": "iec-60364-5-52",
+   "keywords_ar": [
+    "أنظمة التمديدات",
+    "سعة تحمل التيار",
+    "هبوط الجهد",
+    "اختيار الكابل",
+    "مقطع الكابل"
+   ],
+   "keywords_en": [
+    "wiring systems",
+    "current-carrying capacity",
+    "ampacity",
+    "voltage drop",
+    "cable selection"
+   ],
+   "name_ar": "التركيبات الكهربائية منخفضة الجهد — الجزء ٥-٥٢: اختيار وتركيب المعدات الكهربائية — أنظمة التمديدات",
+   "name_en": "Low-voltage electrical installations — Part 5-52: Selection and erection of electrical equipment — Wiring systems",
+   "note_ar": "اختيار وتركيب أنظمة التمديدات: طرق التركيب وسعات تحمل التيار مع معاملات التصحيح ومقاطع الموصلات وإرشادات هبوط الجهد. المرجع المنهجي لحاسبة تحجيم الكابلات.",
+   "note_en": "Selection and erection of wiring systems: installation methods, current-carrying capacities with correction factors, conductor cross-sectional areas and voltage-drop guidance. The ampacity method reference for the cable-sizing calculator.",
+   "publisher_ar": "اللجنة الكهروتقنية الدولية (IEC)",
+   "publisher_en": "International Electrotechnical Commission (IEC)",
+   "status": "current",
+   "topics": [
+    "cables",
+    "wiring-systems",
+    "voltage-drop"
+   ],
+   "verification_status": "bibliographic"
+  },
+  {
+   "code": "IEC 60364-5-53",
+   "country": "INT",
+   "edition": "2019 + A1:2020",
+   "id": "iec-60364-5-53",
+   "keywords_ar": [
+    "أجهزة الحماية",
+    "اختيار القاطع",
+    "اختيار قاطع التسرب",
+    "العزل",
+    "الفصل"
+   ],
+   "keywords_en": [
+    "protective devices",
+    "breaker selection",
+    "RCD selection",
+    "isolation",
+    "switching"
+   ],
+   "name_ar": "التركيبات الكهربائية منخفضة الجهد — الجزء ٥-٥٣: اختيار وتركيب المعدات الكهربائية — الحماية والعزل والفصل والتحكم والمراقبة",
+   "name_en": "Low-voltage electrical installations — Part 5-53: Selection and erection of electrical equipment — Protection, isolation, switching, control and monitoring",
+   "note_ar": "اختيار وتركيب أجهزة الحماية (أجهزة التيار الزائد وقواطع التسرب الأرضي) وأجهزة العزل والفصل والتحكم والمراقبة.",
+   "note_en": "Selection and erection of protective devices (overcurrent devices, RCDs) and devices for isolation, switching, control and monitoring.",
+   "publisher_ar": "اللجنة الكهروتقنية الدولية (IEC)",
+   "publisher_en": "International Electrotechnical Commission (IEC)",
+   "status": "current",
+   "topics": [
+    "protection",
+    "devices"
+   ],
+   "verification_status": "bibliographic"
+  },
+  {
+   "code": "IEC 60364-5-54",
+   "country": "INT",
+   "edition": "2011 + A1:2021",
+   "id": "iec-60364-5-54",
+   "keywords_ar": [
+    "التأريض",
+    "الموصل الوقائي",
+    "قطب التأريض",
+    "الربط متساوي الجهد"
+   ],
+   "keywords_en": [
+    "earthing",
+    "protective conductor",
+    "earth electrode",
+    "bonding"
+   ],
+   "name_ar": "التركيبات الكهربائية منخفضة الجهد — الجزء ٥-٥٤: اختيار وتركيب المعدات الكهربائية — ترتيبات التأريض والموصلات الوقائية",
+   "name_en": "Low-voltage electrical installations — Part 5-54: Selection and erection of electrical equipment — Earthing arrangements and protective conductors",
+   "note_ar": "ترتيبات التأريض وأقطاب التأريض والموصلات الوقائية وموصلات الربط، وتشمل طرق تحجيم الموصلات الوقائية.",
+   "note_en": "Earthing arrangements, earth electrodes, protective conductors and protective bonding conductors, including sizing methods for protective conductors.",
+   "publisher_ar": "اللجنة الكهروتقنية الدولية (IEC)",
+   "publisher_en": "International Electrotechnical Commission (IEC)",
+   "status": "current",
+   "topics": [
+    "earthing",
+    "protection"
+   ],
+   "verification_status": "bibliographic"
+  },
+  {
+   "code": "EN 12464-1",
+   "country": "INT",
+   "edition": "2021",
+   "id": "en-12464-1",
+   "keywords_ar": [
+    "الإضاءة",
+    "شدة الاستضاءة",
+    "اللوكس",
+    "التجانس",
+    "الوهج",
+    "أماكن العمل"
+   ],
+   "keywords_en": [
+    "lighting",
+    "illuminance",
+    "lux",
+    "uniformity",
+    "UGR",
+    "work places"
+   ],
+   "name_ar": "الضوء والإضاءة — إضاءة أماكن العمل — الجزء ١: أماكن العمل الداخلية",
+   "name_en": "Light and lighting — Lighting of work places — Part 1: Indoor work places",
+   "note_ar": "متطلبات إضاءة أماكن العمل الداخلية: مستويات شدة الاستضاءة المطلوبة حسب النشاط، والتجانس، والوهج، وتمييز الألوان. مرجع المتطلبات لحاسبة طريقة التجويف.",
+   "note_en": "Lighting requirements for indoor work places: maintained illuminance levels by task/area, uniformity, glare and colour-rendering criteria. The requirements reference for the lumen-method calculator.",
+   "publisher_ar": "اللجنة الأوروبية للتقييس (CEN)",
+   "publisher_en": "European Committee for Standardization (CEN)",
+   "status": "current",
+   "topics": [
+    "lighting"
+   ],
+   "verification_status": "bibliographic"
+  },
+  {
+   "code": "الكود المصري للتركيبات الكهربائية",
+   "country": "EG",
+   "edition": "Latest edition — confirm current edition before reliance",
+   "id": "eg-code",
+   "keywords_ar": [
+    "الكود المصري",
+    "التركيبات الكهربائية",
+    "الكود المصري للتركيبات الكهربائية"
+   ],
+   "keywords_en": [
+    "Egyptian code",
+    "electrical installations Egypt",
+    "HBRC"
+   ],
+   "name_ar": "الكود المصري للتركيبات الكهربائية",
+   "name_en": "Egyptian Code for Electrical Installations",
+   "note_ar": "الكود المصري الحاكم للتركيبات الكهربائية في المباني. مراجع البنود في هذه المكتبة على مستوى الموضوعات مؤقتًا حتى يتم تأكيد الطبعة المرخصة الحالية من المراجع الهندسي.",
+   "note_en": "The governing Egyptian code for electrical installations in buildings. Clause-level references in this library are topic-level placeholders until the current licensed edition is confirmed by the engineering reviewer.",
+   "publisher_ar": "المركز القومي لبحوث الإسكان والبناء — وزارة الإسكان، مصر",
+   "publisher_en": "Housing and Building National Research Center (HBRC), Ministry of Housing — Egypt",
+   "status": "current",
+   "topics": [
+    "cables",
+    "protection",
+    "loads",
+    "lighting",
+    "earthing"
+   ],
+   "verification_status": "needs_licensed_verification"
+  },
+  {
+   "code": "SBC 401",
+   "country": "SA",
+   "edition": "Confirm current edition before reliance",
+   "id": "sbc-401",
+   "keywords_ar": [
+    "كود البناء السعودي",
+    "المتطلبات الكهربائية السعودية"
+   ],
+   "keywords_en": [
+    "Saudi building code",
+    "SBC 401",
+    "electrical Saudi"
+   ],
+   "name_ar": "كود البناء السعودي — المتطلبات الكهربائية (SBC 401)",
+   "name_en": "Saudi Building Code — Electrical Requirements (SBC 401)",
+   "note_ar": "المتطلبات الكهربائية في كود البناء السعودي، متوافقة إلى حد كبير مع الممارسات الدولية. مراجع على مستوى الموضوعات فقط حتى يتم تأكيد الطبعة المرخصة الحالية.",
+   "note_en": "Electrical requirements of the Saudi Building Code, largely aligned with international practice (IEC/NEC-based provisions). Topic-level references only until the current licensed edition is confirmed.",
+   "publisher_ar": "اللجنة الوطنية لكود البناء السعودي",
+   "publisher_en": "Saudi Building Code National Committee (SBCNC)",
+   "status": "current",
+   "topics": [
+    "cables",
+    "protection",
+    "loads",
+    "lighting",
+    "earthing"
+   ],
+   "verification_status": "needs_licensed_verification"
+  },
+  {
+   "code": "EN 1838",
+   "country": "INT",
+   "edition": "2013",
+   "id": "en-1838",
+   "keywords_ar": [
+    "إضاءة الطوارئ",
+    "إضاءة الهروب",
+    "ممرات الهروب",
+    "إضاءة السلامة"
+   ],
+   "keywords_en": [
+    "emergency lighting",
+    "escape route",
+    "emergency escape lighting",
+    "anti-panic"
+   ],
+   "name_ar": "تطبيقات الإضاءة — إضاءة الطوارئ",
+   "name_en": "Lighting applications — Emergency lighting",
+   "note_ar": "متطلبات إضاءة الطوارئ للهروب: مستويات شدة الاستضاءة على ممرات الهروب والمناطق المفتوحة، وتجانس الإضاءة، وحدود الوهج، ومدد التشغيل المقننة. مرجع المتطلبات لحاسبة إضاءة الطوارئ.",
+   "note_en": "Emergency escape lighting requirements: illuminance levels on escape routes and in open areas, uniformity, glare limits and rated durations. The requirements reference for the emergency-lighting checker.",
+   "publisher_ar": "اللجنة الأوروبية للتقييس (CEN)",
+   "publisher_en": "European Committee for Standardization (CEN)",
+   "status": "current",
+   "topics": [
+    "emergency-lighting",
+    "lighting"
+   ],
+   "verification_status": "bibliographic"
+  }
+ ]
+}

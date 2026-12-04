@@ -222,3 +222,144 @@ metadata/summaries with edition stamps ✓; project CRUD tested ✓
 (local + API); auth/roles and lossless sync NOT yet — they remain
 behind the §4.2 entry gates (hosting/privacy decisions). Offline
 Phase 1 flows unchanged ✓.
+
+---
+
+## 10. Phase 3 + 4 Status Update (2026-12-04)
+
+At Mohamed's direction ("كمل بس شغل على كل المراحل"), Phases 3 and 4
+were built in parallel with the Phase 1 build stabilisation (the app
+is installed and running on Mohamed's phone).
+
+**Phase 3 — Lighting depth** (details in the Phase 3 report):
+point-by-point illuminance grids with heatmaps, luminaire photometry
+database (seed + custom), photometric UF, layout assistant,
+EN 12464-1 space-type targets, EN 1838 emergency-lighting checks,
+lighting PDF reports, `/lighting` API.
+
+**Phase 4 — Panel design** (details in `PHASE4_REPORT.md`):
+
+- **Fault level:** Ik''/ip/κ from transformer uk% or utility fault
+  data plus a supply cable chain (ohmic per-phase method, IEC 60909
+  structure), 3-phase and 1-phase (L-N) fault values.
+- **Panel schedules:** circuits with phase assignment + greedy
+  balancing and a suggested reassignment, per-circuit demand,
+  panel diversity, phase currents/imbalance, neutral-current estimate.
+- **Protection checks per circuit:** Ib ≤ In ≤ Iz (Phase 1 cable
+  rules reused), voltage drop, SC thermal withstand (far-end
+  adiabatic with effective trip time), breaking capacity Icu ≥ Ik,
+  disconnection-time check vs IEC 60364-4-41 structure (TN/TT/IT,
+  MCB curve Ia thresholds, RCD fault-protection path incl. the TT
+  Ra × Idn ≤ 50 V condition), RCD guidance, indicative selectivity
+  by rating ratio.
+- **Busbar + enclosure:** required/suggested busbar rating with
+  derating, neutral-bar guidance, module-count enclosure estimate
+  with spare capacity.
+- **App:** Panels module (saved panels, editor with circuit dialog,
+  results dashboard with phase-balance chart + check badges,
+  save-to-project, Arabic panel-schedule PDF).
+- **Backend:** `POST /panels/fault-level`, `POST /panels/calculate`
+  (also via `/calculations/run`).
+- Engine version 1.2.0; reference vectors P/Q/R lock Python↔Dart
+  parity for the new calculators.
+
+Phase 5 proposal (Mohamed's choice): **A — Power distribution depth**
+(transformer/generator/UPS sizing, power-factor correction, earthing
+calculators) or **B — Fire & ELV** (fire alarm basics, ELV systems).
+Either way, the TABLE_VERIFICATION sign-off (now incl. §2.13 panel
+values) gates any professional release.
+
+---
+
+## 10. Phase 3 Status Update (2026-12-04) — Lighting Depth
+
+Phase 3 (Lighting depth, blueprint module 2) was built additively in
+parallel with the Phase 1 APK build stabilisation, at Mohamed's
+direction. Delivered (details in `PHASE3_REPORT.md`):
+
+- **Photometry engine:** luminaire database (13 seed luminaires with
+  typical analytic I(θ) distributions normalised to 1000 lm/klm +
+  custom luminaires), point-by-point illuminance grids (direct +
+  uniform interreflected component), photometric utilisation factor
+  via the split-flux method (fixes the Phase 1 UF-table gap at its
+  root), layout assistant (lumen start → grid-verified search meeting
+  lux/U0/SHR targets), emergency-lighting checker (EN 1838 guidance:
+  centre-line minimum, max:min ratio, max spacing, battery sizing),
+  space-type targets linked to EN 12464-1. Python↔Dart parity locked
+  by reference vectors I/J/K; engine version 1.1.0.
+- **App:** Lighting hub (point-by-point, layout assistant, emergency,
+  luminaire database, lumen method), lux heatmap + layout plan
+  visualisations, route profile chart, custom-luminaire CRUD
+  (SharedPreferences), lighting PDF report with heatmap table, AR/EN
+  strings throughout, results save to projects with grid payloads.
+- **Backend:** `/lighting/*` API — luminaire CRUD (seed read-only,
+  custom persisted in SQLite), space-types, point-grid/layout/
+  emergency endpoints reusing the engine; `/calculations/run` accepts
+  the three new calculators.
+- **Codes Library:** EN 1838 standard + 4 clauses added (dataset
+  `phase3-seed-1`, 10 standards / 23 clauses); new calculators linked
+  to EN 12464-1 / EN 1838 / Egyptian lighting topics.
+- **Verification pack:** TABLE_VERIFICATION §2.9–2.12 + checklist
+  rows 13–17 (seed photometry decision, split-flux UF comparison,
+  EN 12464-1 targets, EN 1838 criteria) — professional release still
+  gated on Mohamed's licensed sign-off.
+
+### Phase 4 proposal — Panel Design (blueprint module 5)
+
+Recommended next: panel schedules built on the Phase 1 load engine —
+per-circuit breaker selection with the §3 coordination chain,
+prospective fault-current estimation at the panel (transformer +
+cable impedance), breaking-capacity verification, selectivity
+indication between main and branch devices, phase-balance view per
+panel, and a panel schedule PDF/BOQ export. Entry needs: verified
+protection data (§2.1/§2.8 sign-off items) for breaking capacities;
+fault-level inputs (utility Isc or transformer data) as explicit
+design inputs. Alternative: Power-distribution depth (short-circuit
+study, earthing calculator per IEC 60364-5-54) if Mohamed prefers
+protection depth before panels.
+
+---
+
+## 11. Phase 5 Status Update (2026-12-04) — Power Distribution Depth
+
+Phase 5 (power distribution depth, blueprint modules 3 + 6) was built
+additively in parallel with the Phase 3–4 GitHub push/CI work, at
+Mohamed's direction ("كمل بس شغل على كل المراحل"). Delivered (details
+in `PHASE5_REPORT.md`):
+
+- **Power calculators:** transformer sizing (loading target, growth,
+  parallel units, typical losses/efficiency/annual loss energy, uk
+  guidance, terminal Ik), generator sizing (running + largest-motor
+  starting by method, step-acceptance, Xd″ voltage dip, fuel/runtime),
+  UPS + battery sizing (autonomy, discharge/aging/temperature factors,
+  12 V blocks/strings), PF correction (stepped bank, capacitor-duty
+  breaker, resonance-order check with detuned-reactor guidance),
+  earthing (rod/plate/grid resistance, required-rods search, TT/RCD
+  Ra ≤ 50/Idn check feeding Phase 4 TT panels).
+- **MCCB/ACB data:** extended incoming frames 800–3200 A with typical
+  Icu, integrated into Phase 4 panel incoming selection + Icu check.
+- **SLD generation:** structured data + SVG (Python) / CustomPainter
+  (app) from a Phase 4 panel schedule; A4 landscape PDF sheet with
+  feeder table.
+- **App:** Power hub (load schedule + 6 entries), five calculator
+  screens, SLD viewer; AR/EN strings; save-to-project + PDF via the
+  shared result flow.
+- **Backend:** `/power/*` API (API 0.5.0); `/calculations/run` accepts
+  the six new calculators.
+- **Codes Library:** dataset `phase5-seed-1` (26 clauses): 5-54:542
+  earth electrodes, Egyptian earthing + power-source topics; Phase 5
+  calculators linked.
+- Engine version **1.3.0**; reference vectors S–X lock Python↔Dart
+  parity. Python 242 tests, Dart 57 tests, all passing.
+- **Verification pack:** TABLE_VERIFICATION §2.14–2.19 + checklist
+  rows 25–31 — professional release still gated on Mohamed's licensed
+  sign-off.
+
+### Phase 6 proposal
+
+- **A — Fire & ELV (recommended):** fire-alarm detector
+  spacing/coverage guidance, loop + battery sizing, ELV load/UPS
+  reuse (CCTV, access control, structured cabling counts).
+- **B — Site & Testing:** insulation/earth-loop/RCD test-record
+  calculators against Phase 4 limits, commissioning checklists and
+  printable test certificates.

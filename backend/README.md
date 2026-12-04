@@ -1,8 +1,11 @@
-# Electro Engineer — Backend (Phase 2 skeleton)
+# Electro Engineer — Backend (Phase 4)
 
 FastAPI service providing the Codes Library read API, projects CRUD,
-and the shared Python calculation engine over HTTP. Storage is SQLite
-via the standard library; the production path (PostgreSQL per
+the shared Python calculation engine over HTTP, the Phase 3
+lighting API (luminaires, space types, point-by-point grids, layout
+assistant, emergency-lighting checks) and the Phase 4 panel API
+(fault level, panel schedules, protection checks). Storage is SQLite via the
+standard library; the production path (PostgreSQL per
 `docs/DATABASE_SCHEMA.md`, auth, sync) is the next backend step.
 
 ## Run
@@ -32,16 +35,61 @@ python -m venv .venv && .venv/bin/pip install -r backend/requirements.txt
 | POST/GET | `/projects` | Create / list projects |
 | GET/PUT/DELETE | `/projects/{id}` | Read / update / delete a project |
 | POST/GET | `/projects/{id}/calculations` | Save / list calculation results in a project |
-| POST | `/calculations/run` | Run a calculator (`size_cable`, `voltage_drop`, `load_schedule`, `lumen_method`) — returns the full result incl. steps, warnings and linked clause refs |
+| POST | `/calculations/run` | Run a calculator (`size_cable`, `voltage_drop`, `load_schedule`, `lumen_method`, `lighting_point_grid`, `lighting_layout`, `emergency_lighting`, `fault_level`, `panel_design`) — returns the full result incl. steps, warnings and linked clause refs |
 
 Validation errors from the engine return HTTP 422 with
 `{"field": ..., "message": ...}`.
+
+## Lighting endpoints (Phase 3)
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/lighting/luminaires?luminaire_type=&custom=` | List luminaires (13 seed + custom), optionally filtered by type or `custom=true/false`; items carry the full photometry (`intensity_table` in cd/klm) |
+| GET | `/lighting/luminaires/{id}` | One luminaire (seed or custom); 404 if unknown |
+| POST | `/lighting/luminaires` | Create a custom luminaire (201). Body is a luminaire object validated by the engine (`Luminaire.from_dict`); omit `id` to generate `custom-<uuid8>`, or supply a `custom-…` id. Seed-id or duplicate-id collisions return 409 |
+| PUT | `/lighting/luminaires/{id}` | Replace a custom luminaire; seed ids return 403, unknown ids 404 |
+| DELETE | `/lighting/luminaires/{id}` | Delete a custom luminaire (204); seed ids return 403 |
+| GET | `/lighting/space-types` | EN 12464-1 space-type guidance (target lux + U0 per space, each flagged `needs_licensed_verification` with clause `en12464-1:illuminance`) |
+| POST | `/lighting/point-grid` | Point-by-point illuminance grid — body `{"inputs": {...}}`; returns grid lux values, statistics (Eavg/Emin/Emax, U0/U1), checks and clause refs |
+| POST | `/lighting/layout` | Layout assistant — proposes rows/cols meeting the lux, uniformity and SHR targets (accepts `space_type` or explicit `target_lux`) |
+| POST | `/lighting/emergency` | Escape-route emergency check (EN 1838 guidance: ≥1 lux, ≤40:1 max:min, battery estimate); defaults to the seed `led_emergency_3w` |
+
+Notes:
+
+- The three calculation endpoints accept the same `{"inputs": {...}}`
+  envelope as `/calculations/run`. A `luminaire_id` naming a **custom**
+  luminaire is resolved from the store on the `/lighting` routes; on
+  `/calculations/run` only seed ids resolve (an inline `luminaire`
+  object works on either route).
+- Seed photometry is *typical* (analytic distributions, flagged
+  `typical_photometry`); manufacturer IES/LDT data is required for
+  detailed design. Custom luminaires are stored as
+  `verification_status="user_defined"` unless the client supplies one.
+- Engine validation errors return HTTP 422 with
+  `{"field": ..., "message": ...}` (e.g. `luminaire.lumens`, `rows`).
+
+## Panel endpoints (Phase 4)
+
+| Method | Path | Description |
+|---|---|---|
+| POST | `/panels/fault-level` | Prospective short-circuit current at a panel — body `{"inputs": {...}}` mirroring `fault_level(...)` (transformer kVA/uk% or utility fault data + cable chain); returns Ik''/ip/κ, impedance breakdown and clause refs |
+| POST | `/panels/calculate` | Full panel design/check — body `{"inputs": {"panel": {...}, "circuits": [...], "fault": {...}}}` (or `"ik_ka": ...`); returns panel totals, phase balance, per-circuit protection checks (coordination, Icu, disconnection, RCD, selectivity), busbar and enclosure results |
+| POST | `/power/transformer` | Transformer sizing — body `{"inputs": {...}}` mirroring `size_transformer(...)` (demand kVA/kW, loading target, growth, parallel units); returns selected size, loading, losses/efficiency, uk, terminal Ik |
+| POST | `/power/generator` | Generator sizing — running load + largest-motor starting case (method multiples, step acceptance, Xd″ dip, fuel/runtime) |
+| POST | `/power/ups` | UPS + battery sizing — autonomy, discharge/aging/temperature factors, 12 V blocks/strings |
+| POST | `/power/pf-correction` | Capacitor-bank sizing — stepped bank, capacitor-duty breaker, resonance-order check with detuned guidance |
+| POST | `/power/earthing` | Earth-electrode resistance — rods/plate/grid (IEEE 80 Sverak), required-rods search, TT/RCD Ra ≤ 50/Idn check |
+| POST | `/power/sld` | Single-line diagram — body `{"inputs": {"panel": {...}, "circuits": [...], "source": {...}}}`; returns structured `sld_data` + rendered `sld_svg` |
+| POST | `/power/incoming-device` | Incoming MCCB/ACB frame selection (extended data above 630 A) — body `{"inputs": {"required_a": ..., "ik_ka": ...}}` |
+
+Validation errors return HTTP 422 with the engine's
+`{"field": ..., "message": ...}` envelope (e.g. `circuits[0].length_m`).
 
 ## Tests
 
 ```bash
 .venv/bin/pip install -r backend/requirements-dev.txt
-.venv/bin/pytest tests/test_backend_api.py -q
+.venv/bin/pytest tests/test_backend_api.py tests/test_lighting_api.py tests/test_panels_api.py tests/test_power_api.py -q
 ```
 
 (The API tests also run as part of the root `pytest tests -q` suite and

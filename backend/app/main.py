@@ -1,4 +1,4 @@
-"""Electro Engineer backend (Phase 2 skeleton).
+"""Electro Engineer backend (Phase 3).
 
 Run from the repository root:
 
@@ -22,23 +22,34 @@ from fastapi import FastAPI  # noqa: E402
 from calculation_engine import ENGINE_VERSION  # noqa: E402
 from knowledge_core import dataset_version  # noqa: E402
 
-from .routers import calculations, projects, standards  # noqa: E402
-from .store import ProjectStore  # noqa: E402
+from .routers import calculations, lighting, panels, power, projects, standards  # noqa: E402
+from .store import LuminaireStore, ProjectStore  # noqa: E402
 
 app = FastAPI(
     title="Electro Engineer API",
-    version="0.2.0",
+    version="0.5.0",
     description=(
         "Knowledge Core backend: standards library (metadata + original "
-        "summaries), projects, and the shared calculation engine."
+        "summaries), projects, the shared calculation engine, the "
+        "Phase 3 lighting API (luminaires, space types, point-by-point "
+        "grids, layout assistant, emergency-lighting checks) and the "
+        "Phase 4 panel API (fault level, panel schedules, protection "
+        "checks, busbar and enclosure guidance) and the Phase 5 power "
+        "API (transformer/generator/UPS sizing, PF correction, earthing, "
+        "SLD generation)."
     ),
 )
 
-app.state.store = ProjectStore(os.environ.get("ELECTRO_ENGINEER_DB", ":memory:"))
+_db_path = os.environ.get("ELECTRO_ENGINEER_DB", ":memory:")
+app.state.store = ProjectStore(_db_path)
+app.state.luminaire_store = LuminaireStore(_db_path)
 
 app.include_router(standards.router)
 app.include_router(projects.router)
 app.include_router(calculations.router)
+app.include_router(lighting.router)
+app.include_router(panels.router)
+app.include_router(power.router)
 
 
 @app.get("/health", tags=["meta"])

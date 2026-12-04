@@ -8,13 +8,15 @@ Complete Electrical Engineering Assistant — Android/iOS app (Flutter) with a U
 
 ```
 electro-engineer/
-├── docs/                  Five core documents (PRD, ARCHITECTURE, DATABASE_SCHEMA,
-│                          ENGINEERING_RULES, DEVELOPMENT_ROADMAP)
+├── docs/                  Core documents (PRD, ARCHITECTURE, DATABASE_SCHEMA,
+│                          ENGINEERING_RULES, DEVELOPMENT_ROADMAP, TABLE_VERIFICATION)
 ├── calculation_engine/    Python engine (zero runtime deps) + reference_vectors.json
-├── tests/                 pytest suite (114 tests)
-├── mobile/                Flutter app (Riverpod, ar/en, dark/light, 4 calculators, PDF export)
+├── knowledge_core/        Codes Library seed dataset + search (Phase 2)
+├── backend/               FastAPI backend: standards, projects, calculations, lighting (Phases 2-3)
+├── tests/                 pytest suite (186 tests)
+├── mobile/                Flutter app (Riverpod, ar/en, dark/light, calculators, PDF export)
 ├── .github/workflows/     CI: Python tests + Flutter analyze/test/APK build
-└── PHASE1_REPORT.md       Phase 1 delivery report
+└── PHASE1_REPORT.md       Phase reports: PHASE1/2/3_REPORT.md
 ```
 
 ## Phase 1 scope
@@ -54,4 +56,9 @@ Or push to GitHub: `.github/workflows/build.yml` runs the Python tests, then Flu
 
 ## Engine consistency
 
-The Dart calculators mirror the Python engine formula-for-formula. Both are locked to the same hand-computed reference vectors in `calculation_engine/reference_vectors.json` (cases A–H), enforced by `tests/test_reference_vectors.py` and `mobile/test/calc_test.dart`.
+The Dart calculators mirror the Python engine formula-for-formula. Both are locked to the same hand-computed reference vectors in `calculation_engine/reference_vectors.json` (cases A–K), enforced by `tests/test_reference_vectors.py`, `mobile/test/calc_test.dart` and `mobile/test/lighting_design_test.dart`.
+
+## Phase 2–3 scope (delivered)
+
+- **Phase 2 — Knowledge Core:** Codes Library (standards/clauses metadata + original summaries, AR/EN search, calculator↔clause linking), saved projects, FastAPI backend skeleton. See `PHASE2_REPORT.md`.
+- **Phase 3 — Lighting depth:** luminaire photometry database (typical seed data + custom luminaires), point-by-point lux grids with heatmaps, photometric UF (split-flux), layout assistant, emergency-lighting checks (EN 1838 guidance), lighting PDF reports, `/lighting/*` API. See `PHASE3_REPORT.md`. Licensed-table verification remains gated on reviewer sign-off (`docs/TABLE_VERIFICATION.md`).

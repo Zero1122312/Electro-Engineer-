@@ -10,13 +10,40 @@ import os
 
 import pytest
 
-from calculation_engine import load_schedule, lumen_method, size_cable, voltage_drop
+from calculation_engine import (
+    design_panel,
+    earthing_resistance,
+    generate_sld,
+    pf_correction,
+    size_generator,
+    size_transformer,
+    size_ups,
+    emergency_lighting_check,
+    fault_level,
+    lighting_layout,
+    lighting_point_grid,
+    load_schedule,
+    lumen_method,
+    size_cable,
+    voltage_drop,
+)
 
 CALCULATORS = {
     "voltage_drop": voltage_drop,
     "size_cable": size_cable,
     "load_schedule": load_schedule,
     "lumen_method": lumen_method,
+    "lighting_point_grid": lighting_point_grid,
+    "lighting_layout": lighting_layout,
+    "emergency_lighting": emergency_lighting_check,
+    "fault_level": fault_level,
+    "panel_design": design_panel,
+    "transformer_sizing": size_transformer,
+    "generator_sizing": size_generator,
+    "ups_sizing": size_ups,
+    "pf_correction": pf_correction,
+    "earthing": earthing_resistance,
+    "sld_generation": generate_sld,
 }
 
 VECTORS_PATH = os.path.join(

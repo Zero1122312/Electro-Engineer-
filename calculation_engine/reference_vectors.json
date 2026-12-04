@@ -1,253 +1,689 @@
 {
-  "description": "Shared reference test vectors for the Electro Engineer calculation engine. Expected values were hand-computed from the specification formulas (independent of the engine implementation). The Dart mirror must reproduce them within the stated relative tolerance.",
-  "engine_version": "1.0.0",
-  "tolerance": {
-    "relative": 0.001
+ "description": "Shared reference test vectors for the Electro Engineer calculation engine. Expected values were hand-computed from the specification formulas (independent of the engine implementation). The Dart mirror must reproduce them within the stated relative tolerance.",
+ "engine_version": "1.3.0",
+ "tolerance": {
+  "relative": 0.001
+ },
+ "cases": [
+  {
+   "id": "A_voltage_drop_3ph",
+   "calculator": "voltage_drop",
+   "inputs": {
+    "current_a": 40,
+    "length_m": 50,
+    "size_mm2": 10,
+    "material": "Cu",
+    "phases": 3,
+    "voltage_v": 400,
+    "pf": 0.9,
+    "conductor_temp_c": 70,
+    "reactance_ohm_per_km": 0.08
+   },
+   "expected": {
+    "r_ohm_per_km": 2.0938749999999997,
+    "x_ohm_per_km": 0.08,
+    "drop_v": 6.64885354342124,
+    "drop_pct": 1.66221338585531,
+    "ok": true
+   }
   },
-  "cases": [
-    {
-      "id": "A_voltage_drop_3ph",
-      "calculator": "voltage_drop",
-      "inputs": {
-        "current_a": 40,
-        "length_m": 50,
-        "size_mm2": 10,
-        "material": "Cu",
-        "phases": 3,
-        "voltage_v": 400,
-        "pf": 0.9,
-        "conductor_temp_c": 70,
-        "reactance_ohm_per_km": 0.08
+  {
+   "id": "G_voltage_drop_1ph",
+   "calculator": "voltage_drop",
+   "inputs": {
+    "current_a": 16,
+    "length_m": 25,
+    "size_mm2": 2.5,
+    "material": "Cu",
+    "phases": 1,
+    "voltage_v": 230,
+    "pf": 0.95,
+    "conductor_temp_c": 70,
+    "reactance_ohm_per_km": 0.08
+   },
+   "expected": {
+    "r_ohm_per_km": 8.375499999999999,
+    "drop_v": 6.385363993594875,
+    "drop_pct": 2.7762452146064676,
+    "ok": true
+   }
+  },
+  {
+   "id": "B_cable_sizing",
+   "calculator": "size_cable",
+   "inputs": {
+    "load_power_kw": 15,
+    "phases": 3,
+    "voltage_v": 400,
+    "pf": 0.85,
+    "material": "Cu",
+    "insulation": "PVC",
+    "ambient_temp_c": 40,
+    "grouped_circuits": 1,
+    "length_m": 30,
+    "voltage_drop_limit_pct": 5.0
+   },
+   "expected": {
+    "ib_a": 25.471335405424668,
+    "breaker_in_a": 32,
+    "kt": 0.8660254037844386,
+    "kg": 1.0,
+    "it_a": 36.950417228136054,
+    "selected_size_mm2": 10,
+    "iz0_a": 50,
+    "iz_a": 43.30127018922193,
+    "voltage_drop_v": 2.411386365456279,
+    "voltage_drop_pct": 0.6028465913640697,
+    "coordination_ok": true,
+    "ok": true
+   }
+  },
+  {
+   "id": "E_cable_voltage_drop_upsize",
+   "calculator": "size_cable",
+   "inputs": {
+    "load_power_kw": 15,
+    "phases": 3,
+    "voltage_v": 400,
+    "pf": 0.85,
+    "material": "Cu",
+    "insulation": "PVC",
+    "ambient_temp_c": 30,
+    "grouped_circuits": 1,
+    "length_m": 200,
+    "voltage_drop_limit_pct": 5.0
+   },
+   "expected": {
+    "ib_a": 25.471335405424668,
+    "breaker_in_a": 32,
+    "kt": 1.0,
+    "kg": 1.0,
+    "it_a": 32.0,
+    "selected_size_mm2": 10,
+    "iz0_a": 50,
+    "iz_a": 50.0,
+    "voltage_drop_v": 16.07590910304186,
+    "voltage_drop_pct": 4.018977275760465,
+    "coordination_ok": true,
+    "ok": true
+   }
+  },
+  {
+   "id": "F_cable_short_circuit",
+   "calculator": "size_cable",
+   "inputs": {
+    "load_power_kw": 15,
+    "phases": 3,
+    "voltage_v": 400,
+    "pf": 0.85,
+    "material": "Cu",
+    "insulation": "PVC",
+    "ambient_temp_c": 30,
+    "grouped_circuits": 1,
+    "length_m": 30,
+    "voltage_drop_limit_pct": 5.0,
+    "short_circuit_ka": 6,
+    "disconnection_time_s": 0.4
+   },
+   "expected": {
+    "ib_a": 25.471335405424668,
+    "breaker_in_a": 32,
+    "kt": 1.0,
+    "kg": 1.0,
+    "it_a": 32.0,
+    "selected_size_mm2": 35,
+    "iz0_a": 103,
+    "iz_a": 103.0,
+    "voltage_drop_v": 0.728808240456279,
+    "voltage_drop_pct": 0.18220206011406975,
+    "coordination_ok": true,
+    "ok": true,
+    "sc_min_size_mm2": 32.99767993219179
+   }
+  },
+  {
+   "id": "H_cable_grouping",
+   "calculator": "size_cable",
+   "inputs": {
+    "load_power_kw": 15,
+    "phases": 3,
+    "voltage_v": 400,
+    "pf": 0.85,
+    "material": "Cu",
+    "insulation": "PVC",
+    "ambient_temp_c": 30,
+    "grouped_circuits": 3,
+    "length_m": 30,
+    "voltage_drop_limit_pct": 5.0
+   },
+   "expected": {
+    "ib_a": 25.471335405424668,
+    "breaker_in_a": 32,
+    "kt": 1.0,
+    "kg": 0.7,
+    "it_a": 45.714285714285715,
+    "selected_size_mm2": 10,
+    "iz0_a": 50,
+    "iz_a": 35.0,
+    "voltage_drop_v": 2.411386365456279,
+    "voltage_drop_pct": 0.6028465913640697,
+    "coordination_ok": true,
+    "ok": true
+   }
+  },
+  {
+   "id": "C_lighting_lumen",
+   "calculator": "lumen_method",
+   "inputs": {
+    "length_m": 6,
+    "width_m": 4,
+    "ceiling_height_m": 3.2,
+    "working_plane_height_m": 0.8,
+    "target_lux": 300,
+    "luminaire_lumens": 3200,
+    "luminaire_watts": 32,
+    "maintenance_factor": 0.8,
+    "reflectance_set": "70/50/20"
+   },
+   "expected": {
+    "room_index_k": 1.0,
+    "uf": 0.52,
+    "n_exact": 5.408653846153846,
+    "n_required": 6,
+    "rows": 2,
+    "cols": 3,
+    "n_installed": 6,
+    "spacing_x_m": 2.0,
+    "spacing_y_m": 2.0,
+    "achieved_lux": 332.8,
+    "total_power_w": 192,
+    "lpd_w_per_m2": 8.0,
+    "ok": true
+   }
+  },
+  {
+   "id": "D_load_schedule",
+   "calculator": "load_schedule",
+   "inputs": {
+    "items": [
+     {
+      "name": "Lighting",
+      "quantity": 10,
+      "unit_power_w": 36,
+      "pf": 0.95,
+      "demand_factor": 0.9,
+      "phases": 1
+     },
+     {
+      "name": "Sockets",
+      "quantity": 5,
+      "unit_power_w": 200,
+      "pf": 0.9,
+      "demand_factor": 0.5,
+      "phases": 1
+     },
+     {
+      "name": "AC",
+      "quantity": 1,
+      "unit_power_w": 3000,
+      "pf": 0.85,
+      "demand_factor": 1.0,
+      "phases": 3
+     }
+    ],
+    "voltage_v": 400,
+    "overall_diversity": 1.0
+   },
+   "expected": {
+    "connected_kw": 4.36,
+    "connected_kva": 5.019470244238046,
+    "demand_kw": 3.824,
+    "demand_kva": 4.426019951840385,
+    "phase_l1_kva": 1.7320261437908497,
+    "phase_l2_kva": 1.5175232198142417,
+    "phase_l3_kva": 1.1764705882352942,
+    "imbalance_pct": 37.65610378628432,
+    "demand_current_a": 6.388409526584252,
+    "suggested_breaker_a": 10,
+    "suggested_transformer_kva": 25,
+    "ok": true
+   }
+  },
+  {
+   "id": "I_point_grid_custom",
+   "calculator": "lighting_point_grid",
+   "inputs": {
+    "length_m": 4,
+    "width_m": 2,
+    "ceiling_height_m": 2.8,
+    "working_plane_height_m": 0.8,
+    "luminaire": {
+     "id": "custom-test",
+     "name_en": "Test luminaire",
+     "lumens": 1000,
+     "watts": 10,
+     "intensity_table": [
+      {
+       "angle_deg": 0,
+       "cd_per_klm": 300
       },
-      "expected": {
-        "r_ohm_per_km": 2.0938749999999997,
-        "x_ohm_per_km": 0.08,
-        "drop_v": 6.64885354342124,
-        "drop_pct": 1.66221338585531,
-        "ok": true
+      {
+       "angle_deg": 30,
+       "cd_per_klm": 260
+      },
+      {
+       "angle_deg": 60,
+       "cd_per_klm": 120
+      },
+      {
+       "angle_deg": 90,
+       "cd_per_klm": 0
       }
+     ]
     },
-    {
-      "id": "G_voltage_drop_1ph",
-      "calculator": "voltage_drop",
-      "inputs": {
-        "current_a": 16,
-        "length_m": 25,
-        "size_mm2": 2.5,
-        "material": "Cu",
-        "phases": 1,
-        "voltage_v": 230,
-        "pf": 0.95,
-        "conductor_temp_c": 70,
-        "reactance_ohm_per_km": 0.08
-      },
-      "expected": {
-        "r_ohm_per_km": 8.375499999999999,
-        "drop_v": 6.385363993594875,
-        "drop_pct": 2.7762452146064676,
-        "ok": true
-      }
+    "rows": 1,
+    "cols": 2,
+    "maintenance_factor": 1.0,
+    "include_indirect": false,
+    "grid_nx": 4,
+    "grid_ny": 2,
+    "wall_margin_m": 0
+   },
+   "expected": {
+    "e_avg_lux": 75.39819884476859,
+    "e_min_lux": 66.6940161420142,
+    "e_max_lux": 84.10238154752295,
+    "u0": 0.8845571534052857,
+    "u1": 0.7930098400879175,
+    "n_luminaires": 2,
+    "rows": 1,
+    "cols": 2,
+    "spacing_x_m": 2.0,
+    "spacing_y_m": 2.0,
+    "total_power_w": 20.0,
+    "lpd_w_per_m2": 2.5,
+    "e_indirect_lux": 0.0,
+    "ok": true
+   }
+  },
+  {
+   "id": "J_layout_office",
+   "calculator": "lighting_layout",
+   "inputs": {
+    "length_m": 6,
+    "width_m": 4,
+    "ceiling_height_m": 3.2,
+    "working_plane_height_m": 0.8,
+    "luminaire_id": "led_panel_600x600_36w",
+    "space_type": "office"
+   },
+   "expected": {
+    "rows": 2,
+    "cols": 4,
+    "n_installed": 8,
+    "iterations": 0,
+    "e_avg_lux": 634.3271151985485,
+    "e_min_lux": 520.3544470724154,
+    "e_max_lux": 711.1531193332127,
+    "u0": 0.8203250887510004,
+    "uf_photometric": 0.6134709083067486,
+    "spacing_x_m": 1.5,
+    "spacing_y_m": 2.0,
+    "total_power_w": 288,
+    "lpd_w_per_m2": 12.0,
+    "ok": true
+   }
+  },
+  {
+   "id": "K_emergency_route",
+   "calculator": "emergency_lighting",
+   "inputs": {
+    "route_length_m": 10,
+    "route_width_m": 1.8,
+    "mounting_height_m": 2.5,
+    "spacing_m": 5,
+    "luminaire": {
+     "id": "custom-emergency",
+     "name_en": "Test emergency luminaire",
+     "lumens": 300,
+     "watts": 3,
+     "distribution": "wide"
     },
-    {
-      "id": "B_cable_sizing",
-      "calculator": "size_cable",
-      "inputs": {
-        "load_power_kw": 15,
-        "phases": 3,
-        "voltage_v": 400,
-        "pf": 0.85,
-        "material": "Cu",
-        "insulation": "PVC",
-        "ambient_temp_c": 40,
-        "grouped_circuits": 1,
-        "length_m": 30,
-        "voltage_drop_limit_pct": 5.0
-      },
-      "expected": {
-        "ib_a": 25.471335405424668,
-        "breaker_in_a": 32,
-        "kt": 0.8660254037844386,
-        "kg": 1.0,
-        "it_a": 36.950417228136054,
-        "selected_size_mm2": 10,
-        "iz0_a": 50,
-        "iz_a": 43.30127018922193,
-        "voltage_drop_v": 2.411386365456279,
-        "voltage_drop_pct": 0.6028465913640697,
-        "coordination_ok": true,
-        "ok": true
-      }
+    "duration_h": 1
+   },
+   "expected": {
+    "e_min_lux": 3.7034628179970044,
+    "e_max_lux": 12.89696438243867,
+    "ratio_max_min": 3.482406876009603,
+    "n_luminaires": 2,
+    "max_spacing_m": 8.8,
+    "battery_wh": 4.411764705882352,
+    "battery_ah": 1.2254901960784312,
+    "ok": true
+   }
+  },
+  {
+   "id": "P_fault_transformer",
+   "calculator": "fault_level",
+   "inputs": {
+    "voltage_v": 400,
+    "phases": 3,
+    "source_type": "transformer",
+    "transformer_kva": 500,
+    "uk_pct": 5,
+    "xr_ratio": 5,
+    "voltage_factor": 1.05,
+    "cable_chain": [
+     {
+      "length_m": 20,
+      "size_mm2": 240,
+      "material": "Cu",
+      "parallel_runs": 1,
+      "reactance_ohm_per_km": 0.08,
+      "resistance_temp_c": 20
+     }
+    ]
+   },
+   "expected": {
+    "ik_ka": 13.554498160610985,
+    "ik_1ph_ka": 12.224664425790865,
+    "ip_ka": 28.014187632920763,
+    "kappa": 1.461435296972859,
+    "source_ik_ka": 15.155444566227676,
+    "z_total_ohm": 0.017889789071225376,
+    "ok": true
+   }
+  },
+  {
+   "id": "Q_fault_utility",
+   "calculator": "fault_level",
+   "inputs": {
+    "voltage_v": 400,
+    "phases": 3,
+    "source_type": "utility",
+    "utility_ik_ka": 25,
+    "xr_ratio": 10,
+    "voltage_factor": 1.05,
+    "cable_chain": [
+     {
+      "length_m": 50,
+      "size_mm2": 95,
+      "material": "Cu",
+      "parallel_runs": 2,
+      "reactance_ohm_per_km": 0.08,
+      "resistance_temp_c": 20
+     }
+    ]
+   },
+   "expected": {
+    "ik_ka": 19.42852811546508,
+    "ik_1ph_ka": 14.57928946525587,
+    "ip_ka": 34.149903209211594,
+    "kappa": 1.2428953955022604,
+    "source_ik_ka": 26.25,
+    "z_total_ohm": 0.012480982173148952,
+    "ok": true
+   }
+  },
+  {
+   "id": "R_panel_design",
+   "calculator": "panel_design",
+   "inputs": {
+    "panel": {
+     "name": "DB-1",
+     "phases": 3,
+     "voltage_v": 400,
+     "earthing_system": "TN",
+     "diversity": 0.9
     },
-    {
-      "id": "E_cable_voltage_drop_upsize",
-      "calculator": "size_cable",
-      "inputs": {
-        "load_power_kw": 15,
-        "phases": 3,
-        "voltage_v": 400,
-        "pf": 0.85,
-        "material": "Cu",
-        "insulation": "PVC",
-        "ambient_temp_c": 30,
-        "grouped_circuits": 1,
-        "length_m": 200,
-        "voltage_drop_limit_pct": 5.0
-      },
-      "expected": {
-        "ib_a": 25.471335405424668,
-        "breaker_in_a": 32,
-        "kt": 1.0,
-        "kg": 1.0,
-        "it_a": 32.0,
-        "selected_size_mm2": 10,
-        "iz0_a": 50,
-        "iz_a": 50.0,
-        "voltage_drop_v": 16.07590910304186,
-        "voltage_drop_pct": 4.018977275760465,
-        "coordination_ok": true,
-        "ok": true
+    "circuits": [
+     {
+      "name": "Lighting",
+      "load_kw": 2.3,
+      "pf": 0.95,
+      "phases": 1,
+      "phase": "L1",
+      "length_m": 30,
+      "breaker_curve": "B",
+      "rcd_ma": 30
+     },
+     {
+      "name": "Sockets",
+      "load_kw": 3.68,
+      "pf": 0.9,
+      "phases": 1,
+      "phase": "L2",
+      "length_m": 25,
+      "rcd_ma": 30
+     },
+     {
+      "name": "AC",
+      "load_kw": 7.5,
+      "pf": 0.85,
+      "phases": 3,
+      "length_m": 20
+     },
+     {
+      "name": "Water heater",
+      "load_kw": 2.3,
+      "pf": 1.0,
+      "phases": 1,
+      "length_m": 15,
+      "rcd_ma": 30
+     }
+    ],
+    "fault": {
+     "source_type": "transformer",
+     "transformer_kva": 500,
+     "uk_pct": 5,
+     "xr_ratio": 5,
+     "cable_chain": [
+      {
+       "length_m": 20,
+       "size_mm2": 240
       }
-    },
-    {
-      "id": "F_cable_short_circuit",
-      "calculator": "size_cable",
-      "inputs": {
-        "load_power_kw": 15,
-        "phases": 3,
-        "voltage_v": 400,
-        "pf": 0.85,
-        "material": "Cu",
-        "insulation": "PVC",
-        "ambient_temp_c": 30,
-        "grouped_circuits": 1,
-        "length_m": 30,
-        "voltage_drop_limit_pct": 5.0,
-        "short_circuit_ka": 6,
-        "disconnection_time_s": 0.4
-      },
-      "expected": {
-        "ib_a": 25.471335405424668,
-        "breaker_in_a": 32,
-        "kt": 1.0,
-        "kg": 1.0,
-        "it_a": 32.0,
-        "selected_size_mm2": 35,
-        "iz0_a": 103,
-        "iz_a": 103.0,
-        "voltage_drop_v": 0.728808240456279,
-        "voltage_drop_pct": 0.18220206011406975,
-        "coordination_ok": true,
-        "ok": true,
-        "sc_min_size_mm2": 32.99767993219179
-      }
-    },
-    {
-      "id": "H_cable_grouping",
-      "calculator": "size_cable",
-      "inputs": {
-        "load_power_kw": 15,
-        "phases": 3,
-        "voltage_v": 400,
-        "pf": 0.85,
-        "material": "Cu",
-        "insulation": "PVC",
-        "ambient_temp_c": 30,
-        "grouped_circuits": 3,
-        "length_m": 30,
-        "voltage_drop_limit_pct": 5.0
-      },
-      "expected": {
-        "ib_a": 25.471335405424668,
-        "breaker_in_a": 32,
-        "kt": 1.0,
-        "kg": 0.7,
-        "it_a": 45.714285714285715,
-        "selected_size_mm2": 10,
-        "iz0_a": 50,
-        "iz_a": 35.0,
-        "voltage_drop_v": 2.411386365456279,
-        "voltage_drop_pct": 0.6028465913640697,
-        "coordination_ok": true,
-        "ok": true
-      }
-    },
-    {
-      "id": "C_lighting_lumen",
-      "calculator": "lumen_method",
-      "inputs": {
-        "length_m": 6,
-        "width_m": 4,
-        "ceiling_height_m": 3.2,
-        "working_plane_height_m": 0.8,
-        "target_lux": 300,
-        "luminaire_lumens": 3200,
-        "luminaire_watts": 32,
-        "maintenance_factor": 0.8,
-        "reflectance_set": "70/50/20"
-      },
-      "expected": {
-        "room_index_k": 1.0,
-        "uf": 0.52,
-        "n_exact": 5.408653846153846,
-        "n_required": 6,
-        "rows": 2,
-        "cols": 3,
-        "n_installed": 6,
-        "spacing_x_m": 2.0,
-        "spacing_y_m": 2.0,
-        "achieved_lux": 332.8,
-        "total_power_w": 192,
-        "lpd_w_per_m2": 8.0,
-        "ok": true
-      }
-    },
-    {
-      "id": "D_load_schedule",
-      "calculator": "load_schedule",
-      "inputs": {
-        "items": [
-          {
-            "name": "Lighting",
-            "quantity": 10,
-            "unit_power_w": 36,
-            "pf": 0.95,
-            "demand_factor": 0.9,
-            "phases": 1
-          },
-          {
-            "name": "Sockets",
-            "quantity": 5,
-            "unit_power_w": 200,
-            "pf": 0.9,
-            "demand_factor": 0.5,
-            "phases": 1
-          },
-          {
-            "name": "AC",
-            "quantity": 1,
-            "unit_power_w": 3000,
-            "pf": 0.85,
-            "demand_factor": 1.0,
-            "phases": 3
-          }
-        ],
-        "voltage_v": 400,
-        "overall_diversity": 1.0
-      },
-      "expected": {
-        "connected_kw": 4.36,
-        "connected_kva": 5.019470244238046,
-        "demand_kw": 3.824,
-        "demand_kva": 4.426019951840385,
-        "phase_l1_kva": 1.7320261437908497,
-        "phase_l2_kva": 1.5175232198142417,
-        "phase_l3_kva": 1.1764705882352942,
-        "imbalance_pct": 37.65610378628432,
-        "demand_current_a": 6.388409526584252,
-        "suggested_breaker_a": 10,
-        "suggested_transformer_kva": 25,
-        "ok": true
-      }
+     ]
     }
-  ]
+   },
+   "expected": {
+    "ik_ka": 13.554498160610985,
+    "demand_kw": 14.202,
+    "demand_kva": 15.870123839009286,
+    "demand_current_a": 27.39696836207477,
+    "phase_l1_a": 20.89721980525051,
+    "phase_l2_a": 27.39696836207477,
+    "phase_l3_a": 20.42546386161004,
+    "imbalance_pct": 30.43454511758566,
+    "incoming_in_a": 32,
+    "busbar_suggested_a": 63,
+    "neutral_current_a": 6.74800563026956,
+    "modules_used": 13,
+    "modules_with_spare": 16,
+    "enclosure_rows": 1,
+    "circuits_passed": 4,
+    "circuits_failed": 0,
+    "ok": true
+   }
+  },
+  {
+   "id": "S_transformer",
+   "calculator": "transformer_sizing",
+   "inputs": {
+    "demand_kva": 400,
+    "loading_target": 0.8,
+    "pf": 0.9,
+    "voltage_v": 400
+   },
+   "expected": {
+    "required_kva": 500.0,
+    "selected_kva": 500,
+    "loading_pct": 80.0,
+    "rated_current_a": 721.6878364870322,
+    "total_loss_w": 4450.0,
+    "efficiency_pct": 98.77898202771298,
+    "annual_loss_kwh": 25491.6,
+    "ik_terminal_ka": 18.042195912175803,
+    "ok": true
+   }
+  },
+  {
+   "id": "T_generator",
+   "calculator": "generator_sizing",
+   "inputs": {
+    "running_kw": 100,
+    "running_pf": 0.8,
+    "largest_motor_kw": 30,
+    "motor_pf": 0.85,
+    "motor_efficiency": 0.9,
+    "start_method": "dol"
+   },
+   "expected": {
+    "running_kva": 125.0,
+    "motor_kva": 39.21568627450981,
+    "starting_kva": 235.29411764705884,
+    "peak_kva": 322.79411764705884,
+    "step_kva": 196.07843137254903,
+    "required_kva": 326.79738562091507,
+    "selected_kva": 400,
+    "loading_pct": 31.25,
+    "step_pct": 49.01960784313726,
+    "voltage_dip_pct": 6.593406593406594,
+    "fuel_lph": 40.199999999999996,
+    "ok": true
+   }
+  },
+  {
+   "id": "U_ups",
+   "calculator": "ups_sizing",
+   "inputs": {
+    "load_kw": 18,
+    "load_pf": 0.9,
+    "autonomy_min": 15,
+    "battery_voltage_v": 192
+   },
+   "expected": {
+    "load_kva": 20.0,
+    "required_kva": 25.0,
+    "selected_kva": 30,
+    "loading_pct": 66.66666666666666,
+    "battery_wh": 7193.094629156009,
+    "battery_ah": 37.46403452685421,
+    "blocks_per_string": 16,
+    "block_ah": 38,
+    "total_blocks": 16,
+    "ok": true
+   }
+  },
+  {
+   "id": "V_pf_correction",
+   "calculator": "pf_correction",
+   "inputs": {
+    "load_kw": 100,
+    "pf_initial": 0.75,
+    "pf_target": 0.95,
+    "voltage_v": 400,
+    "phases": 3,
+    "short_circuit_kva": 10000
+   },
+   "expected": {
+    "q1_kvar": 88.19171036881968,
+    "qc_required_kvar": 55.32329985093337,
+    "bank_kvar": 60,
+    "step_kvar": 5,
+    "steps_count": 12,
+    "achieved_pf": 0.96248340970188,
+    "capacitor_current_a": 86.60254037844386,
+    "recommended_breaker_a": 160,
+    "resonance_order": 12.909944487358056,
+    "ok": true
+   }
+  },
+  {
+   "id": "W_earthing",
+   "calculator": "earthing",
+   "inputs": {
+    "soil_resistivity_ohm_m": 100,
+    "rod_length_m": 3,
+    "rod_diameter_mm": 16,
+    "rod_count": 4,
+    "target_ohm": 10,
+    "earthing_system": "TT",
+    "rcd_ma": 30,
+    "plate_area_m2": 0.5
+   },
+   "expected": {
+    "r_single_rod_ohm": 35.12057914831733,
+    "utilization_factor": 0.75,
+    "r_rods_ohm": 11.706859716105777,
+    "required_rods": 5,
+    "r_plate_ohm": 62.66570686577501,
+    "ok": false
+   }
+  },
+  {
+   "id": "X_sld",
+   "calculator": "sld_generation",
+   "inputs": {
+    "panel": {
+     "name": "MDB-1",
+     "voltage_v": 400,
+     "phases": 3,
+     "earthing_system": "TN",
+     "incoming_in_a": 250,
+     "incoming_curve": "C",
+     "busbar_suggested_a": 250,
+     "ik_ka": 18.0
+    },
+    "circuits": [
+     {
+      "name": "Lighting",
+      "phases": 1,
+      "assigned_phase": "L1",
+      "breaker_in_a": 16,
+      "breaker_curve": "B",
+      "cable_size_mm2": 2.5,
+      "length_m": 30,
+      "demand_kw": 2.3,
+      "rcd_ma": 30,
+      "ok": true
+     },
+     {
+      "name": "Sockets",
+      "phases": 1,
+      "assigned_phase": "L2",
+      "breaker_in_a": 20,
+      "breaker_curve": "C",
+      "cable_size_mm2": 4,
+      "length_m": 25,
+      "demand_kw": 3.0,
+      "rcd_ma": 30,
+      "ok": true
+     },
+     {
+      "name": "AC",
+      "phases": 3,
+      "breaker_in_a": 32,
+      "breaker_curve": "C",
+      "cable_size_mm2": 10,
+      "length_m": 40,
+      "demand_kw": 15,
+      "ok": true
+     }
+    ],
+    "source": {
+     "label": "Transformer 500 kVA",
+     "detail": "uk 4%"
+    }
+   },
+   "expected": {
+    "feeder_count": 3,
+    "width_px": 640.0,
+    "height_px": 560.0,
+    "first_feeder_x": 115.0,
+    "last_feeder_x": 415.0,
+    "failed_feeders": 0,
+    "ok": true
+   }
+  }
+ ]
 }

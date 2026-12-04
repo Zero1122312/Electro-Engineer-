@@ -234,6 +234,39 @@ Interpolated linearly in K from the table for the selected reflectance set. **Va
 ### 6.6 Outputs
 A, hm, K, UF, N (required), grid rows×cols, Ninst, sL/sW + wall offsets, Eavg, Ptot, LPD.
 
+### 6.7 Luminaire photometry (Phase 3)
+
+- A luminaire carries a luminous-intensity distribution **I(θ)** in cd/1000 lm against the angle θ from the downward vertical (0° = straight down), rotationally symmetric (single C-plane). Absolute intensity: **I(θ) = I_table(θ) · Φ / 1000** (cd). Linear interpolation between table points; beyond the last tabulated angle intensity is 0.
+- **Seed photometry is typical**: 13 seed luminaires use documented analytic distributions (cosine-power shapes cos^n and a batwing shape), numerically normalised so the integrated flux equals 1000 lm per 1000 lm (2π∫I·sinθ dθ). Seed entries are flagged `typical_photometry`; manufacturer IES/LDT data is required for detailed design. Asymmetric optics (road lighting) are approximated symmetrically and flagged — road-lighting design is out of scope.
+- Custom luminaires: named analytic shape or an explicit intensity table (angles strictly increasing, 0–180°, intensities ≥ 0, at least one > 0). Engine validation is authoritative; the app and API store the validated record.
+- Luminaire SHRmax guidance is per-luminaire data (seed: 1.0–2.0 by type), replacing the Phase 1 global default when photometry is used.
+
+### 6.8 Point-by-point illuminance (Phase 3)
+
+- Direct horizontal illuminance at a workplane point: **E = Σᵢ I(θᵢ)·cos³θᵢ / hm² · MF** (inverse-square + cosine law; θᵢ from luminaire i to the point; luminaires are point sources at the ceiling plane).
+- Calculation grid: cell-centre points over the **calculation area inset by a wall margin** (default 0.5 m, EN 12464-1 task-area practice; 0 = full plane). Default grid density ≈ 0.5 m spacing, clamped to 5–41 points per axis; explicit counts 2–101.
+- Statistics: Eavg, Emin, Emax over the grid; uniformity **U0 = Emin/Eavg**, **U1 = Emin/Emax**. Checks (when targets given): Eavg ≥ target, U0 ≥ U0 target, spacing ratios ≤ SHRmax; any failure sets `ok = false` with a named warning.
+- **Photometric UF (split-flux / flux-balance)** replaces the §6.3 typical table when photometry is known: **UF = DR + IRC**, where the direct ratio DR is the fraction of luminaire flux reaching the workplane directly — computed by grid integration of the direct component for a representative regular layout (spacing ≈ hm) — and the interreflected component **IRC = (F_ceil·ρc + F_wall·ρw + F_wp·ρf) / (1 − ρ_avg) · (A_wp / A_total)** with F_* the direct flux fractions to ceiling/walls/workplane, ρ_avg the area-weighted mean reflectance, wall area taken over the room cavity (height hm). UF is clamped at 0.98 with a warning. The method is a documented approximation: expect values somewhat above conservative typical tables; verify against manufacturer CU data in detailed design.
+- Grid illuminance adds the interreflected light as a uniform component **E_ind = N·Φ·IRC·MF / A** (can be disabled for a conservative direct-only result). With the representative layout on the full plane, grid Eavg equals the lumen-method average N·Φ·UF·MF/A exactly, tying §6.4 and §6.8 together.
+- Space-type targets (EN 12464-1 metadata level, flagged for licensed verification): office 500 lx/U0 0.6; classroom 300/0.6; lecture hall 500/0.6; corridor 100/0.4; stairs 100/0.4; warehouse 200/0.4; retail 300/0.6; workshop 300/0.6; indoor parking 75/0.4; hospital ward 100/0.6.
+
+### 6.9 Layout assistant (Phase 3)
+
+- Start: lumen estimate **N = E·A / (Φ·UF·MF)** with the photometric UF; initial grid cols = ceil(√(N·L/W)), rows = ceil(N/cols) (same convention as §6.4). The luminaire cap (default 200) is a hard constraint: the start grid is shrunk to fit it.
+- Iterate (max 40 adjustments): evaluate the grid (capped 21×21 during search); if Eavg, U0 or SHR checks fail, add a column or row to the axis with the larger spacing ratio (ties → columns), respecting the cap. Final evaluation on the full default grid.
+- Result `ok` = all three checks pass on the final grid; otherwise the failing checks are named in warnings. The search is deterministic (identical in Python and Dart).
+
+### 6.10 Emergency lighting (Phase 3, guidance level)
+
+- Escape-route model: luminaires on the route centre line at uniform spacing (first at spacing/2), illuminance at floor level sampled every 0.25 m, **direct component only** (conservative).
+- Checks (EN 1838 metadata-level guidance, flagged): centre-line **Emin ≥ 1 lx** (configurable), **Emax/Emin ≤ 40:1** (configurable). Routes wider than 2 m raise a warning (central band / anti-panic areas need detailed verification).
+- Maximum spacing estimate: largest spacing in 0.5–30 m (0.1 m steps) keeping Emin ≥ min-lux on a 60 m reference route.
+- Battery estimate per luminaire: **Wh = P · duration / (η_driver · aging)**, **Ah = Wh / V_batt**; defaults η = 0.85, aging = 0.8, V = 3.6 V. Rated durations 1 h or 3 h only. Luminaire lumens are the emergency-mode output maintained at end of duration (manufacturer data required).
+- Final emergency design requires a risk assessment and the governing fire/building code; the checker is a preliminary spacing/battery aid.
+
+### 6.11 Phase 3 outputs
+Point grid: Eavg/Emin/Emax, U0/U1, direct/indirect split, photometric UF breakdown, spacings/SHR, power/LPD, full lux grid + positions. Layout: rows×cols, spacings/wall offsets, verified grid statistics, search iterations. Emergency: centre-line Emin/Emax, ratio, luminaire count, max spacing, battery Wh/Ah. All carry clause refs (EN 12464-1, EN 1838, Egyptian lighting topics).
+
 ---
 
 ## 7. Validation Ranges (authoritative)
@@ -255,6 +288,13 @@ A, hm, K, UF, N (required), grid rows×cols, Ninst, sL/sW + wall offsets, Eavg, 
 | Isc / t (when SC check on) | > 0 | `MUST_BE_POSITIVE` |
 | Target illuminance E | > 0 | `MUST_BE_POSITIVE` |
 | SHRmax | (0, 3] | `SHR_OUT_OF_RANGE` |
+| Uniformity target U0 | (0, 1] | `U0_OUT_OF_RANGE` |
+| Wall margin (calculation inset) | [0, min(L,W)/2) | `WALL_MARGIN_OUT_OF_RANGE` |
+| Grid counts | integer 2–101 per axis | `GRID_OUT_OF_RANGE` |
+| Layout rows/cols, max luminaires | integer ≥ 1 | `MUST_BE_POSITIVE` |
+| Luminaire intensity table | angles strictly increasing 0–180°, cd/klm ≥ 0, ≥ 1 value > 0 | `TABLE_INVALID` |
+| Emergency duration | 1 h or 3 h | `DURATION_OUT_OF_RANGE` |
+| Battery voltage / driver efficiency / aging | > 0 / (0, 1] / (0, 1] | `MUST_BE_POSITIVE` / `MF_OUT_OF_RANGE` |
 
 Validation runs in the engine (authoritative) and is mirrored in the UI for instant feedback. Messages localize by error code; codes above are stable test identifiers.
 
