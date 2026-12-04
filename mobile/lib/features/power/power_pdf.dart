@@ -250,4 +250,4 @@ Future<void> exportSldPdf(
   );
 }
 
-const String engineVersionNote = "1.11.0";
+const String engineVersionNote = "1.12.0";

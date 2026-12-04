@@ -7,6 +7,7 @@ import "../../core/lighting/luminaire_repository.dart";
 import "../../core/visuals/device_illustrations.dart";
 import "luminaire_detail_screen.dart";
 import "luminaire_form_screen.dart";
+import "photometry_import_screen.dart";
 
 /// Luminaire database browser / picker (Phase 3).
 ///
@@ -48,7 +49,25 @@ class _LuminairePickerScreenState
     }).toList();
 
     return Scaffold(
-      appBar: AppBar(title: Text(s.t("lighting_database"))),
+      appBar: AppBar(
+        title: Text(s.t("lighting_database")),
+        actions: [
+          IconButton(
+            key: const Key("luminaire_import_ies"),
+            icon: const Icon(Icons.file_upload_outlined),
+            tooltip: s.t("photometry_import"),
+            onPressed: () async {
+              final imported = await Navigator.of(context).push<Luminaire>(
+                MaterialPageRoute(
+                    builder: (_) => const PhotometryImportScreen()),
+              );
+              if (imported != null && context.mounted) {
+                Navigator.of(context).pop(imported);
+              }
+            },
+          ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton.extended(
         icon: const Icon(Icons.add),
         label: Text(s.t("luminaire_add")),
@@ -132,6 +151,12 @@ class _LuminairePickerScreenState
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
+                        if (lum.photometry != null)
+                          Chip(
+                            label: Text(s.t("photometry_manufacturer_file"),
+                                style: const TextStyle(fontSize: 10)),
+                            visualDensity: VisualDensity.compact,
+                          ),
                         if (lum.custom)
                           Chip(
                             label: Text(s.t("luminaire_custom"),

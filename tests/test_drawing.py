@@ -108,7 +108,7 @@ def test_snap_to_grid():
 def test_suggest_layout_office():
     r = drawing_suggest_layout(room=OFFICE_ROOM,
                                luminaire_id="led_panel_600x600_36w")
-    assert r.engine_version == "1.11.0"
+    assert r.engine_version == "1.12.0"
     assert r.values["luminaire_count"] == 8
     assert r.values["rows"] == 2 and r.values["cols"] == 4
     assert r.values["detector_count"] == 2

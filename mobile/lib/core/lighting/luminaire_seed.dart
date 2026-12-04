@@ -280,6 +280,7 @@ const List<SpaceType> spaceTypes = [
     nameAr: "مكتب (قراءة وكتابة ومعالجة بيانات)",
     targetLux: 500.0,
     u0Target: 0.6,
+    ugrLimit: 19.0,
   ),
   SpaceType(
     id: "classroom",
@@ -287,6 +288,7 @@ const List<SpaceType> spaceTypes = [
     nameAr: "فصل دراسي (نهاري)",
     targetLux: 300.0,
     u0Target: 0.6,
+    ugrLimit: 19.0,
   ),
   SpaceType(
     id: "lecture_hall",
@@ -294,6 +296,7 @@ const List<SpaceType> spaceTypes = [
     nameAr: "قاعة محاضرات / فصل (مسائي للكبار)",
     targetLux: 500.0,
     u0Target: 0.6,
+    ugrLimit: 19.0,
   ),
   SpaceType(
     id: "corridor",
@@ -301,6 +304,7 @@ const List<SpaceType> spaceTypes = [
     nameAr: "ممر / حركة",
     targetLux: 100.0,
     u0Target: 0.4,
+    ugrLimit: 25.0,
   ),
   SpaceType(
     id: "stairs",
@@ -308,6 +312,7 @@ const List<SpaceType> spaceTypes = [
     nameAr: "سلالم",
     targetLux: 100.0,
     u0Target: 0.4,
+    ugrLimit: 25.0,
   ),
   SpaceType(
     id: "warehouse",
@@ -315,6 +320,7 @@ const List<SpaceType> spaceTypes = [
     nameAr: "مخزن (ممرات تخزين)",
     targetLux: 200.0,
     u0Target: 0.4,
+    ugrLimit: 25.0,
   ),
   SpaceType(
     id: "retail",
@@ -322,6 +328,7 @@ const List<SpaceType> spaceTypes = [
     nameAr: "منطقة بيع بالتجزئة",
     targetLux: 300.0,
     u0Target: 0.6,
+    ugrLimit: 22.0,
   ),
   SpaceType(
     id: "workshop",
@@ -329,6 +336,7 @@ const List<SpaceType> spaceTypes = [
     nameAr: "ورشة (تشغيل وتجميع متوسط)",
     targetLux: 300.0,
     u0Target: 0.6,
+    ugrLimit: 22.0,
   ),
   SpaceType(
     id: "parking_indoor",
@@ -336,6 +344,7 @@ const List<SpaceType> spaceTypes = [
     nameAr: "موقف سيارات داخلي",
     targetLux: 75.0,
     u0Target: 0.4,
+    ugrLimit: 25.0,
   ),
   SpaceType(
     id: "hospital_ward",
@@ -343,5 +352,6 @@ const List<SpaceType> spaceTypes = [
     nameAr: "عنبر مستشفى (عام)",
     targetLux: 100.0,
     u0Target: 0.6,
+    ugrLimit: 19.0,
   ),
 ];

@@ -68,7 +68,9 @@ double pointIlluminanceDirect(
     final thetaDeg = atan2(horizontal, hm) * 180 / pi;
     if (thetaDeg >= 90.0) continue;
     final cosTheta = hm / sqrt(horizontal * horizontal + hm * hm);
-    total += luminaire.intensityCd(thetaDeg) * pow(cosTheta, 3) / (hm * hm);
+    final phiDeg = atan2(dy, dx) * 180 / pi % 360.0;
+    total +=
+        luminaire.intensityCdPhi(thetaDeg, phiDeg) * pow(cosTheta, 3) / (hm * hm);
   }
   return total * maintenanceFactor;
 }
@@ -510,6 +512,8 @@ LightingOutcome calculatePointGrid({
   if (mf < 0.6 || mf > 0.9) warnings.add("warn_mf");
   if (lum.verificationStatus == "typical_photometry") {
     warnings.add("warn_photometry_typical");
+  } else if (lum.verificationStatus == "manufacturer_file") {
+    warnings.add("warn_manufacturer_file");
   }
 
   final steps = <String>[
@@ -764,6 +768,8 @@ LightingOutcome calculateLayout({
   if (space != null) warnings.add("warn_space_guidance");
   if (lum.verificationStatus == "typical_photometry") {
     warnings.add("warn_photometry_typical");
+  } else if (lum.verificationStatus == "manufacturer_file") {
+    warnings.add("warn_manufacturer_file");
   }
   if (mf < 0.6 || mf > 0.9) warnings.add("warn_mf");
 
@@ -956,6 +962,8 @@ CalcResult calculateEmergency({
   warnings.add("warn_emergency_guidance");
   if (lum.verificationStatus == "typical_photometry") {
     warnings.add("warn_photometry_typical");
+  } else if (lum.verificationStatus == "manufacturer_file") {
+    warnings.add("warn_manufacturer_file");
   }
 
   final steps = <String>[

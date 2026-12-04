@@ -55,7 +55,12 @@ import math
 from typing import Any
 
 from .clause_links import clause_refs_for
-from .luminaires import PHOTOMETRY_DISCLAIMER, Luminaire, resolve_luminaire
+from .luminaires import (
+    MANUFACTURER_FILE_NOTE,
+    PHOTOMETRY_DISCLAIMER,
+    Luminaire,
+    resolve_luminaire,
+)
 from .result import CalculationResult
 from .units import REFLECTANCE_SETS
 from .validation import (
@@ -81,60 +86,70 @@ SPACE_TYPES: dict[str, dict[str, Any]] = {
         "name_ar": "مكتب (قراءة وكتابة ومعالجة بيانات)",
         "target_lux": 500.0,
         "u0_target": 0.6,
+        "ugr_limit": 19.0,
     },
     "classroom": {
         "name_en": "Classroom (daytime)",
         "name_ar": "فصل دراسي (نهاري)",
         "target_lux": 300.0,
         "u0_target": 0.6,
+        "ugr_limit": 19.0,
     },
     "lecture_hall": {
         "name_en": "Lecture hall / classroom (adult evening)",
         "name_ar": "قاعة محاضرات / فصل (مسائي للكبار)",
         "target_lux": 500.0,
         "u0_target": 0.6,
+        "ugr_limit": 19.0,
     },
     "corridor": {
         "name_en": "Corridor / circulation",
         "name_ar": "ممر / حركة",
         "target_lux": 100.0,
         "u0_target": 0.4,
+        "ugr_limit": 25.0,
     },
     "stairs": {
         "name_en": "Stairs",
         "name_ar": "سلالم",
         "target_lux": 100.0,
         "u0_target": 0.4,
+        "ugr_limit": 25.0,
     },
     "warehouse": {
         "name_en": "Warehouse (storage aisles)",
         "name_ar": "مخزن (ممرات تخزين)",
         "target_lux": 200.0,
         "u0_target": 0.4,
+        "ugr_limit": 25.0,
     },
     "retail": {
         "name_en": "Retail sales area",
         "name_ar": "منطقة بيع بالتجزئة",
         "target_lux": 300.0,
         "u0_target": 0.6,
+        "ugr_limit": 22.0,
     },
     "workshop": {
         "name_en": "Workshop (medium machining/assembly)",
         "name_ar": "ورشة (تشغيل وتجميع متوسط)",
         "target_lux": 300.0,
         "u0_target": 0.6,
+        "ugr_limit": 22.0,
     },
     "parking_indoor": {
         "name_en": "Indoor car park",
         "name_ar": "موقف سيارات داخلي",
         "target_lux": 75.0,
         "u0_target": 0.4,
+        "ugr_limit": 25.0,
     },
     "hospital_ward": {
         "name_en": "Hospital ward (general)",
         "name_ar": "عنبر مستشفى (عام)",
         "target_lux": 100.0,
         "u0_target": 0.6,
+        "ugr_limit": 19.0,
     },
 }
 
@@ -300,8 +315,11 @@ def point_illuminance_direct(
         if theta_deg >= 90.0:
             continue
         cos_theta = hm / math.hypot(horizontal, hm)
+        phi_deg = math.degrees(math.atan2(dy, dx)) % 360.0
         total += (
-            luminaire.intensity_cd(theta_deg) * cos_theta**3 / (hm * hm)
+            luminaire.intensity_cd_phi(theta_deg, phi_deg)
+            * cos_theta**3
+            / (hm * hm)
         )
     return total * maintenance_factor
 
@@ -604,6 +622,8 @@ def lighting_point_grid(
         )
     if lum.verification_status == "typical_photometry":
         warnings.append(PHOTOMETRY_DISCLAIMER)
+    elif lum.verification_status == "manufacturer_file":
+        warnings.append(MANUFACTURER_FILE_NOTE)
 
     assumptions = [
         "Point-by-point direct illuminance from rotationally symmetric photometry I(θ); luminaires treated as point sources at the ceiling plane.",
@@ -928,6 +948,8 @@ def lighting_layout(
         warnings.append(SPACE_TYPE_DISCLAIMER)
     if lum.verification_status == "typical_photometry":
         warnings.append(PHOTOMETRY_DISCLAIMER)
+    elif lum.verification_status == "manufacturer_file":
+        warnings.append(MANUFACTURER_FILE_NOTE)
     if mf < 0.6 or mf > 0.9:
         warnings.append(
             f"Maintenance factor {mf:g} is outside the usual guidance "
@@ -1176,6 +1198,8 @@ def emergency_lighting_check(
     warnings.append(EMERGENCY_DISCLAIMER)
     if lum.verification_status == "typical_photometry":
         warnings.append(PHOTOMETRY_DISCLAIMER)
+    elif lum.verification_status == "manufacturer_file":
+        warnings.append(MANUFACTURER_FILE_NOTE)
 
     assumptions = [
         "Direct component only (interreflection excluded) — conservative for emergency design.",

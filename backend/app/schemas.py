@@ -94,7 +94,9 @@ class CalculationRequest(BaseModel):
             "|ai_parse_brief|ai_design_package|ai_codes_qa"
             "|ai_project_qa|ai_answer|ai_number_guard"
             "|pm_project_status|pm_document_register|pm_dashboard"
-            "|pm_progress_report)$"
+            "|pm_progress_report|verification_status"
+            "|photometry_import|lighting_ugr|lighting_daylight"
+            "|lighting_isolux|drawing_dxf_import)$"
         )
     )
     inputs: dict[str, Any]
@@ -196,6 +198,7 @@ class LuminaireIn(BaseModel):
     custom: Optional[bool] = None
     note_en: Optional[str] = None
     note_ar: Optional[str] = None
+    photometry: Optional[dict[str, Any]] = None
 
 
 class LuminaireOut(BaseModel):
@@ -219,6 +222,7 @@ class LuminaireOut(BaseModel):
     custom: bool
     note_en: str = ""
     note_ar: str = ""
+    photometry: dict[str, Any] | None = None
 
 
 class SpaceTypeOut(BaseModel):
@@ -227,6 +231,7 @@ class SpaceTypeOut(BaseModel):
     name_ar: str
     target_lux: float
     u0_target: float
+    ugr_limit: float = 19.0
     clause_id: str
     verification_status: str
 

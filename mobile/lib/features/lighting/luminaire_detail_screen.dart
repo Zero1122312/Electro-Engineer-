@@ -9,6 +9,7 @@ import "../../core/lighting/luminaire_repository.dart";
 import "../../core/visuals/device_illustrations.dart";
 import "../../core/visuals/visual_style.dart";
 import "luminaire_form_screen.dart";
+import "widgets/polar_chart.dart";
 
 /// Luminaire detail: specifications, intensity distribution chart and
 /// table. Custom luminaires can be edited/deleted from here.
@@ -126,6 +127,45 @@ class LuminaireDetailScreen extends ConsumerWidget {
               ),
             ),
           ),
+          if (lum.photometry != null) ...[
+            const SizedBox(height: 12),
+            Card(
+              key: const Key("manufacturer_file_section"),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(Icons.verified_outlined, size: 18),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            s.t("photometry_manufacturer_file"),
+                            style: theme.textTheme.titleMedium,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    ..._manufacturerRows(s, lum, row),
+                    const SizedBox(height: 8),
+                    Text(s.t("warn_manufacturer_file"),
+                        style: theme.textTheme.bodySmall),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(s.t("photometry_polar_c0"),
+                style: theme.textTheme.titleMedium),
+            const SizedBox(height: 8),
+            PhotometryPolarChart(
+              luminaire: lum,
+              semanticsLabel: s.t("photometry_polar_c0"),
+            ),
+          ],
           const SizedBox(height: 12),
           Text(s.t("luminaire_distribution"),
               style: theme.textTheme.titleMedium),
@@ -190,6 +230,58 @@ class LuminaireDetailScreen extends ConsumerWidget {
         ],
       ),
     );
+  }
+
+  List<Widget> _manufacturerRows(
+    AppStrings s,
+    Luminaire lum,
+    Widget Function(String, String) row,
+  ) {
+    final p = lum.photometry!;
+    final json = p.toJson();
+    String textOf(List<String> keys) {
+      for (final k in keys) {
+        final v = json[k];
+        if (v != null && "$v".isNotEmpty) return "$v";
+      }
+      return "—";
+    }
+
+    final sourceFile = p.sourceFile.isNotEmpty
+        ? p.sourceFile
+        : textOf(const ["source_file", "filename", "source"]);
+
+    final total = p.totalFluxLm;
+    String pct(double v) =>
+        total > 0 ? " (${(v / total * 100).toStringAsFixed(0)}%)" : "";
+    return [
+      row(s.t("photometry_format"), p.format),
+      row(s.t("photometry_source_file"), sourceFile),
+      if (p.manufacturer.isNotEmpty)
+        row(s.t("photometry_manufacturer"), p.manufacturer),
+      row(s.t("photometry_symmetry"), p.symmetry),
+      row(
+        s.t("photometry_planes"),
+        "${p.horizontalAnglesDeg.length} × ${p.verticalAnglesDeg.length}",
+      ),
+      row(s.t("photometry_flux_total"), "${total.toStringAsFixed(0)} lm"),
+      row(
+        s.t("photometry_flux_down"),
+        "${p.downwardFluxLm.toStringAsFixed(0)} lm${pct(p.downwardFluxLm)}",
+      ),
+      row(
+        s.t("photometry_flux_up"),
+        "${p.upwardFluxLm.toStringAsFixed(0)} lm${pct(p.upwardFluxLm)}",
+      ),
+      row(s.t("photometry_lamp_lumens"),
+          "${p.lampLumens.toStringAsFixed(0)} lm"),
+      row(s.t("photometry_input_watts"),
+          "${p.inputWatts.toStringAsFixed(1)} W"),
+      if (p.lorlPct != null)
+        row(s.t("photometry_lorl"), "${p.lorlPct!.toStringAsFixed(1)} %"),
+      row(s.t("photometry_i0"),
+          "${lum.intensityCdPhi(0, 0).toStringAsFixed(0)} cd"),
+    ];
   }
 }
 

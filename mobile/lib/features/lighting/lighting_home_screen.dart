@@ -4,9 +4,11 @@ import "package:flutter_riverpod/flutter_riverpod.dart";
 import "../../core/l10n/app_strings.dart";
 import "../../core/visuals/device_illustrations.dart";
 import "../calculators/lighting_screen.dart";
+import "daylight_screen.dart";
 import "emergency_screen.dart";
 import "layout_screen.dart";
 import "luminaire_picker_screen.dart";
+import "photometry_import_screen.dart";
 import "point_grid_screen.dart";
 
 /// Lighting module hub (Phase 3): lumen method, point-by-point grid,
@@ -24,6 +26,7 @@ class LightingHomeScreen extends ConsumerWidget {
       required String descKey,
       required Widget screen,
       bool phase3 = true,
+      bool phase13 = false,
     }) {
       return Card(
         child: ListTile(
@@ -38,7 +41,12 @@ class LightingHomeScreen extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Chip(
-                label: Text(s.t(phase3 ? "phase3_badge" : "phase1_badge"),
+                label: Text(
+                    s.t(phase13
+                        ? "phase13_badge"
+                        : phase3
+                            ? "phase3_badge"
+                            : "phase1_badge"),
                     style: const TextStyle(fontSize: 10)),
                 visualDensity: VisualDensity.compact,
                 padding: EdgeInsets.zero,
@@ -80,6 +88,20 @@ class LightingHomeScreen extends ConsumerWidget {
             titleKey: "lighting_database",
             descKey: "lighting_database_desc",
             screen: const LuminairePickerScreen(),
+          ),
+          card(
+            illustration: "database",
+            titleKey: "lighting_photometry",
+            descKey: "lighting_photometry_desc",
+            screen: const PhotometryImportScreen(),
+            phase13: true,
+          ),
+          card(
+            illustration: "lumen",
+            titleKey: "lighting_daylight",
+            descKey: "lighting_daylight_desc",
+            screen: const DaylightScreen(),
+            phase13: true,
           ),
           card(
             illustration: "lumen",

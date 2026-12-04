@@ -361,6 +361,12 @@ def _validate_plan(plan: Any) -> dict[str, Any]:
         if kind == "luminaire":
             device["luminaire_id"] = require_non_empty_str(
                 f"{prefix}.luminaire_id", raw.get("luminaire_id") or "led_panel_600x600_36w")
+            if isinstance(raw.get("luminaire"), dict):
+                # Inline (e.g. imported manufacturer) luminaire payload so
+                # validation can use its photometry without a seed id.
+                from .luminaires import Luminaire as _Lum
+                device["luminaire"] = _Lum.from_dict(raw["luminaire"]).to_dict()
+                device["luminaire_id"] = device["luminaire"]["id"]
         if kind == "detector":
             device["detector_type"] = require_choice(
                 f"{prefix}.detector_type",
@@ -371,9 +377,56 @@ def _validate_plan(plan: Any) -> dict[str, Any]:
     if len(set(device_ids)) != len(device_ids):
         raise ValidationError("plan.devices", "device ids must be unique")
 
-    return {
+    background = _validate_background(plan.get("background"))
+    out = {
         "name": str(plan.get("name") or "Floor plan"),
         "rooms": rooms, "panels": panels, "circuits": circuits, "devices": devices,
+    }
+    if background is not None:
+        out["background"] = background
+    return out
+
+
+_MAX_BACKGROUND_SEGMENTS = 5000
+
+
+def _validate_background(raw: Any) -> dict[str, Any] | None:
+    """Validate an optional DXF tracing background layer (Phase 13)."""
+    if raw is None:
+        return None
+    if not isinstance(raw, dict):
+        raise ValidationError("plan.background", "must be a dict")
+    segments_raw = raw.get("segments") or []
+    if not isinstance(segments_raw, list):
+        raise ValidationError("plan.background.segments", "must be a list")
+    if len(segments_raw) > _MAX_BACKGROUND_SEGMENTS:
+        raise ValidationError(
+            "plan.background.segments",
+            f"at most {_MAX_BACKGROUND_SEGMENTS} segments",
+        )
+    segments = []
+    for i, seg in enumerate(segments_raw):
+        if isinstance(seg, dict):
+            x1, y1, x2, y2 = seg.get("x1"), seg.get("y1"), seg.get("x2"), seg.get("y2")
+            layer = str(seg.get("layer") or "A-BACK")
+        elif isinstance(seg, (list, tuple)) and len(seg) >= 4:
+            x1, y1, x2, y2 = seg[0], seg[1], seg[2], seg[3]
+            layer = str(seg[4]) if len(seg) > 4 else "A-BACK"
+        else:
+            raise ValidationError(
+                f"plan.background.segments[{i}]", "must be [x1, y1, x2, y2, layer?]"
+            )
+        segments.append([
+            require_number(f"plan.background.segments[{i}][0]", x1),
+            require_number(f"plan.background.segments[{i}][1]", y1),
+            require_number(f"plan.background.segments[{i}][2]", x2),
+            require_number(f"plan.background.segments[{i}][3]", y2),
+            layer,
+        ])
+    return {
+        "segments": segments,
+        "source": str(raw.get("source") or "dxf"),
+        "scale": raw.get("scale"),
     }
 
 
@@ -389,6 +442,8 @@ def _device_load_w(device: dict[str, Any], socket_load_w: float) -> float:
     if device.get("load_w") is not None:
         return device["load_w"]
     if device["kind"] == "luminaire":
+        if isinstance(device.get("luminaire"), dict):
+            return float(device["luminaire"].get("watts") or 0.0)
         try:
             return float(get_seed_luminaire(device["luminaire_id"]).watts)
         except ValidationError:
@@ -888,11 +943,16 @@ def drawing_validate_plan(
             positions = [[d["x"] - room["x"], d["y"] - room["y"]]
                          for d in by_luminaire[main_id]]
             try:
+                inline_lum = next(
+                    (d.get("luminaire") for d in by_luminaire[main_id]
+                     if isinstance(d.get("luminaire"), dict)), None)
                 grid = lighting_point_grid(
                     length_m=room["length_m"], width_m=room["width_m"],
                     ceiling_height_m=room["ceiling_height_m"],
                     working_plane_height_m=room["working_plane_height_m"],
-                    luminaire_id=main_id, positions=positions,
+                    luminaire=inline_lum,
+                    luminaire_id=None if inline_lum else main_id,
+                    positions=positions,
                     maintenance_factor=maintenance_factor,
                     reflectance_set=reflectance_set,
                     target_lux=room["target_lux"], u0_target=room["u0_target"],
@@ -1041,6 +1101,7 @@ def drawing_validate_plan(
             "panel_checks_run": panel_checks_run,
             "panel_checks_failed": panel_checks_failed,
             "total_routed_length_m": routed["total_length_m"],
+            "plan": p,
         },
         steps=steps,
         assumptions=[
@@ -1078,6 +1139,9 @@ def _plan_bounds(plan: dict[str, Any]) -> tuple[float, float, float, float]:
     for panel in plan["panels"]:
         xs.append(panel["x"])
         ys.append(panel["y"])
+    for seg in (plan.get("background") or {}).get("segments") or []:
+        xs.extend([seg[0], seg[2]])
+        ys.extend([seg[1], seg[3]])
     return min(xs), min(ys), max(xs), max(ys)
 
 
@@ -1109,6 +1173,11 @@ def plan_to_svg(plan: dict[str, Any], *, language: str = "en",
         f'text-anchor="middle" fill="#1a1a2e">{_xml_escape(title_text)}</text>',
     ]
     circuits = {c["id"]: c for c in p["circuits"]}
+    background = p.get("background") or {}
+    for seg in background.get("segments") or []:
+        parts.append(
+            f'<line x1="{sx(seg[0]):.1f}" y1="{sy(seg[1]):.1f}" x2="{sx(seg[2]):.1f}" '
+            f'y2="{sy(seg[3]):.1f}" stroke="#b0b7bd" stroke-width="1"/>')
     for room in p["rooms"]:
         pts = " ".join(f"{sx(px):.1f},{sy(py):.1f}" for px, py in _room_polygon(room))
         parts.append(f'<polygon points="{pts}" fill="#f4f6f8" stroke="#1a1a2e" stroke-width="2"/>')
@@ -1293,4 +1362,345 @@ def drawing_export(
         references=["DXF R12 ASCII subset; SVG 1.1"],
         clause_refs=clause_refs_for("drawing_export"),
         ok=True,
+    )
+
+
+# ---------------------------------------------------------------------------
+# DXF import (Phase 13): architectural tracing background + room detection
+# ---------------------------------------------------------------------------
+
+_DXF_UNIT_SCALES = {1: 0.0254, 2: 0.3048, 4: 0.001, 5: 0.01, 6: 1.0}
+
+
+def parse_dxf_entities(dxf_text: str) -> dict[str, Any]:
+    """Parse the DXF subset we export/consume (LINE/LWPOLYLINE/CIRCLE/TEXT).
+
+    Returns raw entities in file units plus the $INSUNITS scale to
+    metres (1.0 when the header is absent). Group codes are read as
+    code/value line pairs; unknown entities are skipped.
+    """
+    if not isinstance(dxf_text, str) or "SECTION" not in dxf_text:
+        raise ValidationError("dxf_text", "not an ASCII DXF file")
+    lines = [ln.strip() for ln in dxf_text.replace("\r\n", "\n").replace("\r", "\n").split("\n")]
+    pairs: list[tuple[str, str]] = []
+    i = 0
+    while i + 1 < len(lines):
+        pairs.append((lines[i], lines[i + 1]))
+        i += 2
+
+    insunits = 0
+    entities: list[dict[str, Any]] = []
+    current: dict[str, Any] | None = None
+    pending_insunits = False
+    for code, value in pairs:
+        if code == "9" and value == "$INSUNITS":
+            pending_insunits = True
+            continue
+        if pending_insunits and code == "70":
+            try:
+                insunits = int(float(value))
+            except ValueError:
+                insunits = 0
+            pending_insunits = False
+            continue
+        if code == "0":
+            if current is not None:
+                entities.append(current)
+            current = {"type": value, "layer": "0", "codes": []} if value in (
+                "LINE", "LWPOLYLINE", "CIRCLE", "TEXT", "POLYLINE", "VERTEX",
+                "SEQEND",
+            ) else None
+            continue
+        if current is not None:
+            if code == "8":
+                current["layer"] = value
+            current["codes"].append((code, value))
+    if current is not None:
+        entities.append(current)
+
+    def code_map(ent: dict[str, Any]) -> dict[str, list[str]]:
+        out: dict[str, list[str]] = {}
+        for c, v in ent["codes"]:
+            out.setdefault(c, []).append(v)
+        return out
+
+    def fval(m: dict[str, list[str]], code: str, default: float = 0.0) -> float:
+        try:
+            return float(m[code][0])
+        except (KeyError, ValueError, IndexError):
+            return default
+
+    segments: list[dict[str, Any]] = []
+    polylines: list[dict[str, Any]] = []
+    circles: list[dict[str, Any]] = []
+    texts: list[dict[str, Any]] = []
+    polyline_vertices: list[tuple[float, float]] | None = None
+    polyline_layer = "0"
+    polyline_closed = False
+    for ent in entities:
+        m = code_map(ent)
+        layer = ent["layer"]
+        if ent["type"] == "LINE":
+            segments.append({
+                "x1": fval(m, "10"), "y1": fval(m, "20"),
+                "x2": fval(m, "11"), "y2": fval(m, "21"), "layer": layer,
+            })
+        elif ent["type"] == "LWPOLYLINE":
+            xs = [float(v) for v in m.get("10", [])]
+            ys = [float(v) for v in m.get("20", [])]
+            pts = list(zip(xs, ys))
+            closed = bool(int(fval(m, "70", 0)) & 1)
+            polylines.append({"points": pts, "closed": closed, "layer": layer})
+            for a, b in zip(pts, pts[1:]):
+                segments.append({"x1": a[0], "y1": a[1], "x2": b[0], "y2": b[1], "layer": layer})
+            if closed and len(pts) > 2:
+                segments.append({
+                    "x1": pts[-1][0], "y1": pts[-1][1],
+                    "x2": pts[0][0], "y2": pts[0][1], "layer": layer,
+                })
+        elif ent["type"] == "POLYLINE":
+            polyline_vertices = []
+            polyline_layer = layer
+            polyline_closed = bool(int(fval(m, "70", 0)) & 1)
+        elif ent["type"] == "VERTEX":
+            if polyline_vertices is not None:
+                polyline_vertices.append((fval(m, "10"), fval(m, "20")))
+        elif ent["type"] == "CIRCLE":
+            circles.append({
+                "x": fval(m, "10"), "y": fval(m, "20"),
+                "r": fval(m, "40"), "layer": layer,
+            })
+        elif ent["type"] == "TEXT":
+            texts.append({
+                "x": fval(m, "10"), "y": fval(m, "20"),
+                "text": (m.get("1") or [""])[0], "layer": layer,
+            })
+        elif ent["type"] == "SEQEND":
+            if polyline_vertices:
+                pts = polyline_vertices
+                polylines.append({"points": pts, "closed": polyline_closed, "layer": polyline_layer})
+                for a, b in zip(pts, pts[1:]):
+                    segments.append({"x1": a[0], "y1": a[1], "x2": b[0], "y2": b[1], "layer": polyline_layer})
+                if polyline_closed and len(pts) > 2:
+                    segments.append({
+                        "x1": pts[-1][0], "y1": pts[-1][1],
+                        "x2": pts[0][0], "y2": pts[0][1], "layer": polyline_layer,
+                    })
+            polyline_vertices = None
+
+    return {
+        "segments": segments,
+        "polylines": polylines,
+        "circles": circles,
+        "texts": texts,
+        "insunits": insunits,
+        "unit_scale_to_m": _DXF_UNIT_SCALES.get(insunits, 1.0),
+        "entity_count": len(entities),
+    }
+
+
+def _detect_rooms(
+    segments: list[dict[str, Any]],
+    polylines: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Detect rooms from closed polylines and A-ROOM line rectangles."""
+    rooms: list[dict[str, Any]] = []
+    seen: set[tuple[float, float, float, float]] = set()
+
+    def add_room(points: list[tuple[float, float]], source: str) -> None:
+        if len(points) < 3:
+            return
+        xs = [p[0] for p in points]
+        ys = [p[1] for p in points]
+        key = (round(min(xs), 3), round(min(ys), 3), round(max(xs), 3), round(max(ys), 3))
+        if key in seen or max(xs) - min(xs) <= 0 or max(ys) - min(ys) <= 0:
+            return
+        seen.add(key)
+        room: dict[str, Any] = {
+            "id": f"DXF-R{len(rooms) + 1}",
+            "name": f"DXF room {len(rooms) + 1}",
+            "x": round(min(xs), 3), "y": round(min(ys), 3),
+            "length_m": round(max(xs) - min(xs), 3),
+            "width_m": round(max(ys) - min(ys), 3),
+            "ceiling_height_m": 3.0,
+            "use_type": "custom",
+            "source": source,
+        }
+        # Non-rectangular closed shapes keep their polygon.
+        corners = {(round(min(xs), 3), round(min(ys), 3)), (round(max(xs), 3), round(min(ys), 3)),
+                   (round(max(xs), 3), round(max(ys), 3)), (round(min(xs), 3), round(max(ys), 3))}
+        rounded = {(round(px, 3), round(py, 3)) for px, py in points}
+        if rounded != corners:
+            room["polygon"] = [[round(px, 3), round(py, 3)] for px, py in points]
+        rooms.append(room)
+
+    for poly in polylines:
+        if poly["closed"]:
+            add_room([(float(x), float(y)) for x, y in poly["points"]], "closed_polyline")
+
+    # A-ROOM axis-aligned rectangles from LINE segments (our own
+    # export): a rectangle exists where two horizontal segments share
+    # an x-range at different y and vertical segments cover both sides
+    # (adjacent rooms sharing a wall still resolve individually).
+    room_segs = [s for s in segments if str(s["layer"]).upper() == "A-ROOM"]
+    tol = 0.01
+
+    def r3(v: float) -> float:
+        return round(v, 3)
+
+    horizontals: dict[tuple[float, float], list[float]] = {}
+    verticals: dict[float, list[tuple[float, float]]] = {}
+    for s in room_segs:
+        if abs(s["y1"] - s["y2"]) <= tol and abs(s["x2"] - s["x1"]) > tol:
+            key = (r3(min(s["x1"], s["x2"])), r3(max(s["x1"], s["x2"])))
+            horizontals.setdefault(key, []).append(r3(s["y1"]))
+        elif abs(s["x1"] - s["x2"]) <= tol and abs(s["y2"] - s["y1"]) > tol:
+            verticals.setdefault(r3(s["x1"]), []).append(
+                (r3(min(s["y1"], s["y2"])), r3(max(s["y1"], s["y2"])))
+            )
+
+    def covered(x: float, y_lo: float, y_hi: float) -> bool:
+        intervals = sorted(verticals.get(x, []))
+        reach = y_lo
+        for a, b in intervals:
+            if a <= reach + tol:
+                reach = max(reach, b)
+        return reach >= y_hi - tol
+
+    for (x_lo, x_hi), ys in sorted(horizontals.items()):
+        ys_sorted = sorted(set(ys))
+        for i in range(len(ys_sorted)):
+            for j in range(i + 1, len(ys_sorted)):
+                y_lo, y_hi = ys_sorted[i], ys_sorted[j]
+                if covered(x_lo, y_lo, y_hi) and covered(x_hi, y_lo, y_hi):
+                    add_room(
+                        [(x_lo, y_lo), (x_hi, y_lo), (x_hi, y_hi), (x_lo, y_hi)],
+                        "a_room_lines",
+                    )
+    return rooms
+
+
+def drawing_dxf_import(
+    *,
+    dxf_text: str | None = None,
+    scale_factor: float | None = None,
+    calibration: Any = None,
+    filename: str = "",
+) -> CalculationResult:
+    """Import a DXF floor plan as a tracing background + detected rooms.
+
+    Scale resolution order: explicit ``scale_factor`` (file units ->
+    metres multiplier), else two-point ``calibration``
+    ``{p1: [x, y], p2: [x, y], distance_m: D}`` (points in file
+    units), else the header $INSUNITS scale (1.0 when absent).
+    Detected rooms come from closed polylines and A-ROOM rectangles
+    (round-trips with :func:`plan_to_dxf`).
+    """
+    if not dxf_text:
+        raise ValidationError("dxf_text", "DXF text is required")
+    parsed = parse_dxf_entities(dxf_text)
+
+    scale: float
+    scale_source: str
+    if scale_factor is not None:
+        scale = require_positive("scale_factor", scale_factor)
+        scale_source = "explicit scale_factor"
+    elif calibration is not None:
+        if not isinstance(calibration, dict):
+            raise ValidationError("calibration", "must be {p1, p2, distance_m}")
+        p1 = calibration.get("p1") or []
+        p2 = calibration.get("p2") or []
+        if len(p1) != 2 or len(p2) != 2:
+            raise ValidationError("calibration.p1", "p1/p2 must be [x, y] in file units")
+        distance = require_positive("calibration.distance_m", calibration.get("distance_m"))
+        file_dist = math.hypot(float(p2[0]) - float(p1[0]), float(p2[1]) - float(p1[1]))
+        if file_dist <= _EPS:
+            raise ValidationError("calibration.p2", "calibration points coincide")
+        scale = distance / file_dist
+        scale_source = f"two-point calibration ({file_dist:.3f} file units = {distance:g} m)"
+    else:
+        scale = float(parsed["unit_scale_to_m"])
+        scale_source = f"$INSUNITS={parsed['insunits']} header scale"
+
+    def sx(v: float) -> float:
+        return round(v * scale, 4)
+
+    segments = [
+        {"x1": sx(s["x1"]), "y1": sx(s["y1"]), "x2": sx(s["x2"]), "y2": sx(s["y2"]),
+         "layer": s["layer"]}
+        for s in parsed["segments"]
+    ]
+    polylines = [
+        {"points": [(sx(x), sx(y)) for x, y in p["points"]],
+         "closed": p["closed"], "layer": p["layer"]}
+        for p in parsed["polylines"]
+    ]
+    rooms = _detect_rooms(segments, polylines)
+    layers: dict[str, int] = {}
+    for s in segments:
+        layers[s["layer"]] = layers.get(s["layer"], 0) + 1
+    if segments:
+        bounds = {
+            "min_x": min(min(s["x1"], s["x2"]) for s in segments),
+            "min_y": min(min(s["y1"], s["y2"]) for s in segments),
+            "max_x": max(max(s["x1"], s["x2"]) for s in segments),
+            "max_y": max(max(s["y1"], s["y2"]) for s in segments),
+        }
+    else:
+        bounds = {"min_x": 0.0, "min_y": 0.0, "max_x": 0.0, "max_y": 0.0}
+    background = {
+        "segments": [[s["x1"], s["y1"], s["x2"], s["y2"], s["layer"]] for s in segments],
+        "source": filename or "dxf",
+        "scale": scale,
+    }
+    warnings: list[str] = []
+    if not segments:
+        warnings.append("No LINE/LWPOLYLINE geometry found — nothing to trace.")
+    if not rooms:
+        warnings.append(
+            "No closed rooms detected (closed polylines or A-ROOM rectangles); "
+            "trace rooms manually over the background layer."
+        )
+    if scale_source.startswith("$INSUNITS=0"):
+        warnings.append(
+            "DXF header carries no $INSUNITS — file units assumed to be metres; "
+            "calibrate with two known points if dimensions look wrong."
+        )
+    steps = [
+        f"Parsed {parsed['entity_count']} entit(ies): {len(segments)} segment(s), "
+        f"{len(parsed['circles'])} circle(s), {len(parsed['texts'])} text(s) "
+        f"on {len(layers)} layer(s).",
+        f"Scale to metres: x{scale:g} ({scale_source}).",
+        f"Plan bounds: x {bounds['min_x']:g}..{bounds['max_x']:g} m, "
+        f"y {bounds['min_y']:g}..{bounds['max_y']:g} m.",
+        f"Detected {len(rooms)} room(s) from closed geometry; the full linework "
+        "is returned as a background tracing layer for the plan editor.",
+    ]
+    return CalculationResult(
+        calculator="drawing_dxf_import",
+        inputs={"filename": filename, "scale": scale, "scale_source": scale_source},
+        values={
+            "background": background,
+            "rooms": rooms,
+            "room_count": len(rooms),
+            "segment_count": len(segments),
+            "circle_count": len(parsed["circles"]),
+            "text_count": len(parsed["texts"]),
+            "entity_count": parsed["entity_count"],
+            "layers": layers,
+            "bounds": bounds,
+            "scale": scale,
+            "insunits": parsed["insunits"],
+        },
+        steps=steps,
+        assumptions=[
+            DRAWING_DISCLAIMER,
+            "DXF subset: LINE/LWPOLYLINE/POLYLINE/CIRCLE/TEXT entities; blocks, splines and hatches are not imported — explode blocks in CAD before import if walls are missing.",
+            "Room detection: closed polylines and axis-aligned A-ROOM line rectangles (round-trips with the app's own DXF export); detected rooms default to 3.0 m ceilings and custom use — edit after import.",
+            "Two-point calibration points are given in raw file units (before scaling).",
+        ],
+        warnings=warnings,
+        references=["DXF ASCII (R12+) subset; $INSUNITS header units"],
+        clause_refs=clause_refs_for("drawing_dxf_import"),
+        ok=len(segments) > 0,
     )

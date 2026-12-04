@@ -94,6 +94,14 @@ const Map<String, List<ClauseRef>> clauseLinksByCalculator = {
     ClauseRef(clauseId: "en12464-1:uniformity", standardId: "en-12464-1", refLabel: "EN 12464-1 (uniformity & glare)", topic: "lighting"),
     ClauseRef(clauseId: "eg-code:lighting", standardId: "eg-code", refLabel: "الكود المصري — الإضاءة", topic: "lighting"),
   ],
+  "lighting_daylight": [
+    ClauseRef(clauseId: "eg-code:lighting", standardId: "eg-code", refLabel: "الكود المصري — الإضاءة", topic: "lighting"),
+    ClauseRef(clauseId: "en15193:leni", standardId: "en-15193-1", refLabel: "EN 15193-1 (LENI)", topic: "lighting"),
+    ClauseRef(clauseId: "en17037:daylight", standardId: "en-17037", refLabel: "EN 17037 (daylight provision)", topic: "lighting"),
+  ],
+  "lighting_isolux": [
+    ClauseRef(clauseId: "en12464-1:illuminance", standardId: "en-12464-1", refLabel: "EN 12464-1 (illuminance requirements)", topic: "lighting"),
+  ],
   "lighting_layout": [
     ClauseRef(clauseId: "en12464-1:illuminance", standardId: "en-12464-1", refLabel: "EN 12464-1 (illuminance requirements)", topic: "lighting"),
     ClauseRef(clauseId: "en12464-1:uniformity", standardId: "en-12464-1", refLabel: "EN 12464-1 (uniformity & glare)", topic: "lighting"),
@@ -103,6 +111,11 @@ const Map<String, List<ClauseRef>> clauseLinksByCalculator = {
     ClauseRef(clauseId: "en12464-1:illuminance", standardId: "en-12464-1", refLabel: "EN 12464-1 (illuminance requirements)", topic: "lighting"),
     ClauseRef(clauseId: "en12464-1:uniformity", standardId: "en-12464-1", refLabel: "EN 12464-1 (uniformity & glare)", topic: "lighting"),
     ClauseRef(clauseId: "eg-code:lighting", standardId: "eg-code", refLabel: "الكود المصري — الإضاءة", topic: "lighting"),
+  ],
+  "lighting_ugr": [
+    ClauseRef(clauseId: "en12464-1:uniformity", standardId: "en-12464-1", refLabel: "EN 12464-1 (uniformity & glare)", topic: "lighting"),
+    ClauseRef(clauseId: "eg-code:lighting", standardId: "eg-code", refLabel: "الكود المصري — الإضاءة", topic: "lighting"),
+    ClauseRef(clauseId: "cie117:ugr", standardId: "cie-117", refLabel: "CIE 117 (UGR tabular method)", topic: "lighting"),
   ],
   "load_schedule": [
     ClauseRef(clauseId: "iec60364-5-53:533", standardId: "iec-60364-5-53", refLabel: "IEC 60364-5-53 §533", topic: "devices"),
@@ -132,6 +145,9 @@ const Map<String, List<ClauseRef>> clauseLinksByCalculator = {
     ClauseRef(clauseId: "iec60364-1:assessment", standardId: "iec-60364-1", refLabel: "IEC 60364-1 (general characteristics)", topic: "loads"),
     ClauseRef(clauseId: "eg-code:loads", standardId: "eg-code", refLabel: "الكود المصري — الأحمال الكهربائية", topic: "loads"),
     ClauseRef(clauseId: "eg-code:power-supply", standardId: "eg-code", refLabel: "الكود المصري — مصادر القدرة", topic: "loads"),
+  ],
+  "photometry_import": [
+    ClauseRef(clauseId: "en12464-1:illuminance", standardId: "en-12464-1", refLabel: "EN 12464-1 (illuminance requirements)", topic: "lighting"),
   ],
   "rcd_test": [
     ClauseRef(clauseId: "iec-60364-6:6.4.3.7", standardId: "iec-60364-6", refLabel: "IEC 60364-6 §6.4.3.7", topic: "testing"),

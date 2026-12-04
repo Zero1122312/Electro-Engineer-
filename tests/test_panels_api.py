@@ -34,7 +34,7 @@ def test_fault_level_endpoint():
     body = resp.json()
     assert body["calculator"] == "fault_level"
     assert body["values"]["ik_ka"] == pytest.approx(13.554498160610985, rel=1e-9)
-    assert body["engine_version"] == "1.11.0"
+    assert body["engine_version"] == "1.12.0"
     assert body["clause_refs"]
 
 

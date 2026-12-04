@@ -377,6 +377,10 @@ class PlanDevice {
   final double? mountingHeightM;
   final String? luminaireId;
   final String? detectorType;
+
+  /// Inline luminaire payload (Phase 13): full luminaire JSON incl.
+  /// manufacturer photometry, normalised via [Luminaire.fromJson].
+  final Luminaire? luminaire;
   const PlanDevice({
     required this.id,
     required this.kind,
@@ -389,8 +393,14 @@ class PlanDevice {
     this.mountingHeightM,
     this.luminaireId,
     this.detectorType,
+    this.luminaire,
   });
-  PlanDevice copyWith({double? x, double? y, String? circuitId, String? roomId}) =>
+  PlanDevice copyWith(
+          {double? x,
+          double? y,
+          String? circuitId,
+          String? roomId,
+          Luminaire? luminaire}) =>
       PlanDevice(
         id: id,
         kind: kind,
@@ -401,8 +411,9 @@ class PlanDevice {
         loadW: loadW,
         pf: pf,
         mountingHeightM: mountingHeightM,
-        luminaireId: luminaireId,
+        luminaireId: luminaire?.id ?? luminaireId,
         detectorType: detectorType,
+        luminaire: luminaire ?? this.luminaire,
       );
   Map<String, dynamic> toJson() => {
         "id": id,
@@ -414,22 +425,112 @@ class PlanDevice {
         "load_w": loadW,
         "pf": pf,
         "mounting_height_m": mountingHeightM,
-        if (kind == "luminaire") "luminaire_id": luminaireId,
+        if (kind == "luminaire")
+          "luminaire_id": luminaire?.id ?? luminaireId,
+        if (kind == "luminaire" && luminaire != null)
+          "luminaire": luminaire!.toJson(),
         if (kind == "detector") "detector_type": detectorType,
       };
-  factory PlanDevice.fromJson(Map<String, dynamic> j) => PlanDevice(
-        id: "${j["id"] ?? ""}",
-        kind: "${j["kind"] ?? ""}",
-        roomId: "${j["room_id"] ?? ""}",
-        circuitId: j["circuit_id"] as String?,
-        x: (j["x"] as num?)?.toDouble() ?? 0,
-        y: (j["y"] as num?)?.toDouble() ?? 0,
-        loadW: (j["load_w"] as num?)?.toDouble(),
-        pf: (j["pf"] as num?)?.toDouble(),
-        mountingHeightM: (j["mounting_height_m"] as num?)?.toDouble(),
-        luminaireId: j["luminaire_id"] as String?,
-        detectorType: j["detector_type"] as String?,
-      );
+  factory PlanDevice.fromJson(Map<String, dynamic> j) {
+    final kind = "${j["kind"] ?? ""}";
+    Luminaire? inline;
+    var luminaireId = j["luminaire_id"] as String?;
+    final rawLuminaire = j["luminaire"];
+    if (kind == "luminaire" && rawLuminaire is Map) {
+      inline = Luminaire.fromJson(Map<String, dynamic>.from(rawLuminaire));
+      luminaireId = inline.id;
+    }
+    return PlanDevice(
+      id: "${j["id"] ?? ""}",
+      kind: kind,
+      roomId: "${j["room_id"] ?? ""}",
+      circuitId: j["circuit_id"] as String?,
+      x: (j["x"] as num?)?.toDouble() ?? 0,
+      y: (j["y"] as num?)?.toDouble() ?? 0,
+      loadW: (j["load_w"] as num?)?.toDouble(),
+      pf: (j["pf"] as num?)?.toDouble(),
+      mountingHeightM: (j["mounting_height_m"] as num?)?.toDouble(),
+      luminaireId: luminaireId,
+      detectorType: j["detector_type"] as String?,
+      luminaire: inline,
+    );
+  }
+}
+
+/// One DXF tracing-background segment (plan metres).
+class PlanBackgroundSegment {
+  final double x1;
+  final double y1;
+  final double x2;
+  final double y2;
+  final String layer;
+  const PlanBackgroundSegment({
+    required this.x1,
+    required this.y1,
+    required this.x2,
+    required this.y2,
+    this.layer = "A-BACK",
+  });
+}
+
+/// DXF tracing background layer (Phase 13): imported architectural
+/// linework kept under the plan rooms for tracing.
+class PlanBackground {
+  final List<PlanBackgroundSegment> segments;
+  final String source;
+  final double? scale;
+  const PlanBackground({
+    this.segments = const [],
+    this.source = "dxf",
+    this.scale,
+  });
+  Map<String, dynamic> toJson() => {
+        "segments": [
+          for (final s in segments) [s.x1, s.y1, s.x2, s.y2, s.layer]
+        ],
+        "source": source,
+        "scale": scale,
+      };
+  factory PlanBackground.fromJson(Map<String, dynamic> j) {
+    final segments = <PlanBackgroundSegment>[];
+    final raw = j["segments"] as List? ?? const [];
+    for (var i = 0; i < raw.length; i++) {
+      final seg = raw[i];
+      if (seg is Map) {
+        segments.add(PlanBackgroundSegment(
+          x1: (seg["x1"] as num?)?.toDouble() ??
+              (throw CalcValidationException(
+                  "plan.background.segments[$i][0]", "err_required", "x1 is required")),
+          y1: (seg["y1"] as num?)?.toDouble() ??
+              (throw CalcValidationException(
+                  "plan.background.segments[$i][1]", "err_required", "y1 is required")),
+          x2: (seg["x2"] as num?)?.toDouble() ??
+              (throw CalcValidationException(
+                  "plan.background.segments[$i][2]", "err_required", "x2 is required")),
+          y2: (seg["y2"] as num?)?.toDouble() ??
+              (throw CalcValidationException(
+                  "plan.background.segments[$i][3]", "err_required", "y2 is required")),
+          layer: "${seg["layer"] ?? "A-BACK"}",
+        ));
+      } else if (seg is List && seg.length >= 4) {
+        segments.add(PlanBackgroundSegment(
+          x1: (seg[0] as num).toDouble(),
+          y1: (seg[1] as num).toDouble(),
+          x2: (seg[2] as num).toDouble(),
+          y2: (seg[3] as num).toDouble(),
+          layer: seg.length > 4 ? "${seg[4]}" : "A-BACK",
+        ));
+      } else {
+        throw CalcValidationException("plan.background.segments[$i]",
+            "err_range", "must be [x1, y1, x2, y2, layer?]");
+      }
+    }
+    return PlanBackground(
+      segments: segments,
+      source: "${j["source"] ?? "dxf"}",
+      scale: (j["scale"] as num?)?.toDouble(),
+    );
+  }
 }
 
 class FloorPlan {
@@ -438,19 +539,43 @@ class FloorPlan {
   final List<PlanPanel> panels;
   final List<PlanCircuit> circuits;
   final List<PlanDevice> devices;
+
+  /// Optional DXF tracing background (Phase 13).
+  final PlanBackground? background;
   const FloorPlan({
     required this.name,
     required this.rooms,
     this.panels = const [],
     this.circuits = const [],
     this.devices = const [],
+    this.background,
   });
+  FloorPlan copyWith({
+    String? name,
+    List<PlanRoom>? rooms,
+    List<PlanPanel>? panels,
+    List<PlanCircuit>? circuits,
+    List<PlanDevice>? devices,
+    Object? background = _unset,
+  }) =>
+      FloorPlan(
+        name: name ?? this.name,
+        rooms: rooms ?? this.rooms,
+        panels: panels ?? this.panels,
+        circuits: circuits ?? this.circuits,
+        devices: devices ?? this.devices,
+        background: identical(background, _unset)
+            ? this.background
+            : background as PlanBackground?,
+      );
+  static const Object _unset = Object();
   Map<String, dynamic> toJson() => {
         "name": name,
         "rooms": rooms.map((r) => r.toJson()).toList(),
         "panels": panels.map((p) => p.toJson()).toList(),
         "circuits": circuits.map((c) => c.toJson()).toList(),
         "devices": devices.map((d) => d.toJson()).toList(),
+        if (background != null) "background": background!.toJson(),
       };
   factory FloorPlan.fromJson(Map<String, dynamic> j) => FloorPlan(
         name: "${j["name"] ?? "Floor plan"}",
@@ -470,6 +595,10 @@ class FloorPlan {
           for (final d in (j["devices"] as List? ?? const []))
             PlanDevice.fromJson(Map<String, dynamic>.from(d as Map))
         ],
+        background: j["background"] is Map
+            ? PlanBackground.fromJson(
+                Map<String, dynamic>.from(j["background"] as Map))
+            : null,
       );
 }
 
@@ -531,6 +660,23 @@ FloorPlan validatePlan(FloorPlan plan) {
         !detectorGuidance.containsKey(d.detectorType ?? "smoke")) {
       _fail("detector_type", "Detector type must be smoke or heat");
     }
+    if (d.luminaire != null && d.luminaire!.id.trim().isEmpty) {
+      _fail("plan.devices.luminaire.id", "Inline luminaire id is required");
+    }
+  }
+  final background = plan.background;
+  if (background != null) {
+    if (background.segments.length > 5000) {
+      _fail("plan.background.segments", "at most 5000 segments");
+    }
+    for (var i = 0; i < background.segments.length; i++) {
+      final s = background.segments[i];
+      for (final v in [s.x1, s.y1, s.x2, s.y2]) {
+        if (v.isNaN || v.isInfinite) {
+          _fail("plan.background.segments[$i]", "coordinates must be numbers");
+        }
+      }
+    }
   }
   return plan;
 }
@@ -571,6 +717,7 @@ double _deviceHeight(PlanDevice d, PlanRoom room) {
 double _deviceLoadW(PlanDevice d, double socketLoadW) {
   if (d.loadW != null) return d.loadW!;
   if (d.kind == "luminaire") {
+    if (d.luminaire != null) return d.luminaire!.watts;
     return seedLuminaireById[d.luminaireId ?? ""]?.watts ?? 0;
   }
   if (d.kind == "socket") return socketLoadW;
@@ -1123,7 +1270,9 @@ CalcResult validatePlanCalc(
       luxChecked++;
       final byLuminaire = <String, List<PlanDevice>>{};
       for (final d in luminaires) {
-        byLuminaire.putIfAbsent(d.luminaireId ?? "", () => []).add(d);
+        byLuminaire
+            .putIfAbsent(d.luminaire?.id ?? d.luminaireId ?? "", () => [])
+            .add(d);
       }
       if (byLuminaire.length > 1) {
         issue("warning", "mixed_luminaires",
@@ -1133,7 +1282,14 @@ CalcResult validatePlanCalc(
       final mainId = byLuminaire.entries
           .reduce((a, b) => b.value.length > a.value.length ? b : a)
           .key;
-      final lum = seedLuminaireById[mainId];
+      Luminaire? inlineLum;
+      for (final d in byLuminaire[mainId]!) {
+        if (d.luminaire != null) {
+          inlineLum = d.luminaire;
+          break;
+        }
+      }
+      final lum = inlineLum ?? seedLuminaireById[mainId];
       if (lum == null) {
         issue("error", "lux_check_failed",
             "${room.name}: unknown luminaire $mainId", roomId: room.id);
@@ -1370,6 +1526,10 @@ CalcResult validatePlanCalc(
   for (final panel in plan.panels) {
     add(panel.x, panel.y);
   }
+  for (final seg in plan.background?.segments ?? const <PlanBackgroundSegment>[]) {
+    add(seg.x1, seg.y1);
+    add(seg.x2, seg.y2);
+  }
   return (minX, minY, maxX, maxY);
 }
 
@@ -1399,6 +1559,10 @@ String planToSvg(FloorPlan plan,
     '<text x="${(widthPx / 2).toStringAsFixed(0)}" y="22" font-size="16" font-weight="bold" text-anchor="middle" fill="#1a1a2e">${_xmlEscape(titleText)}</text>',
   ];
   final circuits = {for (final c in p.circuits) c.id: c};
+  for (final seg in p.background?.segments ?? const <PlanBackgroundSegment>[]) {
+    parts.add(
+        '<line x1="${sx(seg.x1).toStringAsFixed(1)}" y1="${sy(seg.y1).toStringAsFixed(1)}" x2="${sx(seg.x2).toStringAsFixed(1)}" y2="${sy(seg.y2).toStringAsFixed(1)}" stroke="#b0b7bd" stroke-width="1"/>');
+  }
   for (final room in p.rooms) {
     final pts =
         room.points.map((pt) => "${sx(pt.$1).toStringAsFixed(1)},${sy(pt.$2).toStringAsFixed(1)}").join(" ");
@@ -1605,11 +1769,18 @@ LightingOutcome? roomLuxGrid(PlanRoom room, List<PlanDevice> devices,
   if (luminaires.isEmpty) return null;
   final byId = <String, List<PlanDevice>>{};
   for (final d in luminaires) {
-    byId.putIfAbsent(d.luminaireId ?? "", () => []).add(d);
+    byId.putIfAbsent(d.luminaire?.id ?? d.luminaireId ?? "", () => []).add(d);
   }
   final mainId =
       byId.entries.reduce((a, b) => b.value.length > a.value.length ? b : a).key;
-  final lum = seedLuminaireById[mainId];
+  Luminaire? inlineLum;
+  for (final d in byId[mainId]!) {
+    if (d.luminaire != null) {
+      inlineLum = d.luminaire;
+      break;
+    }
+  }
+  final lum = inlineLum ?? seedLuminaireById[mainId];
   if (lum == null) return null;
   return calculatePointGrid(
     lengthM: room.lengthM,
@@ -1625,5 +1796,435 @@ LightingOutcome? roomLuxGrid(PlanRoom room, List<PlanDevice> devices,
     targetLux: room.targetLux,
     u0Target: room.u0Target,
     wallMarginM: room.wallMarginM,
+  );
+}
+
+// ---------------------------------------------------------------------------
+// DXF import (Phase 13): architectural tracing background + room detection
+// ---------------------------------------------------------------------------
+
+typedef DxfSegment = ({double x1, double y1, double x2, double y2, String layer});
+typedef DxfPolyline = ({List<(double, double)> points, bool closed, String layer});
+typedef DxfCircle = ({double x, double y, double r, String layer});
+typedef DxfText = ({double x, double y, String text, String layer});
+typedef DxfEntities = ({
+  List<DxfSegment> segments,
+  List<DxfPolyline> polylines,
+  List<DxfCircle> circles,
+  List<DxfText> texts,
+  int insunits,
+  double unitScaleToM,
+  int entityCount,
+});
+
+const Map<int, double> _dxfUnitScales = {
+  1: 0.0254,
+  2: 0.3048,
+  4: 0.001,
+  5: 0.01,
+  6: 1.0,
+};
+
+double _round4(double x) => (x * 10000 + 1e-7).round() / 10000;
+
+/// Parse the DXF subset we export/consume (LINE/LWPOLYLINE/CIRCLE/
+/// TEXT + legacy POLYLINE/VERTEX/SEQEND). Returns raw entities in
+/// file units plus the $INSUNITS scale to metres (1.0 when absent).
+DxfEntities parseDxfEntities(String dxfText) {
+  if (!dxfText.contains("SECTION")) {
+    throw const CalcValidationException(
+        "dxf_text", "err_range", "not an ASCII DXF file");
+  }
+  final lines = [
+    for (final ln
+        in dxfText.replaceAll("\r\n", "\n").replaceAll("\r", "\n").split("\n"))
+      ln.trim()
+  ];
+  final pairs = <(String, String)>[];
+  for (var i = 0; i + 1 < lines.length; i += 2) {
+    pairs.add((lines[i], lines[i + 1]));
+  }
+
+  const knownTypes = {
+    "LINE",
+    "LWPOLYLINE",
+    "CIRCLE",
+    "TEXT",
+    "POLYLINE",
+    "VERTEX",
+    "SEQEND",
+  };
+  var insunits = 0;
+  final entities = <({String type, String layer, List<(String, String)> codes})>[];
+  ({String type, String layer, List<(String, String)> codes})? current;
+  var pendingInsunits = false;
+  for (final (code, value) in pairs) {
+    if (code == "9" && value == "\$INSUNITS") {
+      pendingInsunits = true;
+      continue;
+    }
+    if (pendingInsunits && code == "70") {
+      insunits = (double.tryParse(value) ?? 0).toInt();
+      pendingInsunits = false;
+      continue;
+    }
+    if (code == "0") {
+      if (current != null) entities.add(current);
+      current = knownTypes.contains(value)
+          ? (type: value, layer: "0", codes: <(String, String)>[])
+          : null;
+      continue;
+    }
+    if (current != null) {
+      if (code == "8") {
+        current = (type: current.type, layer: value, codes: current.codes);
+      }
+      current.codes.add((code, value));
+    }
+  }
+  if (current != null) entities.add(current);
+
+  Map<String, List<String>> codeMap(
+      ({String type, String layer, List<(String, String)> codes}) ent) {
+    final out = <String, List<String>>{};
+    for (final (c, v) in ent.codes) {
+      out.putIfAbsent(c, () => []).add(v);
+    }
+    return out;
+  }
+
+  double fval(Map<String, List<String>> m, String code,
+      [double fallback = 0.0]) {
+    final values = m[code];
+    if (values == null || values.isEmpty) return fallback;
+    return double.tryParse(values.first) ?? fallback;
+  }
+
+  final segments = <DxfSegment>[];
+  final polylines = <DxfPolyline>[];
+  final circles = <DxfCircle>[];
+  final texts = <DxfText>[];
+  List<(double, double)>? polylineVertices;
+  var polylineLayer = "0";
+  var polylineClosed = false;
+
+  void addPolylineSegments(
+      List<(double, double)> pts, bool closed, String layer) {
+    for (var i = 0; i < pts.length - 1; i++) {
+      segments.add((
+        x1: pts[i].$1,
+        y1: pts[i].$2,
+        x2: pts[i + 1].$1,
+        y2: pts[i + 1].$2,
+        layer: layer
+      ));
+    }
+    if (closed && pts.length > 2) {
+      segments.add((
+        x1: pts.last.$1,
+        y1: pts.last.$2,
+        x2: pts.first.$1,
+        y2: pts.first.$2,
+        layer: layer
+      ));
+    }
+  }
+
+  for (final ent in entities) {
+    final m = codeMap(ent);
+    final layer = ent.layer;
+    switch (ent.type) {
+      case "LINE":
+        segments.add((
+          x1: fval(m, "10"),
+          y1: fval(m, "20"),
+          x2: fval(m, "11"),
+          y2: fval(m, "21"),
+          layer: layer
+        ));
+      case "LWPOLYLINE":
+        final xs = [for (final v in m["10"] ?? const <String>[]) double.tryParse(v) ?? 0.0];
+        final ys = [for (final v in m["20"] ?? const <String>[]) double.tryParse(v) ?? 0.0];
+        final pts = [
+          for (var i = 0; i < min(xs.length, ys.length); i++) (xs[i], ys[i])
+        ];
+        final closed = (fval(m, "70").toInt() & 1) != 0;
+        polylines.add((points: pts, closed: closed, layer: layer));
+        addPolylineSegments(pts, closed, layer);
+      case "POLYLINE":
+        polylineVertices = [];
+        polylineLayer = layer;
+        polylineClosed = (fval(m, "70").toInt() & 1) != 0;
+      case "VERTEX":
+        polylineVertices?.add((fval(m, "10"), fval(m, "20")));
+      case "CIRCLE":
+        circles.add(
+            (x: fval(m, "10"), y: fval(m, "20"), r: fval(m, "40"), layer: layer));
+      case "TEXT":
+        texts.add((
+          x: fval(m, "10"),
+          y: fval(m, "20"),
+          text: (m["1"] ?? const [""]).first,
+          layer: layer
+        ));
+      case "SEQEND":
+        final pts = polylineVertices;
+        if (pts != null && pts.isNotEmpty) {
+          polylines
+              .add((points: pts, closed: polylineClosed, layer: polylineLayer));
+          addPolylineSegments(pts, polylineClosed, polylineLayer);
+        }
+        polylineVertices = null;
+    }
+  }
+
+  return (
+    segments: segments,
+    polylines: polylines,
+    circles: circles,
+    texts: texts,
+    insunits: insunits,
+    unitScaleToM: _dxfUnitScales[insunits] ?? 1.0,
+    entityCount: entities.length,
+  );
+}
+
+List<Map<String, dynamic>> _detectRooms(
+  List<DxfSegment> segments,
+  List<DxfPolyline> polylines,
+) {
+  final rooms = <Map<String, dynamic>>[];
+  final seen = <String>{};
+
+  String keyOf(double x, double y) => "${(x * 1000).round()},${(y * 1000).round()}";
+
+  void addRoom(List<(double, double)> points, String source) {
+    if (points.length < 3) return;
+    var minX = double.infinity, minY = double.infinity;
+    var maxX = -double.infinity, maxY = -double.infinity;
+    for (final (x, y) in points) {
+      minX = min(minX, x);
+      minY = min(minY, y);
+      maxX = max(maxX, x);
+      maxY = max(maxY, y);
+    }
+    final key =
+        "${keyOf(minX, minY)}|${keyOf(maxX, maxY)}";
+    if (seen.contains(key) || maxX - minX <= 0 || maxY - minY <= 0) return;
+    seen.add(key);
+    final room = <String, dynamic>{
+      "id": "DXF-R${rooms.length + 1}",
+      "name": "DXF room ${rooms.length + 1}",
+      "x": _round3(minX),
+      "y": _round3(minY),
+      "length_m": _round3(maxX - minX),
+      "width_m": _round3(maxY - minY),
+      "ceiling_height_m": 3.0,
+      "use_type": "custom",
+      "source": source,
+    };
+    final corners = {
+      keyOf(minX, minY),
+      keyOf(maxX, minY),
+      keyOf(maxX, maxY),
+      keyOf(minX, maxY),
+    };
+    final rounded = {for (final (x, y) in points) keyOf(x, y)};
+    if (rounded.length != corners.length || !rounded.containsAll(corners)) {
+      room["polygon"] = [
+        for (final (x, y) in points) [_round3(x), _round3(y)]
+      ];
+    }
+    rooms.add(room);
+  }
+
+  for (final poly in polylines) {
+    if (poly.closed) addRoom(poly.points, "closed_polyline");
+  }
+
+  // A-ROOM axis-aligned rectangles from LINE segments (our own
+  // export): two horizontal segments share an x-range at different y
+  // and vertical segments cover both sides.
+  final roomSegs = [
+    for (final s in segments)
+      if (s.layer.toUpperCase() == "A-ROOM") s
+  ];
+  const tol = 0.01;
+  final horizontals = <(double, double), List<double>>{};
+  final verticals = <double, List<(double, double)>>{};
+  for (final s in roomSegs) {
+    if ((s.y1 - s.y2).abs() <= tol && (s.x2 - s.x1).abs() > tol) {
+      final key = (_round3(min(s.x1, s.x2)), _round3(max(s.x1, s.x2)));
+      horizontals.putIfAbsent(key, () => []).add(_round3(s.y1));
+    } else if ((s.x1 - s.x2).abs() <= tol && (s.y2 - s.y1).abs() > tol) {
+      verticals
+          .putIfAbsent(_round3(s.x1), () => [])
+          .add((_round3(min(s.y1, s.y2)), _round3(max(s.y1, s.y2))));
+    }
+  }
+
+  bool covered(double x, double yLo, double yHi) {
+    final intervals = [...(verticals[x] ?? const <(double, double)>[])]
+      ..sort((a, b) => a.$1.compareTo(b.$1));
+    var reach = yLo;
+    for (final (a, b) in intervals) {
+      if (a <= reach + tol) reach = max(reach, b);
+    }
+    return reach >= yHi - tol;
+  }
+
+  final hKeys = horizontals.keys.toList()
+    ..sort((a, b) {
+      final c = a.$1.compareTo(b.$1);
+      return c != 0 ? c : a.$2.compareTo(b.$2);
+    });
+  for (final (xLo, xHi) in hKeys) {
+    final ysSorted = horizontals[(xLo, xHi)]!.toSet().toList()..sort();
+    for (var i = 0; i < ysSorted.length; i++) {
+      for (var j = i + 1; j < ysSorted.length; j++) {
+        final yLo = ysSorted[i];
+        final yHi = ysSorted[j];
+        if (covered(xLo, yLo, yHi) && covered(xHi, yLo, yHi)) {
+          addRoom(
+            [(xLo, yLo), (xHi, yLo), (xHi, yHi), (xLo, yHi)],
+            "a_room_lines",
+          );
+        }
+      }
+    }
+  }
+  return rooms;
+}
+
+/// Import a DXF floor plan as a tracing background + detected rooms.
+/// Scale: explicit [scaleFactor], else two-point [calibration]
+/// {p1: [x, y], p2: [x, y], distance_m: D} in file units, else the
+/// header $INSUNITS scale.
+CalcResult calculateDxfImport({
+  required String dxfText,
+  double? scaleFactor,
+  Map<String, dynamic>? calibration,
+  String filename = "",
+}) {
+  if (dxfText.isEmpty) {
+    throw const CalcValidationException(
+        "dxf_text", "err_required", "DXF text is required");
+  }
+  final parsed = parseDxfEntities(dxfText);
+
+  final double scale;
+  final String scaleSource;
+  if (scaleFactor != null) {
+    if (scaleFactor <= 0 || scaleFactor.isNaN || scaleFactor.isInfinite) {
+      _fail("scale_factor", "scale_factor must be > 0");
+    }
+    scale = scaleFactor;
+    scaleSource = "explicit scale_factor";
+  } else if (calibration != null) {
+    List<double> point(String key) {
+      final raw = calibration[key];
+      if (raw is! List || raw.length != 2) {
+        _fail("calibration.$key", "p1/p2 must be [x, y] in file units");
+      }
+      return [(raw[0] as num).toDouble(), (raw[1] as num).toDouble()];
+    }
+
+    final p1 = point("p1");
+    final p2 = point("p2");
+    final distanceRaw = calibration["distance_m"];
+    if (distanceRaw is! num || distanceRaw <= 0) {
+      _fail("calibration.distance_m", "distance_m must be > 0");
+    }
+    final distance = distanceRaw.toDouble();
+    final fileDist = sqrt(pow(p2[0] - p1[0], 2) + pow(p2[1] - p1[1], 2));
+    if (fileDist <= _eps) {
+      _fail("calibration.p2", "calibration points coincide");
+    }
+    scale = distance / fileDist;
+    scaleSource =
+        "two-point calibration (${fileDist.toStringAsFixed(3)} file units = ${_fmt(distance)} m)";
+  } else {
+    scale = parsed.unitScaleToM;
+    scaleSource = "\$INSUNITS=${parsed.insunits} header scale";
+  }
+
+  double sx(double v) => _round4(v * scale);
+  final segments = <DxfSegment>[
+    for (final s in parsed.segments)
+      (x1: sx(s.x1), y1: sx(s.y1), x2: sx(s.x2), y2: sx(s.y2), layer: s.layer)
+  ];
+  final polylines = <DxfPolyline>[
+    for (final p in parsed.polylines)
+      (
+        points: [for (final (x, y) in p.points) (sx(x), sx(y))],
+        closed: p.closed,
+        layer: p.layer
+      )
+  ];
+  final rooms = _detectRooms(segments, polylines);
+  final layers = <String, int>{};
+  for (final s in segments) {
+    layers[s.layer] = (layers[s.layer] ?? 0) + 1;
+  }
+  final Map<String, double> bounds;
+  if (segments.isNotEmpty) {
+    bounds = {
+      "min_x": segments.map((s) => min(s.x1, s.x2)).reduce(min),
+      "min_y": segments.map((s) => min(s.y1, s.y2)).reduce(min),
+      "max_x": segments.map((s) => max(s.x1, s.x2)).reduce(max),
+      "max_y": segments.map((s) => max(s.y1, s.y2)).reduce(max),
+    };
+  } else {
+    bounds = {"min_x": 0.0, "min_y": 0.0, "max_x": 0.0, "max_y": 0.0};
+  }
+  final background = {
+    "segments": [
+      for (final s in segments) [s.x1, s.y1, s.x2, s.y2, s.layer]
+    ],
+    "source": filename.isEmpty ? "dxf" : filename,
+    "scale": scale,
+  };
+  final warnings = <String>["warn_drawing_assist"];
+  if (segments.isEmpty) warnings.add("warn_dxf_no_geometry");
+  if (rooms.isEmpty) warnings.add("warn_dxf_no_rooms");
+  if (scaleSource.startsWith("\$INSUNITS=0")) {
+    warnings.add("warn_dxf_no_units");
+  }
+  return CalcResult(
+    calculator: "drawing_dxf_import",
+    inputs: {
+      "Filename": filename.isEmpty ? "(pasted text)" : filename,
+      "Scale": "x${_fmt(scale)} ($scaleSource)",
+    },
+    values: {
+      "room_count": rooms.length.toDouble(),
+      "segment_count": segments.length.toDouble(),
+      "circle_count": parsed.circles.length.toDouble(),
+      "text_count": parsed.texts.length.toDouble(),
+      "entity_count": parsed.entityCount.toDouble(),
+      "scale": scale,
+      "insunits": parsed.insunits.toDouble(),
+    },
+    steps: [
+      "Parsed ${parsed.entityCount} entit(ies): ${segments.length} segment(s), ${parsed.circles.length} circle(s), ${parsed.texts.length} text(s) on ${layers.length} layer(s).",
+      "Scale to metres: x${_fmt(scale)} ($scaleSource).",
+      "Plan bounds: x ${_fmt(bounds["min_x"]!)}..${_fmt(bounds["max_x"]!)} m, y ${_fmt(bounds["min_y"]!)}..${_fmt(bounds["max_y"]!)} m.",
+      "Detected ${rooms.length} room(s) from closed geometry; the full linework is returned as a background tracing layer for the plan editor.",
+    ],
+    assumptions: const [
+      "DXF subset: LINE/LWPOLYLINE/POLYLINE/CIRCLE/TEXT entities; blocks, splines and hatches are not imported — explode blocks in CAD before import if walls are missing.",
+      "Room detection: closed polylines and axis-aligned A-ROOM line rectangles (round-trips with the app's own DXF export); detected rooms default to 3.0 m ceilings and custom use — edit after import.",
+      "Two-point calibration points are given in raw file units (before scaling).",
+    ],
+    warningKeys: warnings,
+    references: const ["DXF ASCII (R12+) subset; \$INSUNITS header units"],
+    clauseRefs: clauseRefsFor("drawing_dxf_import"),
+    ok: segments.isNotEmpty,
+    details: {
+      "background": background,
+      "rooms": rooms,
+      "layers": layers,
+      "bounds": bounds,
+    },
   );
 }

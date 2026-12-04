@@ -13,7 +13,7 @@ client = TestClient(app)
 
 def test_health_engine_version():
     body = client.get("/health").json()
-    assert body["engine_version"] == "1.11.0"
+    assert body["engine_version"] == "1.12.0"
 
 
 def test_suggest_layout_endpoint():

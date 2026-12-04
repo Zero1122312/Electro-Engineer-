@@ -355,7 +355,9 @@
     "lumen_method",
     "lighting_point_grid",
     "lighting_layout",
-    "ai_design_package"
+    "ai_design_package",
+    "photometry_import",
+    "lighting_isolux"
    ],
    "id": "en12464-1:illuminance",
    "keywords_ar": [
@@ -386,7 +388,8 @@
    "calculator_ids": [
     "lumen_method",
     "lighting_point_grid",
-    "lighting_layout"
+    "lighting_layout",
+    "lighting_ugr"
    ],
    "id": "en12464-1:uniformity",
    "keywords_ar": [
@@ -509,7 +512,9 @@
     "lumen_method",
     "lighting_point_grid",
     "lighting_layout",
-    "emergency_lighting"
+    "emergency_lighting",
+    "lighting_ugr",
+    "lighting_daylight"
    ],
    "id": "eg-code:lighting",
    "keywords_ar": [
@@ -1358,9 +1363,92 @@
    "title_en": "Verification & testing (Egyptian Code topic)",
    "topic": "testing",
    "verification_status": "needs_licensed_verification"
+  },
+  {
+   "applicability_ar": "تقييم الوهج لتوزيعات الإضاءة الداخلية.",
+   "applicability_en": "Glare assessment for indoor lighting layouts.",
+   "calculator_ids": [
+    "lighting_ugr"
+   ],
+   "id": "cie117:ugr",
+   "keywords_ar": [
+    "تصنيف الوهج",
+    "معامل الموضع",
+    "سطوع الخلفية"
+   ],
+   "keywords_en": [
+    "UGR",
+    "glare rating",
+    "position index",
+    "background luminance"
+   ],
+   "ref_label": "CIE 117 (UGR tabular method)",
+   "requirement_kind": "referenced_standard",
+   "section": "5",
+   "standard_id": "cie-117",
+   "summary_ar": "تصنيف الوهج الموحد UGR بالطريقة الجدولية مع معامل موضع Guth، ويقيّم عند مواضع عين المراقب للتوزيع المركّب.",
+   "summary_en": "Unified Glare Rating UGR = 8*log10((0.25/Lb)*sum(L^2*omega/p^2)) with Guth position index p; assessed at observer eye positions for the installed layout.",
+   "topic": "lighting",
+   "verification_status": "needs_licensed_verification",
+   "title_en": "Discomfort glare rating (UGR)",
+   "title_ar": "تصنيف وهج عدم الراحة (UGR)"
+  },
+  {
+   "applicability_ar": "تقدير طاقة الإضاءة لفراغ.",
+   "applicability_en": "Lighting energy estimate for a space.",
+   "calculator_ids": [
+    "lighting_daylight"
+   ],
+   "id": "en15193:leni",
+   "keywords_ar": [
+    "مؤشر طاقة الإضاءة",
+    "عامل الاعتماد على ضوء النهار"
+   ],
+   "keywords_en": [
+    "LENI",
+    "lighting energy",
+    "daylight dependency factor"
+   ],
+   "ref_label": "EN 15193-1 (LENI)",
+   "requirement_kind": "referenced_standard",
+   "section": "6",
+   "standard_id": "en-15193-1",
+   "summary_ar": "مؤشر طاقة الإضاءة LENI من القدرة المركبة وساعات التشغيل وعوامل الاعتماد على ضوء النهار والإشغال.",
+   "summary_en": "Lighting Energy Numeric Indicator LENI (kWh/m2/yr) from installed power, operating hours and daylight/occupancy dependency factors.",
+   "topic": "lighting",
+   "verification_status": "needs_licensed_verification",
+   "title_en": "Lighting energy indicator (LENI)",
+   "title_ar": "مؤشر طاقة الإضاءة (LENI)"
+  },
+  {
+   "applicability_ar": "فحص ضوء النهار للغرف ذات الإضاءة الجانبية.",
+   "applicability_en": "Daylight screening for side-lit rooms.",
+   "calculator_ids": [
+    "lighting_daylight"
+   ],
+   "id": "en17037:daylight",
+   "keywords_ar": [
+    "عامل ضوء النهار",
+    "مركبة السماء"
+   ],
+   "keywords_en": [
+    "daylight factor",
+    "daylight provision",
+    "sky component"
+   ],
+   "ref_label": "EN 17037 (daylight provision)",
+   "requirement_kind": "referenced_standard",
+   "section": "5",
+   "standard_id": "en-17037",
+   "summary_ar": "تقييم توفير ضوء النهار بعامل ضوء النهار ومستويات شدة الاستضاءة؛ وتفحص الغرف الجانبية الإضاءة بطريقة BRE لمتوسط عامل ضوء النهار.",
+   "summary_en": "Daylight provision assessed by daylight factor / illuminance levels over the reference plane; side-lit rooms commonly screened with the BRE average daylight-factor method.",
+   "topic": "lighting",
+   "verification_status": "needs_licensed_verification",
+   "title_en": "Daylight provision",
+   "title_ar": "توفير ضوء النهار"
   }
  ],
- "dataset_version": "phase10-seed-1",
+ "dataset_version": "phase13-seed-1",
  "notice": "Metadata and originally-written topic summaries only. No text or tables are reproduced from any standard. Entries marked needs_licensed_verification must be checked against a licensed copy before professional reliance.",
  "standards": [
   {
@@ -1970,6 +2058,91 @@
    "topics": [
     "testing",
     "verification"
+   ],
+   "verification_status": "bibliographic"
+  },
+  {
+   "code": "CIE 117",
+   "country": "INT",
+   "edition": "1995",
+   "id": "cie-117",
+   "keywords_ar": [
+    "الوهج",
+    "UGR",
+    "عدم الراحة البصرية"
+   ],
+   "keywords_en": [
+    "glare",
+    "UGR",
+    "discomfort glare",
+    "position index"
+   ],
+   "name_ar": "عدم الراحة من الوهج في الإضاءة الداخلية",
+   "name_en": "Discomfort glare in interior lighting",
+   "note_ar": "طريقة UGR الجدولية ومعامل موضع Guth لتقييم الوهج المزعج.",
+   "note_en": "Tabular UGR method and Guth position index for discomfort-glare assessment.",
+   "publisher_ar": "اللجنة الدولية للإضاءة (CIE)",
+   "publisher_en": "International Commission on Illumination (CIE)",
+   "status": "current",
+   "topics": [
+    "lighting"
+   ],
+   "verification_status": "bibliographic"
+  },
+  {
+   "code": "EN 15193-1",
+   "country": "INT",
+   "edition": "2017",
+   "id": "en-15193-1",
+   "keywords_ar": [
+    "طاقة الإضاءة",
+    "LENI",
+    "كفاءة الطاقة"
+   ],
+   "keywords_en": [
+    "lighting energy",
+    "LENI",
+    "energy performance",
+    "daylight dependency"
+   ],
+   "name_ar": "أداء طاقة المباني — متطلبات طاقة الإضاءة",
+   "name_en": "Energy performance of buildings — Energy requirements for lighting",
+   "note_ar": "مؤشر LENI وعوامل الاعتماد على ضوء النهار والإشغال.",
+   "note_en": "LENI indicator with daylight-dependency and occupancy factors.",
+   "publisher_ar": "اللجنة الأوروبية للتقييس (CEN)",
+   "publisher_en": "European Committee for Standardization (CEN)",
+   "status": "current",
+   "topics": [
+    "lighting",
+    "energy"
+   ],
+   "verification_status": "bibliographic"
+  },
+  {
+   "code": "EN 17037",
+   "country": "INT",
+   "edition": "2018",
+   "id": "en-17037",
+   "keywords_ar": [
+    "ضوء النهار",
+    "عامل ضوء النهار",
+    "الإضاءة الطبيعية"
+   ],
+   "keywords_en": [
+    "daylight",
+    "daylight factor",
+    "daylight provision"
+   ],
+   "name_ar": "ضوء النهار في المباني",
+   "name_en": "Daylight in buildings",
+   "note_ar": "معايير توفير ضوء النهار في الفراغات الداخلية.",
+   "note_en": "Daylight provision criteria for interior spaces.",
+   "publisher_ar": "اللجنة الأوروبية للتقييس (CEN)",
+   "publisher_en": "European Committee for Standardization (CEN)",
+   "status": "current",
+   "topics": [
+    "lighting",
+    "daylight"
    ],
    "verification_status": "bibliographic"
   }

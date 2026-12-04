@@ -20,7 +20,7 @@ void main() {
     test("loads standards and clauses", () {
       expect(dataset.standards.length, greaterThanOrEqualTo(9));
       expect(dataset.clauses.length, greaterThanOrEqualTo(19));
-      expect(dataset.version, "phase10-seed-1");
+      expect(dataset.version, "phase13-seed-1");
       for (final clause in dataset.clauses) {
         expect(dataset.standardById(clause.standardId), isNotNull,
             reason: clause.id);

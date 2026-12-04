@@ -86,6 +86,7 @@ def main() -> None:
         lines.append(f"    nameAr: {_dart_str(space['name_ar'])},")
         lines.append(f"    targetLux: {_num(space['target_lux'])},")
         lines.append(f"    u0Target: {_num(space['u0_target'])},")
+        lines.append(f"    ugrLimit: {_num(space.get('ugr_limit', 19))},")
         lines.append("  ),")
     lines += ["];", ""]
 

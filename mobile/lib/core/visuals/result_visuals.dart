@@ -121,6 +121,14 @@ class ResultVisuals extends StatelessWidget {
         return _pointLightingVisuals(context);
       case "emergency_lighting":
         return _emergencyVisuals(context);
+      case "lighting_ugr":
+        return _ugrVisuals(context);
+      case "lighting_daylight":
+        return _daylightVisuals(context);
+      case "photometry_import":
+        return _photometryVisuals(context);
+      case "drawing_dxf_import":
+        return _dxfVisuals(context);
       case "fault_level":
         return _faultVisuals(context);
       case "panel_design":
@@ -581,6 +589,407 @@ class ResultVisuals extends StatelessWidget {
             _batteryChart(context, totalHours: _num("duration_h", 1)),
           ],
         ),
+      ),
+    ];
+  }
+
+  // ---------------------------------------------------------------------
+  // Phase 13 — 3D & photometry visuals
+  // ---------------------------------------------------------------------
+
+  double? _detailNum(Map<dynamic, dynamic>? map, List<String> keys) {
+    if (map == null) return null;
+    for (final k in keys) {
+      final v = map[k];
+      if (v is num) return v.toDouble();
+    }
+    return null;
+  }
+
+  Map<dynamic, dynamic>? _detailMap(String key) {
+    final v = result.details[key];
+    return v is Map ? v : null;
+  }
+
+  List<Widget> _ugrVisuals(BuildContext context) {
+    final palette = VisualPalette.of(context);
+    final ugrMax = _num("ugr_max");
+    final limit = _v("ugr_limit");
+    final passed = limit == null ? result.ok : ugrMax <= limit;
+    final statusColor =
+        limit == null ? palette.mutedText : (passed ? palette.success : palette.error);
+    final bars = <BarDatum>[
+      _bar(context, "UGRmax", ugrMax, _fmt(ugrMax, 1),
+          color: statusColor, emphasized: true),
+    ];
+    final rawObs = result.details["observers"];
+    if (rawObs is List) {
+      for (var i = 0; i < rawObs.length && i < 8; i++) {
+        final e = rawObs[i];
+        if (e is! Map) continue;
+        final ugr = _detailNum(e, const ["ugr", "ugr_value", "value"]);
+        if (ugr == null) continue;
+        bars.add(_bar(context, "O${i + 1}", ugr, _fmt(ugr, 1),
+            color: limit != null && ugr > limit
+                ? palette.error
+                : palette.primary));
+      }
+    }
+    return [
+      _frame(
+        "vis_ugr",
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            HorizontalBarChart(
+              bars: bars,
+              maxValue: 30,
+              markerValue: limit,
+              markerLabel: limit == null ? null : strings.t("ugr_limit"),
+              semanticsLabel: strings.t("vis_ugr"),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                Chip(
+                  avatar: Icon(
+                    limit == null
+                        ? Icons.info_outline
+                        : (passed ? Icons.check_circle : Icons.warning_amber),
+                    size: 16,
+                    color: statusColor,
+                  ),
+                  label: Text(
+                    limit == null
+                        ? "UGR ${_fmt(ugrMax, 1)}"
+                        : "UGR ${_fmt(ugrMax, 1)} / ${_fmt(limit, 0)} — ${passed ? strings.t("ugr_pass") : strings.t("ugr_fail")}",
+                    textDirection: TextDirection.ltr,
+                  ),
+                  visualDensity: VisualDensity.compact,
+                ),
+                if (_v("background_luminance_cd_m2") != null)
+                  Chip(
+                    label: Text(
+                      "Lb ${_fmt(_num("background_luminance_cd_m2"), 1)} cd/m²",
+                      textDirection: TextDirection.ltr,
+                    ),
+                    visualDensity: VisualDensity.compact,
+                  ),
+              ],
+            ),
+          ],
+        ),
+        legend: [
+          VisualLegendItem("UGRmax", statusColor),
+          if (limit != null) VisualLegendItem(strings.t("ugr_limit"), palette.warning),
+        ],
+      ),
+    ];
+  }
+
+  List<Widget> _daylightVisuals(BuildContext context) {
+    final palette = VisualPalette.of(context);
+    final sky = _num("df_sky_pct");
+    final external = _num("df_external_pct");
+    final internal = _num("df_internal_pct");
+    final dfAvg = _num("df_avg_pct", sky + external + internal);
+    final target = _inputNum("DF target") ?? _inputNum("Target DF") ?? 2.0;
+    final leni = _v("leni_kwh_m2_yr");
+    final dfMin = _v("df_min_est_pct") ?? _v("df_min_pct");
+    return [
+      _frame(
+        "vis_daylight",
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _StackedDfBar(
+              sky: sky,
+              external: external,
+              internal: internal,
+              total: dfAvg,
+              target: target,
+              skyColor: palette.phase("L3"),
+              externalColor: palette.tertiary,
+              internalColor: palette.success,
+              trackColor: palette.surfaceMuted,
+              targetColor: palette.error,
+            ),
+            const SizedBox(height: 10),
+            HorizontalBarChart(
+              bars: [
+                _bar(context, strings.t("daylight_df_sky"), sky,
+                    "${_fmt(sky, 2)}%",
+                    color: palette.phase("L3")),
+                _bar(context, strings.t("daylight_df_external"), external,
+                    "${_fmt(external, 2)}%",
+                    color: palette.tertiary),
+                _bar(context, strings.t("daylight_df_internal"), internal,
+                    "${_fmt(internal, 2)}%",
+                    color: palette.success),
+                _bar(context, strings.t("daylight_df_avg"), dfAvg,
+                    "${_fmt(dfAvg, 2)}%",
+                    color: palette.primary, emphasized: true),
+              ],
+              markerValue: target,
+              markerLabel: strings.t("daylight_target_df"),
+              semanticsLabel: strings.t("vis_daylight"),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                Chip(
+                  avatar: const Icon(Icons.wb_sunny, size: 16),
+                  label: Text(
+                    "DF ${_fmt(dfAvg, 2)}%",
+                    textDirection: TextDirection.ltr,
+                  ),
+                  visualDensity: VisualDensity.compact,
+                ),
+                if (dfMin != null)
+                  Chip(
+                    label: Text(
+                      "DFmin ${_fmt(dfMin, 2)}%",
+                      textDirection: TextDirection.ltr,
+                    ),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                if (leni != null)
+                  Chip(
+                    avatar: const Icon(Icons.bolt, size: 16),
+                    label: Text(
+                      "LENI ${_fmt(leni, 1)} kWh/m²·yr",
+                      textDirection: TextDirection.ltr,
+                    ),
+                    visualDensity: VisualDensity.compact,
+                  ),
+              ],
+            ),
+          ],
+        ),
+        legend: [
+          VisualLegendItem(strings.t("daylight_df_sky"), palette.phase("L3")),
+          VisualLegendItem(strings.t("daylight_df_external"), palette.tertiary),
+          VisualLegendItem(strings.t("daylight_df_internal"), palette.success),
+        ],
+      ),
+    ];
+  }
+
+  List<Widget> _photometryVisuals(BuildContext context) {
+    final palette = VisualPalette.of(context);
+    final photo = _detailMap("photometry");
+    final total = _v("total_flux_lm") ??
+        _detailNum(photo, const ["total_flux_lm", "totalFluxLm"]) ??
+        0;
+    final down = _detailNum(
+            photo, const ["downward_flux_lm", "down_flux_lm", "downwardFluxLm"]) ??
+        _v("downward_flux_lm") ??
+        0;
+    final up = _detailNum(
+            photo, const ["upward_flux_lm", "up_flux_lm", "upwardFluxLm"]) ??
+        _v("upward_flux_lm") ??
+        0;
+    final i0 = _v("i0_cd");
+    final efficacy = _v("efficacy_lm_per_w");
+
+    // Polar mini chart from the luminaire intensity table when present.
+    final lumMap = _detailMap("luminaire");
+    final points = <Offset>[];
+    final table = lumMap?["intensity_table"];
+    if (table is List) {
+      for (final e in table) {
+        if (e is! Map) continue;
+        final angle = _detailNum(e, const ["angle_deg", "angleDeg"]);
+        final cd = _detailNum(e, const ["cd_per_klm", "cdPerKlm"]);
+        if (angle != null && cd != null) points.add(Offset(angle, cd));
+      }
+    }
+
+    return [
+      _frame(
+        "vis_photometry",
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            HorizontalBarChart(
+              bars: [
+                _bar(context, strings.t("photometry_flux_down"), down,
+                    "${_fmt(down, 0)} lm",
+                    color: palette.primary, emphasized: true),
+                _bar(context, strings.t("photometry_flux_up"), up,
+                    "${_fmt(up, 0)} lm",
+                    color: palette.warning),
+                _bar(context, strings.t("photometry_flux_total"), total,
+                    "${_fmt(total, 0)} lm",
+                    color: palette.success),
+              ],
+              markerValue: total > 0 ? total : null,
+              markerLabel: strings.t("photometry_flux_total"),
+              semanticsLabel: strings.t("vis_photometry"),
+            ),
+            if (points.length >= 2) ...[
+              const SizedBox(height: 10),
+              EngineeringLineChart(
+                series: [
+                  LineSeries(
+                    points: points,
+                    color: palette.primary,
+                    fill: true,
+                    label: "I",
+                  ),
+                ],
+                xLabel: "γ°",
+                yLabel: "cd/klm",
+                minX: 0,
+                semanticsLabel: strings.t("photometry_intensity_chart"),
+              ),
+            ],
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                if (i0 != null)
+                  Chip(
+                    label: Text("I(0) ${_fmt(i0, 0)} cd",
+                        textDirection: TextDirection.ltr),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                if (efficacy != null)
+                  Chip(
+                    label: Text("${_fmt(efficacy, 0)} lm/W",
+                        textDirection: TextDirection.ltr),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                if (photo?["format"] != null)
+                  Chip(
+                    label: Text("${photo!["format"]}",
+                        textDirection: TextDirection.ltr),
+                    visualDensity: VisualDensity.compact,
+                  ),
+              ],
+            ),
+          ],
+        ),
+        legend: [
+          VisualLegendItem(strings.t("photometry_flux_down"), palette.primary),
+          VisualLegendItem(strings.t("photometry_flux_up"), palette.warning),
+        ],
+      ),
+    ];
+  }
+
+  List<Widget> _dxfVisuals(BuildContext context) {
+    final palette = VisualPalette.of(context);
+    final background = _detailMap("background");
+    final segments = <(double, double, double, double)>[];
+    final rawSegs = background?["segments"];
+    if (rawSegs is List) {
+      for (final e in rawSegs) {
+        if (e is List && e.length >= 4) {
+          segments.add((
+            (e[0] as num).toDouble(),
+            (e[1] as num).toDouble(),
+            (e[2] as num).toDouble(),
+            (e[3] as num).toDouble(),
+          ));
+        }
+      }
+    }
+    final rooms = <(double, double, double, double, String)>[];
+    final rawRooms = result.details["rooms"];
+    if (rawRooms is List) {
+      for (final e in rawRooms) {
+        if (e is! Map) continue;
+        final x = _detailNum(e, const ["x"]) ?? 0;
+        final y = _detailNum(e, const ["y"]) ?? 0;
+        final l = _detailNum(e, const ["length_m", "lengthM"]) ?? 0;
+        final w = _detailNum(e, const ["width_m", "widthM"]) ?? 0;
+        rooms.add((x, y, l, w, "${e["name"] ?? e["id"] ?? ""}"));
+      }
+    }
+    var minX = double.infinity, minY = double.infinity;
+    var maxX = double.negativeInfinity, maxY = double.negativeInfinity;
+    for (final (x1, y1, x2, y2) in segments) {
+      minX = min(minX, min(x1, x2));
+      minY = min(minY, min(y1, y2));
+      maxX = max(maxX, max(x1, x2));
+      maxY = max(maxY, max(y1, y2));
+    }
+    for (final (x, y, l, w, _) in rooms) {
+      minX = min(minX, x);
+      minY = min(minY, y);
+      maxX = max(maxX, x + l);
+      maxY = max(maxY, y + w);
+    }
+    if (!minX.isFinite) {
+      minX = 0;
+      minY = 0;
+      maxX = 1;
+      maxY = 1;
+    }
+    final scale = _detailNum(background, const ["scale", "scale_factor"]);
+    return [
+      _frame(
+        "vis_dxf",
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _DxfBoundsView(
+              segments: segments,
+              rooms: rooms,
+              minX: minX,
+              minY: minY,
+              maxX: maxX,
+              maxY: maxY,
+              palette: palette,
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                Chip(
+                  label: Text(
+                    "${strings.t("dxf_segments")}: ${segments.length}",
+                    textDirection: TextDirection.ltr,
+                  ),
+                  visualDensity: VisualDensity.compact,
+                ),
+                Chip(
+                  label: Text(
+                    "${strings.t("dxf_rooms_found")}: ${rooms.length}",
+                    textDirection: TextDirection.ltr,
+                  ),
+                  visualDensity: VisualDensity.compact,
+                ),
+                Chip(
+                  label: Text(
+                    "${strings.t("dxf_bounds")}: ${_fmt(maxX - minX, 1)} × ${_fmt(maxY - minY, 1)} m",
+                    textDirection: TextDirection.ltr,
+                  ),
+                  visualDensity: VisualDensity.compact,
+                ),
+                if (scale != null)
+                  Chip(
+                    label: Text(
+                      "${strings.t("dxf_scale")}: ${_fmt(scale, 4)}",
+                      textDirection: TextDirection.ltr,
+                    ),
+                    visualDensity: VisualDensity.compact,
+                  ),
+              ],
+            ),
+          ],
+        ),
+        legend: [
+          VisualLegendItem(strings.t("dxf_background"), palette.mutedText),
+          VisualLegendItem(strings.t("dxf_rooms_found"), palette.primary),
+        ],
       ),
     ];
   }
@@ -1739,5 +2148,320 @@ class _PowerTrianglePainter extends CustomPainter {
       old.pKw != pKw ||
       old.q1Kvar != q1Kvar ||
       old.q2Kvar != q2Kvar ||
+      old.palette != palette;
+}
+
+/// Stacked daylight-factor component bar (Phase 13): sky + external +
+/// internal segments against the target marker.
+class _StackedDfBar extends StatelessWidget {
+  final double sky;
+  final double external;
+  final double internal;
+  final double total;
+  final double target;
+  final Color skyColor;
+  final Color externalColor;
+  final Color internalColor;
+  final Color trackColor;
+  final Color targetColor;
+
+  const _StackedDfBar({
+    required this.sky,
+    required this.external,
+    required this.internal,
+    required this.total,
+    required this.target,
+    required this.skyColor,
+    required this.externalColor,
+    required this.internalColor,
+    required this.trackColor,
+    required this.targetColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scaleMax = max(total, target) * 1.15;
+    final maxV = scaleMax <= 0 ? 1.0 : scaleMax;
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: SizedBox(
+        height: 44,
+        child: CustomPaint(
+          painter: _StackedDfPainter(
+            sky: sky,
+            external: external,
+            internal: internal,
+            total: total,
+            target: target,
+            maxV: maxV,
+            skyColor: skyColor,
+            externalColor: externalColor,
+            internalColor: internalColor,
+            trackColor: trackColor,
+            targetColor: targetColor,
+          ),
+          size: Size.infinite,
+        ),
+      ),
+    );
+  }
+}
+
+class _StackedDfPainter extends CustomPainter {
+  final double sky;
+  final double external;
+  final double internal;
+  final double total;
+  final double target;
+  final double maxV;
+  final Color skyColor;
+  final Color externalColor;
+  final Color internalColor;
+  final Color trackColor;
+  final Color targetColor;
+  final VisualTextPainter _text = VisualTextPainter();
+
+  _StackedDfPainter({
+    required this.sky,
+    required this.external,
+    required this.internal,
+    required this.total,
+    required this.target,
+    required this.maxV,
+    required this.skyColor,
+    required this.externalColor,
+    required this.internalColor,
+    required this.trackColor,
+    required this.targetColor,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const left = 6.0;
+    final plotW = size.width - left * 2;
+    if (plotW <= 0) return;
+    double px(double v) => left + (v / maxV).clamp(0.0, 1.0) * plotW;
+    final barRect = RRect.fromRectAndRadius(
+      Rect.fromLTWH(left, 10, plotW, 16),
+      const Radius.circular(4),
+    );
+    canvas.drawRRect(barRect, Paint()..color = trackColor);
+    var acc = 0.0;
+    for (final (value, color) in [
+      (sky, skyColor),
+      (external, externalColor),
+      (internal, internalColor),
+    ]) {
+      if (value <= 0) continue;
+      final x0 = px(acc);
+      final x1 = px(acc + value);
+      canvas.save();
+      canvas.clipRRect(barRect);
+      canvas.drawRect(
+          Rect.fromLTRB(x0, 10, x1, 26), Paint()..color = color);
+      canvas.restore();
+      if (x1 - x0 > 34) {
+        _text.draw(
+          canvas,
+          value.toStringAsFixed(1),
+          Offset((x0 + x1) / 2, 18),
+          color: Colors.white,
+          fontSize: 10,
+          fontWeight: FontWeight.w700,
+          align: TextAlign.center,
+          maxWidth: x1 - x0,
+        );
+      }
+      acc += value;
+    }
+    final tx = px(target);
+    canvas.drawLine(
+      Offset(tx, 4),
+      Offset(tx, 32),
+      Paint()
+        ..color = targetColor
+        ..strokeWidth = 2,
+    );
+    _text.draw(
+      canvas,
+      "DF ${total.toStringAsFixed(2)}%",
+      Offset(px(total), 38),
+      color: targetColor,
+      fontSize: 10,
+      fontWeight: FontWeight.w700,
+      align: TextAlign.center,
+      maxWidth: 110,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_StackedDfPainter old) =>
+      old.sky != sky ||
+      old.external != external ||
+      old.internal != internal ||
+      old.total != total ||
+      old.target != target;
+}
+
+/// DXF bounds/rooms summary drawing (Phase 13): background segments in
+/// grey, detected room rectangles outlined, bounds rectangle dashed.
+class _DxfBoundsView extends StatelessWidget {
+  final List<(double, double, double, double)> segments;
+  final List<(double, double, double, double, String)> rooms;
+  final double minX;
+  final double minY;
+  final double maxX;
+  final double maxY;
+  final VisualPalette palette;
+
+  const _DxfBoundsView({
+    required this.segments,
+    required this.rooms,
+    required this.minX,
+    required this.minY,
+    required this.maxX,
+    required this.maxY,
+    required this.palette,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: SizedBox(
+        height: 190,
+        child: CustomPaint(
+          painter: _DxfBoundsPainter(
+            segments: segments,
+            rooms: rooms,
+            minX: minX,
+            minY: minY,
+            maxX: maxX,
+            maxY: maxY,
+            palette: palette,
+          ),
+          size: Size.infinite,
+        ),
+      ),
+    );
+  }
+}
+
+class _DxfBoundsPainter extends CustomPainter {
+  final List<(double, double, double, double)> segments;
+  final List<(double, double, double, double, String)> rooms;
+  final double minX;
+  final double minY;
+  final double maxX;
+  final double maxY;
+  final VisualPalette palette;
+  final VisualTextPainter _text = VisualTextPainter();
+
+  _DxfBoundsPainter({
+    required this.segments,
+    required this.rooms,
+    required this.minX,
+    required this.minY,
+    required this.maxX,
+    required this.maxY,
+    required this.palette,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const pad = 26.0;
+    final spanX = max(maxX - minX, 0.01);
+    final spanY = max(maxY - minY, 0.01);
+    final scale = min((size.width - pad * 2) / spanX, (size.height - pad * 2) / spanY);
+    final wPx = spanX * scale;
+    final hPx = spanY * scale;
+    final ox = (size.width - wPx) / 2;
+    final oy = (size.height - hPx) / 2;
+    double px(double x) => ox + (x - minX) * scale;
+    double py(double y) => oy + hPx - (y - minY) * scale;
+
+    // Bounds rectangle (dashed).
+    final boundsPaint = Paint()
+      ..color = palette.outline.withValues(alpha: 0.6)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    final bounds = Rect.fromLTRB(px(minX), py(maxY), px(maxX), py(minY));
+    var dashX = bounds.left;
+    while (dashX < bounds.right) {
+      final end = min(dashX + 6, bounds.right);
+      canvas.drawLine(Offset(dashX, bounds.top), Offset(end, bounds.top), boundsPaint);
+      canvas.drawLine(Offset(dashX, bounds.bottom), Offset(end, bounds.bottom), boundsPaint);
+      dashX += 10;
+    }
+    var dashY = bounds.top;
+    while (dashY < bounds.bottom) {
+      final end = min(dashY + 6, bounds.bottom);
+      canvas.drawLine(Offset(bounds.left, dashY), Offset(bounds.left, end), boundsPaint);
+      canvas.drawLine(Offset(bounds.right, dashY), Offset(bounds.right, end), boundsPaint);
+      dashY += 10;
+    }
+
+    // Background segments (capped for paint cost).
+    final segPaint = Paint()
+      ..color = palette.mutedText.withValues(alpha: 0.65)
+      ..strokeWidth = 1;
+    final cap = min(segments.length, 800);
+    for (var i = 0; i < cap; i++) {
+      final (x1, y1, x2, y2) = segments[i];
+      canvas.drawLine(Offset(px(x1), py(y1)), Offset(px(x2), py(y2)), segPaint);
+    }
+
+    // Detected rooms.
+    final roomStroke = Paint()
+      ..color = palette.primary
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.8;
+    final roomFill = Paint()..color = palette.primary.withValues(alpha: 0.12);
+    for (final (x, y, l, w, name) in rooms) {
+      final rect = Rect.fromLTRB(px(x), py(y + w), px(x + l), py(y));
+      canvas.drawRect(rect, roomFill);
+      canvas.drawRect(rect, roomStroke);
+      if (name.isNotEmpty && rect.width > 34 && rect.height > 14) {
+        _text.draw(
+          canvas,
+          name,
+          rect.center,
+          color: palette.text,
+          fontSize: 9.5,
+          fontWeight: FontWeight.w600,
+          align: TextAlign.center,
+          maxWidth: rect.width - 4,
+        );
+      }
+    }
+
+    _text.draw(
+      canvas,
+      "${spanX.toStringAsFixed(1)} m",
+      Offset(size.width / 2, bounds.bottom + 12),
+      color: palette.mutedText,
+      fontSize: 10,
+      align: TextAlign.center,
+      maxWidth: 120,
+    );
+    _text.draw(
+      canvas,
+      "${spanY.toStringAsFixed(1)} m",
+      Offset(bounds.left - 12, size.height / 2),
+      color: palette.mutedText,
+      fontSize: 10,
+      align: TextAlign.center,
+      maxWidth: 60,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_DxfBoundsPainter old) =>
+      old.segments != segments ||
+      old.rooms != rooms ||
+      old.minX != minX ||
+      old.minY != minY ||
+      old.maxX != maxX ||
+      old.maxY != maxY ||
       old.palette != palette;
 }

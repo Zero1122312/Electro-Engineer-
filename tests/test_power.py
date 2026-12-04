@@ -46,7 +46,7 @@ def test_transformer_hand_computed():
     assert v["ik_terminal_ka"] == pytest.approx(
         500 / (SQRT3 * 0.4 * 0.04) / 1000, rel=1e-9)
     assert r.ok is True
-    assert r.engine_version == "1.11.0"
+    assert r.engine_version == "1.12.0"
     assert any(c["clause_id"] == "eg-code:power-supply" for c in r.clause_refs)
 
 

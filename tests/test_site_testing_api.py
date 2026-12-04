@@ -12,8 +12,8 @@ client = TestClient(app)
 
 def test_health_engine_version():
     body = client.get("/health").json()
-    assert body["engine_version"] == "1.11.0"
-    assert body["codes_dataset_version"] == "phase10-seed-1"
+    assert body["engine_version"] == "1.12.0"
+    assert body["codes_dataset_version"] == "phase13-seed-1"
 
 
 def test_insulation_endpoint_matches_vector_af():

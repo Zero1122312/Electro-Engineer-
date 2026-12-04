@@ -555,6 +555,86 @@ releases are preliminary/educational only (Roadmap §7).
   percentages remain self-reported entries: verify on site before
   external reporting.
 
+### 2.36 UGR method and task limits (Phase 13)
+
+- **Current source:** CIE 117 tabular UGR in
+  `calculation_engine/photometry.py` (`ugr_calculation`): Guth
+  position-index formula p(σ, τ) with σ the angle between the line
+  of sight and the eye→source line and τ = atan(|lateral|/dz);
+  luminaire luminance L = I(γ, φ)/(A·cos γ) with MF applied;
+  solid angle ω = A·cos γ/d²; background luminance estimated by
+  the room flux balance Lb = ρ_avg·Eavg/π (Eavg from the
+  photometric-UF lumen method). Per-task limits in
+  `SPACE_TYPES`: office/classroom/lecture/hospital ward 19,
+  retail/workshop 22, corridor/stairs/warehouse/parking 25
+  (EN 12464-1 metadata level). Observer defaults: room centre
+  looking along +length and +width at 1.2 m eye height.
+- **Verify against:** CIE 117 (position-index table vs formula
+  implementation, Lb definition) and licensed EN 12464-1 UGR
+  limits per task; confirm the MF-on-luminance choice and the
+  default observer set against Mohamed's practice (e.g. UGR
+  tables per luminaire vs point calculation).
+
+### 2.37 Daylight factor BRE split-flux method (Phase 13)
+
+- **Current source:** BRE/Lynes average daylight factor
+  DF = T·Aw·θ·M/(A_total·(1−ρ_avg²)) in `daylight_calculation`;
+  component split by flux fractions (vertical-window factor 0.5,
+  45 % of direct entering flux to the workplane, obstruction
+  reflectance for the externally reflected part, ρ/(1−ρ) flux
+  balance internally), scaled to the BRE total; DFmin estimated
+  from the depth/window-height ratio (0.4 up to 2.5, else 0.2).
+- **Verify against:** EN 17037 daylight criteria and BRE
+  split-flux guidance; confirm the 45 % workplane fraction and
+  the depth-ratio uniformity guidance against a detailed
+  daylight model for a reference room.
+
+### 2.38 LENI simplified factors (Phase 13)
+
+- **Current source:** EN 15193 simplified LENI =
+  P·t·F_D·F_O/(1000·A) with DF-binned daylight dependency
+  F_D (DF <1: 1.0; 1–2: 0.9; 2–3: 0.8; 3–5: 0.7; >5: 0.6),
+  occupancy factor default 0.9, annual hours default 2500;
+  parasitic/standby energy excluded.
+- **Verify against:** licensed EN 15193-1 (F_D/F_O determination
+  by daylight supply and controls); replace bins with the
+  standard's method for professional energy reporting.
+
+### 2.39 IES/LDT parsing conventions + DXF import subset (Phase 13)
+
+- **Current source:** LM-63 relative photometry scaled by
+  multiplier × ballast × lamp lumens/1000, absolute photometry
+  (lumens = −1) as absolute candela, TILT=INCLUDE factor applied
+  at 0° tilt, symmetry inferred from the stored C-plane range;
+  EULUMDAT cd/klm scaled by conversion × lamp flux/1000 with
+  symmetry-indicator expansion; flux by trapezoidal
+  2π·Iavg(γ)·sin γ over stored γ nodes. DXF import reads
+  LINE/LWPOLYLINE/POLYLINE/CIRCLE/TEXT, $INSUNITS scaling with
+  two-point calibration override, rooms from closed polylines
+  and A-ROOM rectangles.
+- **Verify against:** manufacturer IES/LDT files for products
+  Mohamed actually specifies (integrated flux vs datasheet
+  lumens/LORL, C-plane orientation vs plan axes) and CAD
+  drawings from a real project (units, block-exploded walls,
+  room detection).
+
+### 2.40 Verification gate as data (Phase 12)
+
+- The §4 checklist is mirrored in
+  `calculation_engine/verification.py` (rows, module, priority,
+  §-ref, bilingual titles, what-to-check, data location) and
+  generated into the Dart mirror
+  (`mobile/lib/core/calc/verification_data.dart`). Priorities:
+  rows 1-10 release-blocking, edition/safety rows high, the rest
+  normal; rows 39-46 signed.
+- `verification_status` (vectors BF/BG) reports totals and the
+  release gate; the app shows the same data on the Verification
+  screen and the backend at `GET /meta/verification`.
+  `docs/SIGNOFF_DASHBOARD.md` is the burn-down view.
+- Signing procedure: §4 record → engine update + tests →
+  flip the row in verification.py → regenerate Dart data +
+  dashboard (ENGINEERING_RULES §15.1).
+
 ## 3. What "verified" changes in the product
 
 - Per-table: replace typical values with licensed values, keep the
@@ -626,6 +706,10 @@ releases are preliminary/educational only (Roadmap §7).
 | 54 | Drawing Studio guidance: coverage radius, socket load, route height, conduit classes, default Ik (§2.33) | | | | |
 | 55 | AI Engineer pipeline defaults: socket 200 W/demand 0.5, grouping limits, spare 1.25, feeder min 4 mm², parser pf/demand + hp defaults, SC bases (§2.34) | | | | |
 | 56 | Project Manager guidance: 50 % in-progress convention, task weights, 14-day at-risk window, 80 % milestone threshold, equal task/site weighting, open-issues composition (§2.35) | | | | |
+| 57 | UGR method (CIE 117 Guth formula, flux-balance Lb, MF on luminance) + EN 12464-1 per-task limits (§2.36) | | | | |
+| 58 | Daylight factor BRE split-flux fractions + depth-ratio uniformity guidance vs EN 17037 (§2.37) | | | | |
+| 59 | LENI DF-binned F_D factors + occupancy/hours defaults vs EN 15193-1 (§2.38) | | | | |
+| 60 | IES/LDT parsing conventions (scaling, symmetry, tilt) + DXF import subset/room detection vs manufacturer files and real CAD drawings (§2.39) | | | | |
 
 **Sign-off:** ______________________  **Date:** ____________
 

@@ -62,6 +62,12 @@ from calculation_engine import (
     document_register,
     progress_report,
     project_status,
+    verification_status,
+    daylight_calculation,
+    drawing_dxf_import,
+    import_photometry,
+    lighting_isolux,
+    ugr_calculation,
 )
 
 from ..schemas import CalculationRequest
@@ -116,6 +122,12 @@ _CALCULATORS = {
     "pm_document_register": document_register,
     "pm_dashboard": dashboard_summary,
     "pm_progress_report": progress_report,
+    "verification_status": verification_status,
+    "photometry_import": import_photometry,
+    "lighting_ugr": ugr_calculation,
+    "lighting_daylight": daylight_calculation,
+    "lighting_isolux": lighting_isolux,
+    "drawing_dxf_import": drawing_dxf_import,
 }
 
 

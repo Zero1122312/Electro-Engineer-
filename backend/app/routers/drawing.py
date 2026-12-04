@@ -17,6 +17,7 @@ from fastapi.responses import PlainTextResponse
 
 from calculation_engine import (
     ValidationError,
+    drawing_dxf_import,
     drawing_export,
     drawing_route_cables,
     drawing_suggest_layout,
@@ -59,6 +60,12 @@ def drawing_route(payload: DrawingRequest) -> dict[str, Any]:
 def drawing_validate(payload: DrawingRequest) -> dict[str, Any]:
     """Plan validation: coverage, lux, circuit loading, panel checks."""
     return _run(drawing_validate_plan, payload.inputs)
+
+
+@router.post("/import-dxf")
+def drawing_import_dxf(payload: DrawingRequest) -> dict[str, Any]:
+    """Import DXF linework as tracing background + detected rooms."""
+    return _run(drawing_dxf_import, payload.inputs)
 
 
 @router.post("/export")

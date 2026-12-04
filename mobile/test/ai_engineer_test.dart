@@ -372,6 +372,6 @@ void main() {
   });
 
   test("engine version is 1.9.0", () {
-    expect(engineVersion, "1.11.0");
+    expect(engineVersion, "1.12.0");
   });
 }

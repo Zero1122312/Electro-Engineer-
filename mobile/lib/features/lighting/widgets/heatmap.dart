@@ -2,6 +2,7 @@ import "dart:math";
 
 import "package:flutter/material.dart";
 
+import "../../../core/calc/photometry.dart";
 import "../../../core/lighting/lighting_design.dart";
 
 /// Colour scale for lux values: deep blue -> cyan -> green -> yellow -> red.
@@ -23,18 +24,27 @@ Color luxColor(double value, double min, double max) {
   return Color.lerp(stops[i], stops[i + 1], frac)!;
 }
 
+/// Five evenly spaced isolux levels between [minLux] and [maxLux].
+List<double> isoluxLevels(double minLux, double maxLux) => maxLux <= minLux
+    ? const []
+    : [for (var i = 1; i <= 5; i++) minLux + (maxLux - minLux) * i / 6];
+
 /// Lux grid heatmap with luminaire markers and a min/max legend.
 ///
 /// The plan is drawn in physical orientation (x along length, y along
 /// width, origin bottom-left) regardless of UI text direction.
+/// With [showIsolux] the five [isoluxLevels] contours are drawn over
+/// the cells (Phase 13).
 class LuxHeatmap extends StatelessWidget {
   final LightingOutcome outcome;
   final bool showValues;
+  final bool showIsolux;
 
   const LuxHeatmap({
     super.key,
     required this.outcome,
     this.showValues = true,
+    this.showIsolux = false,
   });
 
   @override
@@ -65,6 +75,7 @@ class LuxHeatmap extends StatelessWidget {
               showValues: showValues &&
                   outcome.gridX.length <= 16 &&
                   outcome.gridY.length <= 16,
+              showIsolux: showIsolux,
               borderColor: theme.colorScheme.outline,
             ),
           ),
@@ -104,6 +115,7 @@ class _HeatmapPainter extends CustomPainter {
   final double minLux;
   final double maxLux;
   final bool showValues;
+  final bool showIsolux;
   final Color borderColor;
 
   _HeatmapPainter({
@@ -111,6 +123,7 @@ class _HeatmapPainter extends CustomPainter {
     required this.minLux,
     required this.maxLux,
     required this.showValues,
+    required this.showIsolux,
     required this.borderColor,
   });
 
@@ -172,6 +185,58 @@ class _HeatmapPainter extends CustomPainter {
           ),
           fill,
         );
+      }
+    }
+
+    // Isolux contours (Phase 13): marching-squares segments from the
+    // engine, labelled at the longest segment of each level.
+    if (showIsolux) {
+      final levels = isoluxLevels(minLux, maxLux);
+      final contours = isoluxSegments(grid, xs, ys, levels);
+      final under = Paint()
+        ..color = Colors.black.withValues(alpha: 0.4)
+        ..strokeWidth = 2.6
+        ..strokeCap = StrokeCap.round;
+      final line = Paint()
+        ..color = Colors.white
+        ..strokeWidth = 1.5
+        ..strokeCap = StrokeCap.round;
+      final labelPainter = TextPainter(textDirection: TextDirection.ltr);
+      for (final contour in contours) {
+        (double, double, double, double)? longest;
+        var longestLen = -1.0;
+        for (final seg in contour.segments) {
+          final a = Offset(px(seg.$1), py(seg.$2));
+          final b = Offset(px(seg.$3), py(seg.$4));
+          canvas.drawLine(a, b, under);
+          canvas.drawLine(a, b, line);
+          final len = (b - a).distance;
+          if (len > longestLen) {
+            longestLen = len;
+            longest = seg;
+          }
+        }
+        if (longest != null) {
+          final mid = Offset(
+            px((longest.$1 + longest.$3) / 2),
+            py((longest.$2 + longest.$4) / 2),
+          );
+          labelPainter.text = TextSpan(
+            text: contour.level.toStringAsFixed(0),
+            style: const TextStyle(
+              fontSize: 10,
+              color: Colors.white,
+              fontWeight: FontWeight.bold,
+              shadows: [Shadow(blurRadius: 3, color: Colors.black87)],
+            ),
+          );
+          labelPainter.layout();
+          labelPainter.paint(
+            canvas,
+            Offset(mid.dx - labelPainter.width / 2,
+                mid.dy - labelPainter.height / 2),
+          );
+        }
       }
     }
 
@@ -250,5 +315,6 @@ class _HeatmapPainter extends CustomPainter {
       old.outcome != outcome ||
       old.minLux != minLux ||
       old.maxLux != maxLux ||
-      old.showValues != showValues;
+      old.showValues != showValues ||
+      old.showIsolux != showIsolux;
 }

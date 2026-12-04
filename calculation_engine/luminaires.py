@@ -30,6 +30,7 @@ from typing import Any
 
 from .validation import (
     ValidationError,
+    require_choice,
     require_non_empty_str,
     require_non_negative,
     require_number,
@@ -103,7 +104,169 @@ DISTRIBUTION_LABELS: dict[str, tuple[str, str]] = {
     "batwing": ("Batwing (wide)", "جناحي واسع"),
     "highbay": ("Highbay", "أسقف عالية"),
     "custom_table": ("Custom table", "جدول مخصص"),
+    "manufacturer_file": ("Manufacturer photometry file", "ملف قياس ضوئي من المصنع"),
 }
+
+MANUFACTURER_FILE_NOTE = (
+    "Photometry comes from a manufacturer IES/LDT file — verify the file "
+    "matches the exact installed product, optic and lamp/LED package "
+    "before professional release."
+)
+
+# ---------------------------------------------------------------------------
+# Manufacturer photometry (Phase 13): I(theta, phi) from IES/LDT files.
+#
+# A photometry dict (produced by calculation_engine.photometry parsers)
+# carries absolute candela values on a (phi, gamma) grid:
+#
+#   {
+#     "format": "ies" | "ldt",
+#     "symmetry": "axial" | "quadrant" | "half" | "full"
+#                 | "plane_c0_c180" | "plane_c90_c270",
+#     "vertical_angles_deg": [gamma...],      # 0 = nadir, 180 = zenith
+#     "horizontal_angles_deg": [phi...],      # C-planes as stored
+#     "candela_cd": [[cd...], ...],           # [phi_index][gamma_index]
+#     ... metadata (manufacturer, name, watts, flux, dimensions)
+#   }
+#
+# Phi convention: phi = 0 along plan +x (east), increasing towards +y
+# (north), i.e. phi = atan2(dy, dx) of the luminaire->point direction.
+# Symmetry expansion mirrors phi into the stored range before bilinear
+# interpolation. The Dart mirror implements the identical rules.
+# ---------------------------------------------------------------------------
+
+PHOTOMETRY_SYMMETRIES = (
+    "axial", "quadrant", "half", "full", "plane_c0_c180", "plane_c90_c270",
+)
+
+
+def _reduce_phi(symmetry: str, phi_deg: float) -> float:
+    """Mirror ``phi_deg`` into the stored C-plane range for ``symmetry``."""
+    p = phi_deg % 360.0
+    if symmetry == "axial":
+        return 0.0
+    if symmetry == "quadrant":
+        if p > 180.0:
+            p = 360.0 - p
+        if p > 90.0:
+            p = 180.0 - p
+        return p
+    if symmetry in ("half", "plane_c0_c180"):
+        return p if p <= 180.0 else 360.0 - p
+    if symmetry == "plane_c90_c270":
+        return p if 90.0 <= p <= 270.0 else (180.0 - p) % 360.0
+    return p  # full
+
+
+def _interp_axis(values: list[float], x: float) -> tuple[int, int, float]:
+    """(i0, i1, frac) bracketing ``x`` in sorted ``values`` (clamped)."""
+    if x <= values[0]:
+        return 0, 0, 0.0
+    if x >= values[-1]:
+        return len(values) - 1, len(values) - 1, 0.0
+    for i in range(len(values) - 1):
+        if values[i] <= x <= values[i + 1]:
+            span = values[i + 1] - values[i]
+            return i, i + 1, (x - values[i]) / span if span > 0 else 0.0
+    return len(values) - 1, len(values) - 1, 0.0  # pragma: no cover
+
+
+def photometry_intensity_cd(
+    photometry: dict[str, Any], gamma_deg: float, phi_deg: float = 0.0
+) -> float:
+    """Absolute luminous intensity (cd) at (gamma, phi) from file data.
+
+    Bilinear interpolation on the stored grid after symmetry expansion.
+    Gamma below the first stored angle returns the first row; gamma
+    beyond the last stored angle returns 0 unless the grid reaches
+    180 deg (then the last row).
+    """
+    gammas = [float(g) for g in photometry["vertical_angles_deg"]]
+    phis = [float(p) for p in photometry["horizontal_angles_deg"]]
+    candela = photometry["candela_cd"]
+    symmetry = str(photometry.get("symmetry", "full"))
+
+    if gamma_deg > gammas[-1]:
+        if gammas[-1] < 180.0:
+            return 0.0
+        gamma_deg = gammas[-1]
+    g0, g1, gf = _interp_axis(gammas, max(gamma_deg, gammas[0]))
+
+    if symmetry == "axial" or len(phis) == 1:
+        row = candela[0]
+        return row[g0] + (row[g1] - row[g0]) * gf
+
+    phi = _reduce_phi(symmetry, phi_deg)
+    if symmetry == "full":
+        # Wrap between the last stored plane and first plane + 360.
+        if phi < phis[0]:
+            phi += 360.0
+        ext_phis = phis + [phis[0] + 360.0]
+        ext_rows = list(candela) + [candela[0]]
+        p0, p1, pf = _interp_axis(ext_phis, phi)
+        rows = ext_rows
+    else:
+        p0, p1, pf = _interp_axis(phis, phi)
+        rows = candela
+
+    def at(pi: int) -> float:
+        row = rows[pi]
+        return row[g0] + (row[g1] - row[g0]) * gf
+
+    return at(p0) + (at(p1) - at(p0)) * pf
+
+
+def photometry_mean_intensity_cd(
+    photometry: dict[str, Any], gamma_deg: float
+) -> float:
+    """Phi-averaged intensity (cd) at ``gamma_deg`` (5 deg phi samples)."""
+    total = 0.0
+    for k in range(72):
+        total += photometry_intensity_cd(photometry, gamma_deg, k * 5.0)
+    return total / 72.0
+
+
+def photometry_flux(photometry: dict[str, Any]) -> tuple[float, float, float]:
+    """Return ``(downward_lm, upward_lm, total_lm)`` from file data.
+
+    Trapezoidal integration of 2*pi*Iavg(gamma)*sin(gamma) over the
+    stored gamma nodes (with 0/90/180 inserted), Iavg being the
+    phi-averaged intensity. Identical rule in the Dart mirror.
+    """
+    gammas = sorted(
+        {float(g) for g in photometry["vertical_angles_deg"]}
+        | {0.0, 90.0, 180.0}
+    )
+    gammas = [g for g in gammas if 0.0 <= g <= 180.0]
+    down = 0.0
+    up = 0.0
+    for g0, g1 in zip(gammas, gammas[1:]):
+        f0 = photometry_mean_intensity_cd(photometry, g0) * math.sin(
+            math.radians(g0)
+        )
+        f1 = photometry_mean_intensity_cd(photometry, g1) * math.sin(
+            math.radians(g1)
+        )
+        seg = 2.0 * math.pi * 0.5 * (f0 + f1) * math.radians(g1 - g0)
+        if g1 <= 90.0:
+            down += seg
+        else:
+            up += seg
+    return down, up, down + up
+
+
+def photometry_average_table(
+    photometry: dict[str, Any], total_flux_lm: float
+) -> tuple[tuple[float, float], ...]:
+    """Rotationally averaged cd/klm table derived from file data."""
+    gammas = [float(g) for g in photometry["vertical_angles_deg"]]
+    points: list[tuple[float, float]] = []
+    if gammas[0] > 0.0:
+        gammas = [0.0] + gammas
+    for g in gammas:
+        mean_cd = photometry_mean_intensity_cd(photometry, g)
+        points.append((g, mean_cd / total_flux_lm * 1000.0))
+    return tuple(points)
 
 
 def table_for_distribution(name: str) -> tuple[tuple[float, float], ...]:
@@ -162,10 +325,37 @@ class Luminaire:
     custom: bool = False
     note_en: str = ""
     note_ar: str = ""
+    photometry: dict[str, Any] | None = None
 
     @property
     def efficacy_lm_per_w(self) -> float:
         return self.lumens / self.watts
+
+    @property
+    def luminous_area_m2(self) -> float:
+        """Luminous aperture area (m2) for luminance/UGR work.
+
+        Prefers the photometry file's luminous dimensions, then the
+        overall luminaire dimensions; 0 when neither is known.
+        """
+        if self.photometry:
+            length = float(self.photometry.get("luminous_length_m") or 0.0)
+            width = float(self.photometry.get("luminous_width_m") or 0.0)
+            if length > 0 and width > 0:
+                return length * width
+        if self.length_mm > 0 and self.width_mm > 0:
+            return self.length_mm * self.width_mm / 1e6
+        return 0.0
+
+    def intensity_cd_phi(self, theta_deg: float, phi_deg: float = 0.0) -> float:
+        """Absolute intensity (cd) towards (theta, phi).
+
+        Uses manufacturer I(theta, phi) file data when attached,
+        otherwise the rotationally symmetric table.
+        """
+        if self.photometry:
+            return photometry_intensity_cd(self.photometry, theta_deg, phi_deg)
+        return self.intensity_cd(theta_deg)
 
     def intensity_cd_per_klm(self, theta_deg: float) -> float:
         """Interpolated table intensity (cd/klm) at ``theta_deg``.
@@ -200,6 +390,11 @@ class Luminaire:
         are relative to the integrated total (which is ~1000 lm per
         1000 lm for normalised tables).
         """
+        if self.photometry:
+            down_lm, up_lm, total_lm = photometry_flux(self.photometry)
+            if total_lm <= 0:
+                return 0.0, 0.0, 0.0
+            return down_lm / total_lm, up_lm / total_lm, total_lm
         down = 0.0
         up = 0.0
         table = self.intensity_table
@@ -251,6 +446,7 @@ class Luminaire:
             "custom": self.custom,
             "note_en": self.note_en,
             "note_ar": self.note_ar,
+            "photometry": self.photometry,
         }
 
     @classmethod
@@ -275,11 +471,18 @@ class Luminaire:
 
         distribution = data.get("distribution", "custom_table")
         raw_table = data.get("intensity_table")
+        photometry = data.get("photometry")
+        if photometry is not None:
+            photometry = _parse_photometry(f("photometry"), photometry)
         if raw_table is None and distribution in DISTRIBUTION_SHAPES:
             table = table_for_distribution(str(distribution))
+        elif raw_table is None and photometry is not None:
+            _d, _u, total_lm = photometry_flux(photometry)
+            table = photometry_average_table(photometry, total_lm)
+            distribution = "manufacturer_file"
         else:
             table = _parse_intensity_table(f("intensity_table"), raw_table)
-            if distribution not in DISTRIBUTION_SHAPES:
+            if distribution not in DISTRIBUTION_SHAPES and distribution != "manufacturer_file":
                 distribution = "custom_table"
 
         return cls(
@@ -308,6 +511,7 @@ class Luminaire:
             custom=bool(data.get("custom", True)),
             note_en=str(data.get("note_en", "")),
             note_ar=str(data.get("note_ar", "")),
+            photometry=photometry,
         )
 
 
@@ -343,6 +547,59 @@ def _parse_intensity_table(
     if all(v == 0 for _, v in points):
         raise ValidationError(field_name, "at least one intensity must be > 0")
     return tuple(points)
+
+
+def _parse_photometry(field_name: str, raw: Any) -> dict[str, Any]:
+    """Validate a photometry dict (IES/LDT import payload)."""
+    if not isinstance(raw, dict):
+        raise ValidationError(field_name, "must be an object")
+    gammas_raw = raw.get("vertical_angles_deg")
+    phis_raw = raw.get("horizontal_angles_deg")
+    candela_raw = raw.get("candela_cd")
+    if not isinstance(gammas_raw, (list, tuple)) or not gammas_raw:
+        raise ValidationError(f"{field_name}.vertical_angles_deg", "must be a non-empty list")
+    if not isinstance(phis_raw, (list, tuple)) or not phis_raw:
+        raise ValidationError(f"{field_name}.horizontal_angles_deg", "must be a non-empty list")
+    gammas = [
+        require_range(f"{field_name}.vertical_angles_deg[{i}]", g, 0, 180)
+        for i, g in enumerate(gammas_raw)
+    ]
+    phis = [
+        require_range(f"{field_name}.horizontal_angles_deg[{i}]", p, 0, 360)
+        for i, p in enumerate(phis_raw)
+    ]
+    if gammas != sorted(gammas) or len(set(gammas)) != len(gammas):
+        raise ValidationError(f"{field_name}.vertical_angles_deg", "must be strictly increasing")
+    if phis != sorted(phis) or len(set(phis)) != len(phis):
+        raise ValidationError(f"{field_name}.horizontal_angles_deg", "must be strictly increasing")
+    if not isinstance(candela_raw, (list, tuple)) or len(candela_raw) != len(phis):
+        raise ValidationError(
+            f"{field_name}.candela_cd", "must hold one row per horizontal angle"
+        )
+    candela: list[list[float]] = []
+    for i, row in enumerate(candela_raw):
+        if not isinstance(row, (list, tuple)) or len(row) != len(gammas):
+            raise ValidationError(
+                f"{field_name}.candela_cd[{i}]",
+                "must hold one value per vertical angle",
+            )
+        candela.append(
+            [
+                require_non_negative(f"{field_name}.candela_cd[{i}][{j}]", v)
+                for j, v in enumerate(row)
+            ]
+        )
+    if all(v == 0 for row in candela for v in row):
+        raise ValidationError(f"{field_name}.candela_cd", "at least one value must be > 0")
+    symmetry = require_choice(
+        f"{field_name}.symmetry", str(raw.get("symmetry", "full")), PHOTOMETRY_SYMMETRIES
+    )
+    out = dict(raw)
+    out["vertical_angles_deg"] = gammas
+    out["horizontal_angles_deg"] = phis
+    out["candela_cd"] = candela
+    out["symmetry"] = symmetry
+    return out
 
 
 # ---------------------------------------------------------------------------

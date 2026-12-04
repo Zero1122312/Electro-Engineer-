@@ -66,6 +66,20 @@ pw.Widget _planDrawing(
       maxY = max(maxY, pt.$2);
     }
   }
+  // DXF background segments (Phase 13) also bound the drawing.
+  final bgSegments = _pdfBackgroundSegments(plan);
+  for (final (x1, y1, x2, y2) in bgSegments) {
+    minX = min(minX, min(x1, x2));
+    minY = min(minY, min(y1, y2));
+    maxX = max(maxX, max(x1, x2));
+    maxY = max(maxY, max(y1, y2));
+  }
+  if (!minX.isFinite) {
+    minX = 0;
+    minY = 0;
+    maxX = 1;
+    maxY = 1;
+  }
   const pad = 0.6;
   final spanX = (maxX - minX) + 2 * pad;
   final spanY = (maxY - minY) + 2 * pad;
@@ -78,6 +92,22 @@ pw.Widget _planDrawing(
   double py(double y) => offY + (maxY - y + pad) * scale;
 
   final children = <pw.Widget>[];
+  // DXF background (grey, under rooms and heatmap).
+  if (bgSegments.isNotEmpty) {
+    children.add(pw.CustomPaint(
+      size: PdfPoint(widthPt, heightPt),
+      painter: (canvas, size) {
+        canvas.setStrokeColor(PdfColors.grey500);
+        canvas.setLineWidth(0.6);
+        final cap = min(bgSegments.length, 3000);
+        for (var i = 0; i < cap; i++) {
+          final (x1, y1, x2, y2) = bgSegments[i];
+          canvas.drawLine(px(x1), heightPt - py(y1), px(x2), heightPt - py(y2));
+          canvas.strokePath();
+        }
+      },
+    ));
+  }
   // Heatmap cells under everything else.
   if (heatmap) {
     for (final room in plan.rooms) {
@@ -353,6 +383,24 @@ Future<void> sharePlanPdf(
 
   await Printing.sharePdf(
       bytes: await doc.save(), filename: "${plan.name}.pdf");
+}
+
+/// DXF background segments from the plan map ([[x1,y1,x2,y2,layer], ...]).
+List<(double, double, double, double)> _pdfBackgroundSegments(FloorPlan plan) {
+  final bg = plan.toJson()["background"];
+  if (bg is! Map) return const [];
+  final raw = bg["segments"];
+  if (raw is! List) return const [];
+  return [
+    for (final e in raw)
+      if (e is List && e.length >= 4)
+        (
+          (e[0] as num).toDouble(),
+          (e[1] as num).toDouble(),
+          (e[2] as num).toDouble(),
+          (e[3] as num).toDouble(),
+        )
+  ];
 }
 
 /// Material colour for a device kind (editor palette / painter).

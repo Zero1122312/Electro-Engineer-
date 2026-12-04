@@ -269,6 +269,22 @@ _ROWS = [
      "قيم مدير المشاريع الإرشادية",
      "Confirm 50% in-progress, 14-day at-risk window, 80% milestone threshold, equal task/site weighting.",
      "calculation_engine/project_manager.py"),
+    (57, "lighting", "high", "2.36", "UGR method + EN 12464-1 task limits",
+     "طريقة UGR وحدود EN 12464-1",
+     "Confirm CIE 117 Guth position-index implementation, flux-balance Lb estimate, MF-on-luminance choice and per-task UGR limits (office 19 etc.) against CIE 117 / licensed EN 12464-1.",
+     "calculation_engine/photometry.py (ugr_calculation); lighting_design SPACE_TYPES"),
+    (58, "lighting", "normal", "2.37", "Daylight factor BRE split-flux method",
+     "طريقة عامل ضوء النهار BRE",
+     "Confirm BRE/Lynes DF formula application, sky/external/internal component fractions and depth-ratio uniformity guidance against EN 17037 / BRE guidance.",
+     "calculation_engine/photometry.py (daylight_calculation)"),
+    (59, "lighting", "normal", "2.38", "LENI simplified factors (EN 15193)",
+     "عوامل LENI المبسطة",
+     "Confirm DF-binned daylight dependency factors F_D and occupancy defaults against licensed EN 15193-1.",
+     "calculation_engine/photometry.py (_LENI_FD_BINS)"),
+    (60, "lighting", "normal", "2.39", "IES/LDT parsing conventions + DXF import subset",
+     "اتفاقيات قراءة IES/LDT واستيراد DXF",
+     "Confirm LM-63 relative/absolute scaling, TILT=INCLUDE at 0 deg, EULUMDAT symmetry handling, and DXF room-detection rules against manufacturer files / CAD drawings.",
+     "calculation_engine/photometry.py; calculation_engine/drawing.py (drawing_dxf_import)"),
 ]
 
 

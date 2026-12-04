@@ -89,7 +89,10 @@ class CustomLuminairesNotifier extends StateNotifier<List<Luminaire>> {
     final entry = luminaire.copyWith(
       id: luminaire.id.isEmpty ? newCustomLuminaireId() : luminaire.id,
       custom: true,
-      verificationStatus: "user_defined",
+      // Imported manufacturer photometry keeps its file status.
+      verificationStatus: luminaire.verificationStatus == "manufacturer_file"
+          ? "manufacturer_file"
+          : "user_defined",
     );
     state = [entry, ...state.where((l) => l.id != entry.id)];
     await _repo.saveCustom(state);

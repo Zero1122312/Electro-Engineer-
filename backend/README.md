@@ -201,3 +201,33 @@ the deterministic answer is returned (`mode: "rule_based"` vs
 are validated by the engine validators (422 with `{field, message}`
 on bad status/date/percent) and stored as engine-shaped JSON in
 `project_pm_items`; deleting a project cascades its PM data.
+
+## Launch endpoints & logging (Phase 12, API 0.12.0)
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/meta/verification?module=` | Licensed-table sign-off gate status (rows 1-56; also on `/calculations/run` as `verification_status`) |
+
+Every response carries an `x-request-id` header (echoed when the
+client sends one). Logs are structured JSON lines
+(`ts/level/logger/msg/request_id`) on the `electro_engineer`
+logger; set `ELECTRO_LOG_FORMAT=text` for human-readable logs and
+`ELECTRO_LOG_LEVEL` to adjust verbosity. Unhandled errors return
+`{"detail": "internal error", "request_id": ...}` with HTTP 500
+and are logged with a traceback.
+
+## Photometry endpoints (Phase 13, API 0.13.0)
+
+- `POST /photometry/import` — parse an IES LM-63 / EULUMDAT file
+  (`{text, filename, luminaire_id?, watts_override?, save?}`); returns
+  the library luminaire + integration checks. With `save: true` the
+  luminaire persists in the luminaire store and resolves in the
+  lighting calculators.
+- `POST /lighting/ugr` — CIE 117 UGR glare rating for a layout.
+- `POST /lighting/daylight` — BRE daylight factor + simplified LENI.
+- `POST /lighting/isolux` — marching-squares isolux contours.
+- `POST /drawing/import-dxf` — DXF linework as tracing background +
+  detected rooms (scale factor or two-point calibration).
+- `/calculations/run` also dispatches `photometry_import`,
+  `lighting_ugr`, `lighting_daylight`, `lighting_isolux`,
+  `drawing_dxf_import`.

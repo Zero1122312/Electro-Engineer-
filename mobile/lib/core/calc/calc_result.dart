@@ -77,7 +77,7 @@ class CalcValidationException implements Exception {
   String toString() => "CalcValidationException($field): $message";
 }
 
-const String engineVersion = "1.11.0";
+const String engineVersion = "1.12.0";
 
 const Map<String, String> warningTextsEn = {
   "warn_low_pf": "Low power factor (< 0.8) — consider power-factor correction.",
@@ -328,4 +328,35 @@ const Map<String, String> warningTextsEn = {
       "Release-blocking sign-off rows (1-10) are still open — linked results stay preliminary until checked against licensed codes.",
   "warn_verification_open":
       "Some sign-off rows are open — see Verification status for what still awaits the responsible engineer's review.",
+  // Phase 13 — 3D & photometry
+  "warn_photometry_import":
+      "Imported photometry is only as good as the source file: confirm the IES/LDT file is the manufacturer's current data for the exact product/optic before professional release.",
+  "warn_lorl_mismatch":
+      "File LORL vs integrated LORL differ by more than 5 points — check the file's lamp flux/conversion data.",
+  "warn_photometry_grid_short":
+      "Photometry grid stops before 90 deg — upward flux assumed zero beyond the grid.",
+  "warn_manufacturer_file":
+      "Photometry comes from a manufacturer IES/LDT file — verify the file matches the exact installed product, optic and lamp/LED package before professional release.",
+  "warn_ugr_exceeded":
+      "UGR exceeds the limit for this task — choose a lower-luminance optic, add shielding/louvres, or reposition luminaires out of the main field of view.",
+  "warn_ugr_guidance":
+      "UGR values use the CIE 117 tabular method with the Guth position-index formula and a flux-balance background-luminance estimate; task limits are EN 12464-1 guidance at metadata level — verify against the licensed standard (TABLE_VERIFICATION row 57).",
+  "warn_ugr_no_limit":
+      "No UGR limit supplied (pass space_type or ugr_limit to check).",
+  "warn_ugr_typical":
+      "Luminance derived from typical (analytic) photometry and the overall luminaire aperture — use manufacturer photometry and the true luminous area for detailed UGR verification.",
+  "warn_df_below_target":
+      "Average DF is below the target — increase window area/transmittance or reduce obstructions/depth.",
+  "warn_daylight_depth":
+      "Room depth exceeds 2.5 x window height: daylight uniformity will be poor at the back of the room; supplementary electric lighting zoning is recommended.",
+  "warn_leni_no_power":
+      "LENI not computed: supply installed_power_w for the energy estimate.",
+  "warn_daylight_estimate":
+      "Daylight factor and LENI are simplified BRE/EN 15193 estimates (uniform sky, no furniture or shading detail) — verify with a detailed daylight model for professional release (TABLE_VERIFICATION rows 58-59).",
+  "warn_dxf_no_geometry":
+      "No LINE/LWPOLYLINE geometry found — nothing to trace.",
+  "warn_dxf_no_rooms":
+      "No closed rooms detected (closed polylines or A-ROOM rectangles); trace rooms manually over the background layer.",
+  "warn_dxf_no_units":
+      "DXF header carries no \$INSUNITS — file units assumed to be metres; calibrate with two known points if dimensions look wrong.",
 };

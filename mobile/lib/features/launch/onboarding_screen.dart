@@ -67,11 +67,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 onPageChanged: (i) => setState(() => _page = i),
                 itemBuilder: (context, i) {
                   final n = i + 1;
-                  return Padding(
+                  return SingleChildScrollView(
                     padding: const EdgeInsets.symmetric(horizontal: 32),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                          minHeight: MediaQuery.of(context).size.height * 0.5),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
                         ModuleIllustration(
                           kind: _kinds[i],
                           size: 160,
@@ -96,7 +99,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                             child: Text(s.t("profile_verification")),
                           ),
                         ],
-                      ],
+                        ],
+                      ),
                     ),
                   );
                 },

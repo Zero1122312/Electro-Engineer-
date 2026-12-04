@@ -31,3 +31,4 @@ release/
 .DS_Store
 .idea/
 .vscode/
+key.properties

@@ -6,11 +6,16 @@ import "package:flutter_riverpod/flutter_riverpod.dart";
 
 import "../../core/calc/calc_result.dart";
 import "../../core/calc/drawing.dart";
+import "../../core/calc/photometry.dart";
 import "../../core/drawing/plan_repository.dart";
 import "../../core/l10n/app_strings.dart";
+import "../../core/lighting/luminaire_models.dart";
+import "../../core/lighting/luminaire_repository.dart";
 import "../../core/lighting/luminaire_seed.dart";
 import "../../core/projects/projects_provider.dart";
 import "../calculators/widgets/result_view.dart";
+import "../lighting/photometry_import_screen.dart";
+import "../lighting/widgets/heatmap.dart" show isoluxLevels;
 import "drawing_pdf.dart";
 
 /// 2D floor-plan editor (Phase 9): pan/zoom canvas with rooms,
@@ -33,6 +38,8 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
   String? _selectedDeviceId;
   String? _selectedPanelId;
   bool _heatmap = false;
+  bool _isolux = false;
+  String _luminaireId = "led_panel_600x600_36w";
   CalcResult? _validation;
   CalcResult? _route;
   int _counter = 100;
@@ -56,19 +63,46 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
     _persist();
   }
 
+  /// Rebuild the plan through its JSON map so plan-level payloads the
+  /// editor does not model directly (the DXF "background", Phase 13)
+  /// survive every edit and the save/load round-trip.
   FloorPlan _rebuild({
     List<PlanRoom>? rooms,
     List<PlanPanel>? panels,
     List<PlanCircuit>? circuits,
     List<PlanDevice>? devices,
-  }) =>
-      FloorPlan(
-        name: _plan.name,
-        rooms: rooms ?? _plan.rooms,
-        panels: panels ?? _plan.panels,
-        circuits: circuits ?? _plan.circuits,
-        devices: devices ?? _plan.devices,
-      );
+    Map<String, dynamic>? background,
+  }) {
+    final j = _plan.toJson();
+    if (rooms != null) j["rooms"] = rooms.map((r) => r.toJson()).toList();
+    if (panels != null) j["panels"] = panels.map((p) => p.toJson()).toList();
+    if (circuits != null) {
+      j["circuits"] = circuits.map((c) => c.toJson()).toList();
+    }
+    if (devices != null) {
+      j["devices"] = devices.map((d) => d.toJson()).toList();
+    }
+    if (background != null) j["background"] = background;
+    return FloorPlan.fromJson(j);
+  }
+
+  Map<String, dynamic>? get _background {
+    final bg = _plan.toJson()["background"];
+    return bg is Map ? Map<String, dynamic>.from(bg) : null;
+  }
+
+  Luminaire? get _placementLuminaire =>
+      findLuminaire(ref.read(allLuminairesProvider), _luminaireId);
+
+  /// Embed the full luminaire JSON for repository (custom/imported)
+  /// luminaires so engine validation keeps their photometry for lux
+  /// recomputation; seed luminaires travel by id only.
+  PlanDevice _withLuminaireData(PlanDevice device, Luminaire? lum) {
+    if (lum == null || (!lum.custom && lum.photometry == null)) return device;
+    final j = device.toJson();
+    j["luminaire"] = lum.toJson();
+    return PlanDevice.fromJson(j);
+  }
 
   PlanRoom? _roomAt(double x, double y) {
     for (final room in _plan.rooms) {
@@ -95,16 +129,19 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
       "switch" => "SW",
       _ => "CAM",
     };
-    final device = PlanDevice(
-      id: _nextId(prefix),
-      kind: _paletteKind,
-      roomId: room.id,
-      circuitId: _plan.circuits.isEmpty ? null : _plan.circuits.first.id,
-      x: x,
-      y: y,
-      luminaireId:
-          _paletteKind == "luminaire" ? "led_panel_600x600_36w" : null,
-      detectorType: _paletteKind == "detector" ? "smoke" : null,
+    final lum = _paletteKind == "luminaire" ? _placementLuminaire : null;
+    final device = _withLuminaireData(
+      PlanDevice(
+        id: _nextId(prefix),
+        kind: _paletteKind,
+        roomId: room.id,
+        circuitId: _plan.circuits.isEmpty ? null : _plan.circuits.first.id,
+        x: x,
+        y: y,
+        luminaireId: _paletteKind == "luminaire" ? _luminaireId : null,
+        detectorType: _paletteKind == "detector" ? "smoke" : null,
+      ),
+      lum,
     );
     _setPlan(_rebuild(devices: [..._plan.devices, device]));
     setState(() => _selectedDeviceId = device.id);
@@ -295,8 +332,10 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
 
   Future<void> _autoLayoutDialog(AppStrings s) async {
     var roomId = _plan.rooms.first.id;
-    var luminaireId = "led_panel_600x600_36w";
+    var luminaireId = _luminaireId;
     var detectorType = "smoke";
+    final luminaires = ref.read(allLuminairesProvider);
+    final isArabic = s.t("app_title").contains("المهندس");
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -316,15 +355,15 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
               ),
               DropdownButtonFormField<String>(
                 initialValue: luminaireId,
+                isExpanded: true,
                 decoration:
                     InputDecoration(labelText: s.t("drawing_luminaire")),
                 items: [
-                  for (final l in seedLuminaires)
+                  for (final l in luminaires)
                     DropdownMenuItem(
                         value: l.id,
-                        child: Text(s.t("app_title").contains("المهندس")
-                            ? l.nameAr
-                            : l.nameEn)),
+                        child: Text(
+                            "${isArabic ? l.nameAr : l.nameEn}${l.photometry != null ? " · ${s.t("photometry_manufacturer_file")}" : ""}")),
                 ],
                 onChanged: (v) =>
                     setLocal(() => luminaireId = v ?? luminaireId),
@@ -358,20 +397,27 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
     if (ok != true || !mounted) return;
     final room = _plan.rooms.firstWhere((r) => r.id == roomId);
     try {
+      final chosenLum = findLuminaire(luminaires, luminaireId);
       final suggestion = suggestLayout(
-          room: room, luminaireId: luminaireId, detectorType: detectorType);
+          room: room,
+          luminaire: chosenLum,
+          luminaireId: luminaireId,
+          detectorType: detectorType);
       final suggested = (suggestion.details["devices"] as List)
           .map((e) => PlanDevice.fromJson(Map<String, dynamic>.from(e as Map)))
-          .map((d) => PlanDevice(
-                id: _nextId(d.kind == "luminaire" ? "L" : "D"),
-                kind: d.kind,
-                roomId: d.roomId,
-                circuitId:
-                    _plan.circuits.isEmpty ? null : _plan.circuits.first.id,
-                x: d.x,
-                y: d.y,
-                luminaireId: d.luminaireId,
-                detectorType: d.detectorType,
+          .map((d) => _withLuminaireData(
+                PlanDevice(
+                  id: _nextId(d.kind == "luminaire" ? "L" : "D"),
+                  kind: d.kind,
+                  roomId: d.roomId,
+                  circuitId:
+                      _plan.circuits.isEmpty ? null : _plan.circuits.first.id,
+                  x: d.x,
+                  y: d.y,
+                  luminaireId: d.luminaireId,
+                  detectorType: d.detectorType,
+                ),
+                d.kind == "luminaire" ? chosenLum : null,
               ))
           .toList();
       _setPlan(_rebuild(devices: [..._plan.devices, ...suggested]));
@@ -459,6 +505,285 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
         .showSnackBar(SnackBar(content: Text(s.t("drawing_copied"))));
   }
 
+  /// DXF import (Phase 13): paste ASCII DXF, choose the scale mode,
+  /// then apply the returned background under the rooms and offer the
+  /// detected rooms.
+  Future<void> _dxfImportDialog(AppStrings s) async {
+    final textC = TextEditingController();
+    final filenameC = TextEditingController(text: "plan.dxf");
+    final factorC = TextEditingController(text: "1");
+    final p1xC = TextEditingController(text: "0");
+    final p1yC = TextEditingController(text: "0");
+    final p2xC = TextEditingController(text: "100");
+    final p2yC = TextEditingController(text: "0");
+    final distC = TextEditingController(text: "5");
+    var scaleMode = "header";
+    String? dialogError;
+    CalcResult? imported;
+
+    Widget numField(TextEditingController c, String label) => TextField(
+          controller: c,
+          keyboardType: const TextInputType.numberWithOptions(
+              decimal: true, signed: true),
+          decoration: InputDecoration(labelText: label),
+          textDirection: TextDirection.ltr,
+        );
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: Text(s.t("dxf_import")),
+          content: SizedBox(
+            width: 520,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextField(
+                    controller: filenameC,
+                    decoration:
+                        InputDecoration(labelText: s.t("dxf_filename")),
+                    textDirection: TextDirection.ltr,
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    key: const Key("dxf_text"),
+                    controller: textC,
+                    minLines: 5,
+                    maxLines: 9,
+                    decoration: InputDecoration(
+                      hintText: s.t("dxf_paste_hint"),
+                      border: const OutlineInputBorder(),
+                    ),
+                    textDirection: TextDirection.ltr,
+                    style:
+                        const TextStyle(fontFamily: "monospace", fontSize: 11),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(s.t("dxf_scale_mode"),
+                      style: Theme.of(ctx).textTheme.titleSmall),
+                  RadioGroup<String>(
+                    groupValue: scaleMode,
+                    onChanged: (v) =>
+                        setLocal(() => scaleMode = v ?? "header"),
+                    child: Column(
+                      children: [
+                        RadioListTile<String>(
+                          value: "header",
+                          dense: true,
+                          title: Text(s.t("dxf_scale_header")),
+                        ),
+                        RadioListTile<String>(
+                          value: "factor",
+                          dense: true,
+                          title: Text(s.t("dxf_scale_factor")),
+                        ),
+                        RadioListTile<String>(
+                          value: "calibration",
+                          dense: true,
+                          title: Text(s.t("dxf_scale_calibration")),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (scaleMode == "factor")
+                    numField(factorC, s.t("dxf_scale_factor")),
+                  if (scaleMode == "calibration") ...[
+                    Row(children: [
+                      Expanded(child: numField(p1xC, "P1 x")),
+                      const SizedBox(width: 8),
+                      Expanded(child: numField(p1yC, "P1 y")),
+                    ]),
+                    Row(children: [
+                      Expanded(child: numField(p2xC, "P2 x")),
+                      const SizedBox(width: 8),
+                      Expanded(child: numField(p2yC, "P2 y")),
+                    ]),
+                    numField(distC, s.t("dxf_distance")),
+                  ],
+                  if (dialogError != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(
+                        dialogError!,
+                        style: TextStyle(
+                            color: Theme.of(ctx).colorScheme.error),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: Text(s.t("close"))),
+            FilledButton(
+              key: const Key("dxf_import_btn"),
+            onPressed: () {
+              double? parse(TextEditingController c) =>
+                  double.tryParse(c.text.trim());
+              try {
+                Map<String, dynamic>? calibration;
+                double? scaleFactor;
+                if (scaleMode == "factor") {
+                  scaleFactor = parse(factorC);
+                } else if (scaleMode == "calibration") {
+                  final x1 = parse(p1xC) ?? 0;
+                  final y1 = parse(p1yC) ?? 0;
+                  final x2 = parse(p2xC) ?? 0;
+                  final y2 = parse(p2yC) ?? 0;
+                  final dist = parse(distC) ?? 0;
+                  calibration = {
+                    "p1": [x1, y1],
+                    "p2": [x2, y2],
+                    "x1": x1,
+                    "y1": y1,
+                    "x2": x2,
+                    "y2": y2,
+                    "distance_m": dist,
+                    "distance": dist,
+                    "real_distance_m": dist,
+                  };
+                }
+                imported = calculateDxfImport(
+                  dxfText: textC.text,
+                  filename: filenameC.text.trim(),
+                  scaleFactor: scaleFactor,
+                  calibration: calibration,
+                );
+                Navigator.pop(ctx);
+              } on CalcValidationException catch (e) {
+                setLocal(() => dialogError =
+                    "${s.t(e.messageKey)} (${e.field}) — ${e.message}");
+              }
+            },
+              child: Text(s.t("dxf_import_btn")),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    final result = imported;
+    if (result == null || !mounted) return;
+    final bgRaw = result.details["background"];
+    final background =
+        bgRaw is Map ? Map<String, dynamic>.from(bgRaw) : null;
+    if (background != null) {
+      _setPlan(_rebuild(background: background));
+    }
+    final detectedRooms = <PlanRoom>[
+      for (final e in (result.details["rooms"] as List? ?? const []))
+        PlanRoom.fromJson(Map<String, dynamic>.from(e as Map))
+    ];
+    if (!mounted) return;
+    await _dxfSummaryDialog(s, result, background, detectedRooms);
+  }
+
+  Future<void> _dxfSummaryDialog(
+    AppStrings s,
+    CalcResult result,
+    Map<String, dynamic>? background,
+    List<PlanRoom> detectedRooms,
+  ) async {
+    final segments = _backgroundSegments(background);
+    var minX = double.infinity, minY = double.infinity;
+    var maxX = double.negativeInfinity, maxY = double.negativeInfinity;
+    for (final (x1, y1, x2, y2) in segments) {
+      minX = min(minX, min(x1, x2));
+      minY = min(minY, min(y1, y2));
+      maxX = max(maxX, max(x1, x2));
+      maxY = max(maxY, max(y1, y2));
+    }
+    final hasBounds = minX.isFinite;
+    final scale = background?["scale"];
+    final source = background?["source"];
+
+    Widget row(String label, String value) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(child: Text(label)),
+              Text(value,
+                  textDirection: TextDirection.ltr,
+                  style: const TextStyle(fontWeight: FontWeight.bold)),
+            ],
+          ),
+        );
+
+    final addRooms = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(s.t("dxf_summary")),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              row(s.t("dxf_segments"), "${segments.length}"),
+              row(s.t("dxf_rooms_found"), "${detectedRooms.length}"),
+              if (hasBounds)
+                row(
+                  s.t("dxf_bounds"),
+                  "${(maxX - minX).toStringAsFixed(1)} × ${(maxY - minY).toStringAsFixed(1)} m",
+                ),
+              if (scale != null) row(s.t("dxf_scale"), "$scale"),
+              if (source != null) row(s.t("dxf_source"), "$source"),
+              for (final e in result.values.entries)
+                row(e.key, e.value.toStringAsFixed(3)),
+              for (final w in result.warningKeys)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(Icons.warning_amber,
+                          size: 16, color: Colors.orange),
+                      const SizedBox(width: 6),
+                      Expanded(child: Text(s.t(w))),
+                    ],
+                  ),
+                ),
+              const SizedBox(height: 8),
+              Text(s.t("dxf_applied")),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(s.t("close"))),
+          if (detectedRooms.isNotEmpty)
+            FilledButton(
+              key: const Key("dxf_add_rooms"),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(s.t("dxf_add_rooms")),
+            ),
+        ],
+      ),
+    );
+    if (addRooms != true || !mounted) return;
+    final usedIds = {for (final r in _plan.rooms) r.id};
+    final toAdd = <PlanRoom>[];
+    for (final room in detectedRooms) {
+      var id = room.id;
+      if (id.isEmpty || usedIds.contains(id)) {
+        id = _nextId("R");
+      }
+      usedIds.add(id);
+      toAdd.add(PlanRoom.fromJson({...room.toJson(), "id": id}));
+    }
+    _setPlan(_rebuild(rooms: [..._plan.rooms, ...toAdd]));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(s.t("dxf_rooms_added"))),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = ref.watch(stringsProvider);
@@ -543,8 +868,69 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
                 label: Text(s.t("drawing_auto_layout")),
                 onPressed: () => _autoLayoutDialog(s),
               ),
+              const SizedBox(width: 6),
+              OutlinedButton.icon(
+                key: const Key("drawing_dxf_import"),
+                icon: const Icon(Icons.file_upload_outlined, size: 16),
+                label: Text(s.t("dxf_import")),
+                onPressed: () => _dxfImportDialog(s),
+              ),
             ]),
           ),
+          // Placement luminaire (repository: seed + custom/imported).
+          if (_paletteKind == "luminaire")
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Builder(builder: (context) {
+                      final luminaires = ref.watch(allLuminairesProvider);
+                      final isArabic = s.t("app_title").contains("المهندس");
+                      final value = luminaires.any((l) => l.id == _luminaireId)
+                          ? _luminaireId
+                          : (luminaires.isEmpty ? null : luminaires.first.id);
+                      return DropdownButtonFormField<String>(
+                        key: const Key("drawing_luminaire_pick"),
+                        initialValue: value,
+                        isExpanded: true,
+                        decoration: InputDecoration(
+                          labelText: s.t("drawing_luminaire_pick"),
+                          border: const OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                        items: [
+                          for (final l in luminaires)
+                            DropdownMenuItem(
+                              value: l.id,
+                              child: Text(
+                                "${isArabic ? l.nameAr : l.nameEn}${l.photometry != null ? " · ${s.t("photometry_manufacturer_file")}" : ""}",
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                        ],
+                        onChanged: (v) =>
+                            setState(() => _luminaireId = v ?? _luminaireId),
+                      );
+                    }),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.file_upload_outlined),
+                    tooltip: s.t("photometry_import"),
+                    onPressed: () async {
+                      final imported =
+                          await Navigator.of(context).push<Luminaire>(
+                        MaterialPageRoute(
+                            builder: (_) => const PhotometryImportScreen()),
+                      );
+                      if (imported != null && mounted) {
+                        setState(() => _luminaireId = imported.id);
+                      }
+                    },
+                  ),
+                ],
+              ),
+            ),
           // Canvas
           Expanded(
             flex: 3,
@@ -564,7 +950,7 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
                     onTapUp: (details) {
                       final scene = _toPlan(
                           _transform.toScene(details.localPosition),
-                          _planMaxY(_plan));
+                          _planBounds(_plan, _background));
                       // Select nearest device within 0.4 m, else place.
                       PlanDevice? nearest;
                       var best = 0.4;
@@ -587,16 +973,19 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
                       if (id == null) return;
                       final scene = _toPlan(
                           _transform.toScene(details.localPosition),
-                          _planMaxY(_plan));
+                          _planBounds(_plan, _background));
                       _moveDevice(id, scene);
                     },
                     child: CustomPaint(
                       size: const Size(1600, 1200),
                       painter: _PlanPainter(
                         plan: _plan,
+                        background: _background,
+                        bounds: _planBounds(_plan, _background),
                         selectedDeviceId: _selectedDeviceId,
                         selectedPanelId: _selectedPanelId,
                         heatmap: _heatmap,
+                        isolux: _isolux,
                         route: _route,
                         textColor: theme.colorScheme.onSurface,
                         gridColor: theme.dividerColor,
@@ -618,6 +1007,14 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
               Switch(
                 value: _heatmap,
                 onChanged: (v) => setState(() => _heatmap = v),
+              ),
+              Text(s.t("drawing_isolux")),
+              Switch(
+                key: const Key("drawing_isolux_switch"),
+                value: _isolux,
+                onChanged: _heatmap
+                    ? (v) => setState(() => _isolux = v)
+                    : null,
               ),
             ]),
           ),
@@ -651,19 +1048,8 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
                         _setPlan(_rebuild(devices: [
                           for (final d in _plan.devices)
                             if (d.id == selected.id)
-                              PlanDevice(
-                                id: d.id,
-                                kind: d.kind,
-                                roomId: d.roomId,
-                                circuitId: v,
-                                x: d.x,
-                                y: d.y,
-                                loadW: d.loadW,
-                                pf: d.pf,
-                                mountingHeightM: d.mountingHeightM,
-                                luminaireId: d.luminaireId,
-                                detectorType: d.detectorType,
-                              )
+                              PlanDevice.fromJson(
+                                  {...d.toJson(), "circuit_id": v})
                             else
                               d
                         ]));
@@ -801,35 +1187,84 @@ double _spaceU0(String useType) {
 const double _sceneScale = 60;
 const double _sceneOrigin = 40;
 
-double _planMaxY(FloorPlan plan) {
-  var maxY = 0.0;
-  for (final room in plan.rooms) {
-    for (final pt in room.points) {
-      maxY = max(maxY, pt.$2);
-    }
-  }
-  return maxY;
+/// Background segments parsed from a plan background map:
+/// [[x1, y1, x2, y2, layer], ...] in plan metres.
+List<(double, double, double, double)> _backgroundSegments(
+    Map<String, dynamic>? background) {
+  final raw = background?["segments"];
+  if (raw is! List) return const [];
+  return [
+    for (final e in raw)
+      if (e is List && e.length >= 4)
+        (
+          (e[0] as num).toDouble(),
+          (e[1] as num).toDouble(),
+          (e[2] as num).toDouble(),
+          (e[3] as num).toDouble(),
+        )
+  ];
 }
 
-Offset _toPlan(Offset scene, double maxY) => Offset(
-      (scene.dx - _sceneOrigin) / _sceneScale,
-      maxY - (scene.dy - _sceneOrigin) / _sceneScale,
+/// Plan bounds (minX, minY, maxX, maxY) covering rooms and the DXF
+/// background, so imported drawings outside the room area stay visible.
+(double, double, double, double) _planBounds(
+    FloorPlan plan, Map<String, dynamic>? background) {
+  var minX = 0.0, minY = 0.0, maxX = 0.0, maxY = 0.0;
+  var seen = false;
+  void include(double x, double y) {
+    if (!seen) {
+      minX = x;
+      minY = y;
+      maxX = x;
+      maxY = y;
+      seen = true;
+      return;
+    }
+    minX = min(minX, x);
+    minY = min(minY, y);
+    maxX = max(maxX, x);
+    maxY = max(maxY, y);
+  }
+
+  for (final room in plan.rooms) {
+    for (final pt in room.points) {
+      include(pt.$1, pt.$2);
+    }
+  }
+  for (final (x1, y1, x2, y2) in _backgroundSegments(background)) {
+    include(x1, y1);
+    include(x2, y2);
+  }
+  if (!seen) return (0, 0, 1, 1);
+  return (minX, minY, maxX, maxY);
+}
+
+Offset _toPlan(Offset scene, (double, double, double, double) bounds) =>
+    Offset(
+      bounds.$1 + (scene.dx - _sceneOrigin) / _sceneScale,
+      bounds.$4 - (scene.dy - _sceneOrigin) / _sceneScale,
     );
 
 class _PlanPainter extends CustomPainter {
   final FloorPlan plan;
+  final Map<String, dynamic>? background;
+  final (double, double, double, double) bounds;
   final String? selectedDeviceId;
   final String? selectedPanelId;
   final bool heatmap;
+  final bool isolux;
   final CalcResult? route;
   final Color textColor;
   final Color gridColor;
 
   const _PlanPainter({
     required this.plan,
+    required this.background,
+    required this.bounds,
     required this.selectedDeviceId,
     required this.selectedPanelId,
     required this.heatmap,
+    required this.isolux,
     required this.route,
     required this.textColor,
     required this.gridColor,
@@ -838,31 +1273,35 @@ class _PlanPainter extends CustomPainter {
   static const double _scale = _sceneScale; // px per metre in scene space
   static const double _origin = _sceneOrigin;
 
-  Offset _toScene(double x, double y, double maxY) =>
-      Offset(_origin + x * _scale, _origin + (maxY - y) * _scale);
+  Offset _toScene(double x, double y, double maxY) => Offset(
+      _origin + (x - bounds.$1) * _scale, _origin + (maxY - y) * _scale);
 
   @override
   void paint(Canvas canvas, Size size) {
-    var maxX = 0.0, maxY = 0.0;
-    for (final room in plan.rooms) {
-      for (final pt in room.points) {
-        maxX = max(maxX, pt.$1);
-        maxY = max(maxY, pt.$2);
-      }
-    }
+    final minX = bounds.$1;
+    final minY = bounds.$2;
+    final maxX = bounds.$3;
+    final maxY = bounds.$4;
     // Grid (0.5 m).
     final gridPaint = Paint()
       ..color = gridColor.withValues(alpha: 0.35)
       ..strokeWidth = 0.6;
-    for (var gx = 0.0; gx <= maxX + 1; gx += 0.5) {
-      final a = _toScene(gx, 0, maxY);
+    for (var gx = minX; gx <= maxX + 1; gx += 0.5) {
+      final a = _toScene(gx, minY, maxY);
       final b = _toScene(gx, maxY + 1, maxY);
       canvas.drawLine(a, b, gridPaint);
     }
-    for (var gy = 0.0; gy <= maxY + 1; gy += 0.5) {
-      final a = _toScene(0, gy, maxY);
+    for (var gy = minY; gy <= maxY + 1; gy += 0.5) {
+      final a = _toScene(minX, gy, maxY);
       final b = _toScene(maxX + 1, gy, maxY);
       canvas.drawLine(a, b, gridPaint);
+    }
+    // DXF background (grey, under rooms).
+    final bgPaint = Paint()
+      ..color = const Color(0xFF9E9E9E).withValues(alpha: 0.75)
+      ..strokeWidth = 1.1;
+    for (final (x1, y1, x2, y2) in _backgroundSegments(background)) {
+      canvas.drawLine(_toScene(x1, y1, maxY), _toScene(x2, y2, maxY), bgPaint);
     }
     // Heatmap.
     if (heatmap) {
@@ -883,6 +1322,48 @@ class _PlanPainter extends CustomPainter {
               Rect.fromCenter(center: c, width: cellW, height: cellH),
               Paint()..color = _heat(t).withValues(alpha: 0.55),
             );
+          }
+        }
+        // Isolux contours over the room heatmap (Phase 13).
+        if (isolux) {
+          final contours = isoluxSegments(
+              outcome.grid, outcome.gridX, outcome.gridY, isoluxLevels(lo, hi));
+          final under = Paint()
+            ..color = Colors.black.withValues(alpha: 0.35)
+            ..strokeWidth = 2.4
+            ..strokeCap = StrokeCap.round;
+          final line = Paint()
+            ..color = Colors.white
+            ..strokeWidth = 1.4
+            ..strokeCap = StrokeCap.round;
+          for (final contour in contours) {
+            (double, double, double, double)? longest;
+            var longestLen = -1.0;
+            for (final seg in contour.segments) {
+              final a = _toScene(room.x + seg.$1, room.y + seg.$2, maxY);
+              final b = _toScene(room.x + seg.$3, room.y + seg.$4, maxY);
+              canvas.drawLine(a, b, under);
+              canvas.drawLine(a, b, line);
+              final len = (b - a).distance;
+              if (len > longestLen) {
+                longestLen = len;
+                longest = seg;
+              }
+            }
+            if (longest != null) {
+              _drawText(
+                canvas,
+                contour.level.toStringAsFixed(0),
+                _toScene(
+                  room.x + (longest.$1 + longest.$3) / 2,
+                  room.y + (longest.$2 + longest.$4) / 2,
+                  maxY,
+                ),
+                size: 10,
+                color: Colors.white,
+                bold: true,
+              );
+            }
           }
         }
       }
@@ -1018,7 +1499,10 @@ class _PlanPainter extends CustomPainter {
   @override
   bool shouldRepaint(_PlanPainter old) =>
       old.plan != plan ||
+      old.background != background ||
+      old.bounds != bounds ||
       old.selectedDeviceId != selectedDeviceId ||
       old.heatmap != heatmap ||
+      old.isolux != isolux ||
       old.route != route;
 }

@@ -17,8 +17,8 @@ def test_health():
     assert resp.status_code == 200
     body = resp.json()
     assert body["status"] == "ok"
-    assert body["engine_version"] == "1.11.0"
-    assert body["codes_dataset_version"] == "phase10-seed-1"
+    assert body["engine_version"] == "1.12.0"
+    assert body["codes_dataset_version"] == "phase13-seed-1"
 
 
 def test_list_standards_and_filter():

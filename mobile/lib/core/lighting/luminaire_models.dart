@@ -9,6 +9,8 @@ library;
 
 import "dart:math";
 
+import "../calc/photometry.dart";
+
 /// Analytic distributions available for custom luminaires (mirrors the
 /// Python DISTRIBUTION_SHAPES; tables generated with the same
 /// normalisation so Python/Dart parity holds).
@@ -22,6 +24,20 @@ const List<String> distributionIds = [
   "highbay",
   "custom_table",
 ];
+
+/// Distribution display labels (EN, AR) — mirrors Python
+/// DISTRIBUTION_LABELS, including manufacturer photometry files.
+const Map<String, (String, String)> distributionLabels = {
+  "cosine": ("Cosine (Lambertian)", "جيب تمام (لامبرتي)"),
+  "wide": ("Wide", "واسع"),
+  "medium": ("Medium", "متوسط"),
+  "narrow": ("Narrow", "ضيق"),
+  "spot": ("Spot", "مركّز"),
+  "batwing": ("Batwing (wide)", "جناحي واسع"),
+  "highbay": ("Highbay", "أسقف عالية"),
+  "custom_table": ("Custom table", "جدول مخصص"),
+  "manufacturer_file": ("Manufacturer photometry file", "ملف قياس ضوئي من المصنع"),
+};
 
 double _shapeValue(String distribution, double thetaRad) {
   final c = cos(thetaRad);
@@ -92,6 +108,10 @@ class Luminaire {
   final String noteEn;
   final String noteAr;
 
+  /// Manufacturer IES/LDT photometry (Phase 13); null for seed/custom
+  /// analytic photometry.
+  final PhotometryData? photometry;
+
   const Luminaire({
     required this.id,
     required this.nameEn,
@@ -112,6 +132,7 @@ class Luminaire {
     this.custom = false,
     this.noteEn = "",
     this.noteAr = "",
+    this.photometry,
   });
 
   double get efficacyLmPerW => lumens / watts;
@@ -137,9 +158,34 @@ class Luminaire {
   double intensityCd(double thetaDeg) =>
       intensityCdPerKlm(thetaDeg) * lumens / 1000.0;
 
+  /// Absolute intensity (cd) towards (theta, phi): manufacturer
+  /// I(theta, phi) file data when attached, else the symmetric table.
+  double intensityCdPhi(double thetaDeg, [double phiDeg = 0]) {
+    final p = photometry;
+    if (p != null) return photometryIntensityCd(p, thetaDeg, phiDeg);
+    return intensityCd(thetaDeg);
+  }
+
+  /// Luminous aperture area (m2) for luminance/UGR work: photometry
+  /// luminous dimensions first, then overall dimensions, else 0.
+  double get luminousAreaM2 {
+    final p = photometry;
+    if (p != null && p.luminousLengthM > 0 && p.luminousWidthM > 0) {
+      return p.luminousLengthM * p.luminousWidthM;
+    }
+    if (lengthMm > 0 && widthMm > 0) return lengthMm * widthMm / 1e6;
+    return 0.0;
+  }
+
   /// (downward, upward, totalFluxPerKlm) via trapezoidal integration —
   /// identical rule to the Python engine.
   (double, double, double) fluxFractions() {
+    final p = photometry;
+    if (p != null) {
+      final (downLm, upLm, totalLm) = photometryFlux(p);
+      if (totalLm <= 0) return (0.0, 0.0, 0.0);
+      return (downLm / totalLm, upLm / totalLm, totalLm);
+    }
     var down = 0.0;
     var up = 0.0;
     final table = intensityTable;
@@ -193,6 +239,7 @@ class Luminaire {
     bool? custom,
     String? noteEn,
     String? noteAr,
+    Object? photometry = _unset,
   }) =>
       Luminaire(
         id: id ?? this.id,
@@ -214,7 +261,12 @@ class Luminaire {
         custom: custom ?? this.custom,
         noteEn: noteEn ?? this.noteEn,
         noteAr: noteAr ?? this.noteAr,
+        photometry: identical(photometry, _unset)
+            ? this.photometry
+            : photometry as PhotometryData?,
       );
+
+  static const Object _unset = Object();
 
   Map<String, dynamic> toJson() => {
         "id": id,
@@ -240,10 +292,49 @@ class Luminaire {
         "custom": custom,
         "note_en": noteEn,
         "note_ar": noteAr,
+        "photometry": photometry?.toJson(),
       };
 
   factory Luminaire.fromJson(Map<String, dynamic> j) {
     final rawTable = (j["intensity_table"] as List? ?? const []);
+    final rawPhotometry = j["photometry"];
+    final photometry = rawPhotometry is Map
+        ? PhotometryData.fromJson(Map<String, dynamic>.from(rawPhotometry))
+        : null;
+    var distribution = j["distribution"] as String? ?? "custom_table";
+    const shapeIds = {
+      "cosine",
+      "wide",
+      "medium",
+      "narrow",
+      "spot",
+      "batwing",
+      "highbay",
+    };
+    final List<(double, double)> table;
+    if (rawTable.isNotEmpty) {
+      table = [
+        for (final e in rawTable)
+          (
+            ((e as Map)["angle_deg"] as num).toDouble(),
+            (e["cd_per_klm"] as num).toDouble(),
+          )
+      ];
+      if (!shapeIds.contains(distribution) &&
+          distribution != "manufacturer_file") {
+        distribution = "custom_table";
+      }
+    } else if (shapeIds.contains(distribution)) {
+      table = tableForDistribution(distribution);
+    } else if (photometry != null) {
+      // Derive the rotationally averaged table from the file data.
+      table = photometryAverageTable(
+          photometry, photometryFlux(photometry).$3);
+      distribution = "manufacturer_file";
+    } else {
+      throw ArgumentError(
+          "luminaire.intensity_table is required when no photometry is attached");
+    }
     return Luminaire(
       id: j["id"] as String? ?? "",
       nameEn: j["name_en"] as String? ?? "",
@@ -253,14 +344,8 @@ class Luminaire {
       watts: (j["watts"] as num?)?.toDouble() ?? 0,
       cctK: (j["cct_k"] as num?)?.toDouble() ?? 4000,
       cri: (j["cri"] as num?)?.toDouble() ?? 80,
-      distribution: j["distribution"] as String? ?? "custom_table",
-      intensityTable: [
-        for (final e in rawTable)
-          (
-            ((e as Map)["angle_deg"] as num).toDouble(),
-            (e["cd_per_klm"] as num).toDouble(),
-          )
-      ],
+      distribution: distribution,
+      intensityTable: table,
       lengthMm: (j["length_mm"] as num?)?.toDouble() ?? 0,
       widthMm: (j["width_mm"] as num?)?.toDouble() ?? 0,
       heightMm: (j["height_mm"] as num?)?.toDouble() ?? 0,
@@ -271,9 +356,25 @@ class Luminaire {
       custom: j["custom"] as bool? ?? true,
       noteEn: j["note_en"] as String? ?? "",
       noteAr: j["note_ar"] as String? ?? "",
+      photometry: photometry,
     );
   }
 }
+
+/// EN 12464-1 UGR limits per space type (metadata level — mirrors
+/// Python SPACE_TYPES ugr_limit; verify against the licensed standard).
+const Map<String, double> spaceTypeUgrLimits = {
+  "office": 19,
+  "classroom": 19,
+  "lecture_hall": 19,
+  "corridor": 25,
+  "stairs": 25,
+  "warehouse": 25,
+  "retail": 22,
+  "workshop": 22,
+  "parking_indoor": 25,
+  "hospital_ward": 19,
+};
 
 /// Space-type lighting guidance (EN 12464-1 metadata level).
 class SpaceType {
@@ -282,6 +383,7 @@ class SpaceType {
   final String nameAr;
   final double targetLux;
   final double u0Target;
+  final double _ugrLimit;
 
   const SpaceType({
     required this.id,
@@ -289,5 +391,11 @@ class SpaceType {
     required this.nameAr,
     required this.targetLux,
     required this.u0Target,
-  });
+    double ugrLimit = 0,
+  }) : _ugrLimit = ugrLimit;
+
+  /// UGR limit for the task/area; seed entries resolve via
+  /// [spaceTypeUgrLimits] unless an explicit value was supplied.
+  double get ugrLimit =>
+      _ugrLimit > 0 ? _ugrLimit : (spaceTypeUgrLimits[id] ?? 19);
 }

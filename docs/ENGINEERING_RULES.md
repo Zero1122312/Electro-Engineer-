@@ -651,3 +651,109 @@ Management guidance defaults (50 % in-progress, 14-day window,
 sign-off (TABLE_VERIFICATION §2.35, row 56).
 
 **Standing disclaimer (appears in-app and in PDFs):** Electro Engineer Phase 1 provides preliminary calculations based on standard engineering formulas and typical tabulated values. Verify all results against the licensed current editions of the applicable standards and project specifications, and obtain specialist review before construction or professional release.
+
+## 15. Launch rules (Phase 12)
+
+### 15.1 Verification gate as data
+
+`docs/TABLE_VERIFICATION.md` §4 is mirrored as structured data in
+`calculation_engine/verification.py` (Dart:
+`mobile/lib/core/calc/verification_data.dart`, generated — never
+hand-edit). `verification_status` reports signed/open/blocking
+counts; `ok` is true only when no release-blocking row (1-10) is
+open. Signing a row means: licensed check recorded in
+TABLE_VERIFICATION §4, engine data updated + tests green if
+values changed, row flipped in verification.py, Dart data
+regenerated. The in-app Verification screen shows the same state
+to users — the gate is transparency, not marketing.
+
+### 15.2 Error handling
+
+The app captures Flutter/platform/zone errors into a bounded
+on-device log (50 entries, stack truncated) with a friendly
+bilingual error screen; nothing is transmitted. The backend logs
+structured JSON lines with request ids (`ELECTRO_LOG_FORMAT=text`
+for human logs) and returns `{detail, request_id}` on unhandled
+errors. No third-party crash SDK ships without Mohamed's choice
+(RELEASE_CHECKLIST.md §6).
+
+### 15.3 Versioning
+
+App semver (`1.0.0+build`), engine version and API version move
+independently (RELEASE_CHECKLIST.md §0). Engine data changes
+always bump `ENGINE_VERSION` and re-run the reference vectors.
+
+### 15.4 Persistence migration
+
+SharedPreferences-JSON remains the live store. The SQLite
+migration transform + verifier live in
+`mobile/lib/core/storage/migration.dart` behind
+`sqliteMigrationEnabled = false`; the switch procedure is
+`docs/PERSISTENCE_MIGRATION.md`. Legacy blobs are kept as backup
+for one release after any future switch.
+
+## 16. Photometry, UGR, daylight, DXF import (Phase 13)
+
+### 16.1 Manufacturer photometry (IES LM-63 / EULUMDAT)
+
+Imported files become a photometry dict of absolute candela on a
+(phi, gamma) grid. IES relative photometry scales by
+multiplier × ballast × lamp lumens/1000; `lumens = -1` is
+absolute photometry; TILT=INCLUDE applies the factor at 0° tilt.
+LDT candela (cd/klm) scales by conversion × lamp flux/1000.
+Symmetry expansion mirrors phi into the stored range (axial /
+quadrant / half / full / C0-C180 / C90-C270) before bilinear
+interpolation; phi = 0 is plan +x, increasing towards +y, and
+the point-by-point engine evaluates I(theta, phi) with
+phi = atan2(dy, dx) of the luminaire→point direction. Flux
+integrates 2π·Iavg(γ)·sin γ (trapezoidal over stored γ nodes,
+φ-averaged intensity); the split-flux UF consumes the file's
+down/up zonal split. Imported luminaires carry
+`verification_status = manufacturer_file` and the
+rotationally averaged cd/klm table for table-based paths.
+Synthetic sample files in `calculation_engine/samples/` are
+test fixtures, never manufacturer data.
+
+### 16.2 UGR (CIE 117)
+
+UGR = 8·log10((0.25/Lb)·Σ L²ω/p²) over luminaires with
+forward distance > 0.05 m from the observer. L =
+I(γ, φ)·MF/(A·cos γ), ω = A·cos γ/d², p from the CIE 117 Guth
+formula p(σ, τ) (σ: angle between line of sight and
+eye→source line; τ = atan(|lateral|/dz)), clamped ≥ 1.
+Lb = ρ_avg·Eavg/π with Eavg from the photometric-UF lumen
+method. Limits are per-task EN 12464-1 guidance
+(`SPACE_TYPES.ugr_limit`), metadata level — §2.36 sign-off.
+
+### 16.3 Daylight and LENI
+
+DF_avg = T·Aw·θ·M/(A_total·(1−ρ_avg²)) [%] (BRE/Lynes).
+Components split by flux fractions (vertical-window factor
+0.5, 45 % of direct entering flux to the workplane, obstruction
+reflectance externally, ρ/(1−ρ) internally), scaled to the BRE
+total. DFmin guidance from depth/window-height ratio (0.4 up
+to 2.5, else 0.2). LENI = P·t·F_D·F_O/(1000·A) with DF-binned
+F_D — §2.37/§2.38 sign-off. Daylight outputs are estimates;
+detailed design needs a daylight model.
+
+### 16.4 Isolux, wall illuminance, 3D view
+
+Isolux contours: marching squares on the lux grid (linear edge
+interpolation, centre-average saddle decider). Wall
+illuminance: E_v = Σ I(γ, φ)·cos(incidence)/d² on the vertical
+wall plane. The app's isometric 3D false-colour view renders
+the workplane grid (capped 40×40) plus wall bands from
+`wall_illuminance_direct`; it is a visualisation of the same
+point-by-point numbers, not a ray-traced render.
+
+### 16.5 DXF import
+
+Subset: LINE/LWPOLYLINE/POLYLINE+VERTEX/CIRCLE/TEXT with
+$INSUNITS scaling; explicit scale factor or two-point
+calibration (points in raw file units) overrides. Rooms are
+detected from closed polylines and A-ROOM axis-aligned
+rectangles (horizontal-pair + vertical-coverage rule, so
+adjacent rooms sharing a wall resolve); all linework returns
+as a plan `background` tracing layer preserved through
+validation, SVG and the editor. Blocks/splines/hatches are
+not imported — §2.39 sign-off.

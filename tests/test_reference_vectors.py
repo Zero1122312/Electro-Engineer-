@@ -55,6 +55,11 @@ from calculation_engine import (
     progress_report,
     project_status,
     verification_status,
+    import_photometry,
+    ugr_calculation,
+    daylight_calculation,
+    lighting_isolux,
+    drawing_dxf_import,
 )
 
 CALCULATORS = {
@@ -102,6 +107,11 @@ CALCULATORS = {
     "pm_dashboard": dashboard_summary,
     "pm_progress_report": progress_report,
     "verification_status": verification_status,
+    "photometry_import": import_photometry,
+    "lighting_ugr": ugr_calculation,
+    "lighting_daylight": daylight_calculation,
+    "lighting_isolux": lighting_isolux,
+    "drawing_dxf_import": drawing_dxf_import,
 }
 
 VECTORS_PATH = os.path.join(

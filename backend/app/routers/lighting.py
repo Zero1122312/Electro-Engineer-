@@ -20,9 +20,12 @@ from calculation_engine import (
     SEED_LUMINAIRES,
     SPACE_TYPES,
     ValidationError,
+    daylight_calculation,
     emergency_lighting_check,
+    lighting_isolux,
     lighting_layout,
     lighting_point_grid,
+    ugr_calculation,
 )
 
 from ..schemas import (
@@ -131,6 +134,7 @@ def list_space_types() -> list[SpaceTypeOut]:
             name_ar=space["name_ar"],
             target_lux=space["target_lux"],
             u0_target=space["u0_target"],
+            ugr_limit=space.get("ugr_limit", 19.0),
             clause_id=_SPACE_TYPE_CLAUSE_ID,
             verification_status=_SPACE_TYPE_VERIFICATION,
         )
@@ -186,3 +190,33 @@ def layout(payload: LightingRequest, request: Request) -> dict[str, Any]:
 @router.post("/emergency")
 def emergency(payload: LightingRequest, request: Request) -> dict[str, Any]:
     return _run(request, payload, emergency_lighting_check)
+
+
+@router.post("/ugr")
+def ugr(payload: LightingRequest, request: Request) -> dict[str, Any]:
+    """UGR glare rating (CIE 117) for a luminaire layout."""
+    return _run(request, payload, ugr_calculation)
+
+
+@router.post("/daylight")
+def daylight(payload: LightingRequest, request: Request) -> dict[str, Any]:
+    """Daylight factor (BRE) + simplified LENI estimate."""
+    try:
+        result = daylight_calculation(**payload.inputs)
+    except ValidationError as exc:
+        raise _validation_error(exc) from exc
+    except TypeError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return result.to_dict()
+
+
+@router.post("/isolux")
+def isolux(payload: LightingRequest, request: Request) -> dict[str, Any]:
+    """Marching-squares isolux contours for a lux grid."""
+    try:
+        result = lighting_isolux(**payload.inputs)
+    except ValidationError as exc:
+        raise _validation_error(exc) from exc
+    except TypeError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return result.to_dict()
