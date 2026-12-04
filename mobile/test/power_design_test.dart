@@ -13,8 +13,8 @@ void expectClose(double actual, double expected, [String? label]) {
 }
 
 void main() {
-  test("engine version is 1.3.0", () {
-    expect(engineVersion, "1.3.0");
+  test("engine version is 1.6.0", () {
+    expect(engineVersion, "1.8.0");
   });
 
   test("S transformer vector", () {

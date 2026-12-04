@@ -4,6 +4,7 @@ import "package:flutter_riverpod/flutter_riverpod.dart";
 import "../../core/l10n/app_strings.dart";
 import "../../core/lighting/luminaire_models.dart";
 import "../../core/lighting/luminaire_repository.dart";
+import "../../core/visuals/device_illustrations.dart";
 import "luminaire_detail_screen.dart";
 import "luminaire_form_screen.dart";
 
@@ -118,10 +119,10 @@ class _LuminairePickerScreenState
                   margin:
                       const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                   child: ListTile(
-                    leading: Icon(
-                      lum.luminaireType == "emergency"
-                          ? Icons.emergency_outlined
-                          : Icons.lightbulb_outline,
+                    leading: LuminaireIllustration.fromLuminaire(
+                      lum,
+                      size: 52,
+                      semanticsLabel: s.t("type_${lum.luminaireType}"),
                     ),
                     title: Text(isArabic ? lum.nameAr : lum.nameEn),
                     subtitle: Text(

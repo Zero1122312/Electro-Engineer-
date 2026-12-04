@@ -22,12 +22,24 @@ from fastapi import FastAPI  # noqa: E402
 from calculation_engine import ENGINE_VERSION  # noqa: E402
 from knowledge_core import dataset_version  # noqa: E402
 
-from .routers import calculations, lighting, panels, power, projects, standards  # noqa: E402
+from .routers import (  # noqa: E402
+    boq,
+    calculations,
+    drawing,
+    elv,
+    fire,
+    lighting,
+    panels,
+    power,
+    projects,
+    standards,
+    testing,
+)
 from .store import LuminaireStore, ProjectStore  # noqa: E402
 
 app = FastAPI(
     title="Electro Engineer API",
-    version="0.5.0",
+    version="0.9.0",
     description=(
         "Knowledge Core backend: standards library (metadata + original "
         "summaries), projects, the shared calculation engine, the "
@@ -36,7 +48,16 @@ app = FastAPI(
         "Phase 4 panel API (fault level, panel schedules, protection "
         "checks, busbar and enclosure guidance) and the Phase 5 power "
         "API (transformer/generator/UPS sizing, PF correction, earthing, "
-        "SLD generation)."
+        "SLD generation) and the Phase 6 fire & ELV API (detector "
+        "layout, loop/battery/sounder design, CCTV/access-control "
+        "budgets, structured-cabling PoE checks) and the Phase 7 "
+        "site & testing API (insulation, loop impedance, RCD, earth "
+        "electrode and continuity evaluators, test sessions and "
+        "commissioning checklists) and the Phase 8 BOQ & reports API "
+        "(quantity takeoff, priced bills of quantities, cable "
+        "schedules, report-pack manifests, CSV/XLSX exports) and the "
+        "Phase 9 Drawing Studio API (floor-plan auto-layout, Manhattan "
+        "cable routing, plan validation, SVG/DXF exports)."
     ),
 )
 
@@ -50,6 +71,11 @@ app.include_router(calculations.router)
 app.include_router(lighting.router)
 app.include_router(panels.router)
 app.include_router(power.router)
+app.include_router(fire.router)
+app.include_router(elv.router)
+app.include_router(testing.router)
+app.include_router(boq.router)
+app.include_router(drawing.router)
 
 
 @app.get("/health", tags=["meta"])

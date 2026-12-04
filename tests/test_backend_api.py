@@ -17,8 +17,8 @@ def test_health():
     assert resp.status_code == 200
     body = resp.json()
     assert body["status"] == "ok"
-    assert body["engine_version"] == "1.3.0"
-    assert body["codes_dataset_version"] == "phase5-seed-1"
+    assert body["engine_version"] == "1.8.0"
+    assert body["codes_dataset_version"] == "phase7-seed-1"
 
 
 def test_list_standards_and_filter():
@@ -26,7 +26,7 @@ def test_list_standards_and_filter():
     assert resp.status_code == 200
     assert len(resp.json()) >= 9
     eg = client.get("/standards", params={"country": "EG"})
-    assert [s["id"] for s in eg.json()] == ["eg-code"]
+    assert [s["id"] for s in eg.json()] == ["eg-code", "eg-fire-code"]
 
 
 def test_search_arabic_and_english():

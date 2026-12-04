@@ -287,6 +287,223 @@ releases are preliminary/educational only (Roadmap §7).
   tables with downstream devices). Confirm whether Ics must also be
   checked per project specification.
 
+### 2.20 Detector spacing guidance (Phase 6)
+
+- **Engine data:** point-detector bands — smoke 60 m²/7.5 m (ceiling
+  ≤ 6 m), 80 m²/8.5 m (≤ 12 m); heat 30 m²/5.0 m (≤ 6 m), 40 m²/5.5 m
+  (≤ 7.5 m); wall limit = half spacing; corridor spacing 15 m (smoke)
+  / 10 m (heat) for corridors ≤ 2 m wide; beam threshold 10% of
+  ceiling height; minimum wall clearance 0.5 m
+  (`DETECTOR_GUIDANCE` in `fire_elv.py`).
+- **Verify against:** licensed EN 54-14 (detector siting tables,
+  ceiling-height classes, beam/ceiling-void rules, corridor rules)
+  and the Egyptian Code for Fire Protection of Buildings (adopted
+  edition, detector placement and zoning requirements). Confirm
+  whether national rules cap the area per detector below the EN 54-14
+  guidance for any occupancy.
+
+### 2.21 Fire-loop device data (Phase 6)
+
+- **Engine data:** 126 devices/loop capacity, isolator every 32
+  devices, quiescent 0.5 mA/device, detector alarm 15 mA, sounder
+  alarm 20 mA, loop current limit 500 mA, 24 V supply / 17 V device
+  minimum, cable sizes 1.0–6 mm², 1000 m loop-length warning.
+- **Verify against:** the selected panel manufacturer's loop
+  calculator and device datasheets (protocol capacities, isolator
+  ratings per EN 54-17, sounder current vs tone/volume, cable
+  capacitance limits). These values vary widely by manufacturer and
+  must be replaced per project.
+
+### 2.22 Fire-alarm battery basis (Phase 6)
+
+- **Engine data:** 24 h standby + 30 min alarm, aging factor 1.25,
+  12 V SLA block series 7–200 Ah (max 4 parallel strings), charger
+  rule = quiescent + 80% recharge in 24 h.
+- **Verify against:** licensed EN 54-4 (battery/charger requirements,
+  recharge time, fault monitoring) and the governing fire code's
+  standby duration (some occupancies require 72 h). Confirm block
+  sizes and discharge behaviour with the battery manufacturer.
+
+### 2.23 Sounder criteria (Phase 6)
+
+- **Engine data:** 65 dB(A) minimum, ≥ 5 dB above ambient, 75 dB(A)
+  sleeping areas, VAD threshold 85 dB(A) ambient, 120 dB(A) maximum,
+  6 dB room-loss allowance, inverse-square falloff.
+- **Verify against:** licensed EN 54-14 (audibility criteria), EN 54-3
+  (sounder output data), EN 54-23 (VAD coverage classes) and national
+  guidance for sleeping accommodation and hearing-impaired occupants.
+  Confirm door-attenuation assumptions for enclosed rooms.
+
+### 2.24 CCTV / PoE / structured-cabling data (Phase 6)
+
+- **Engine data:** IEEE 802.3 PSE class powers (af 15.4 W, at 30 W,
+  bt3 60 W, bt4 90 W), PD limits/minimum voltages, channel rules
+  90 + 10 = 100 m, conductor resistance Cat5e/Cat6 9.4 Ω/100 m,
+  Cat6A 8.2 Ω/100 m at 20 °C, UPS VA series and Phase 5 battery
+  factors, 25% PoE/PSU spare-capacity guidance.
+- **Verify against:** licensed IEEE 802.3 (PoE clauses), ANSI/TIA-568
+  and ISO/IEC 11801 (channel limits, resistance, bundle-heating
+  derating per TIA TSB-184), EN 62676 (recording/retention), and
+  camera/switch manufacturer data (PSE voltage range, per-port
+  budgets, storage calculators).
+
+### 2.25 Access-control device data (Phase 6)
+
+- **Engine data:** reader 100 mA, maglock 500 mA @ 100% duty, strike
+  300 mA @ 10% duty, controller 300 mA, 2 doors/controller, PSU
+  series 2–30 A, battery basis 4 h standby + 30 min alarm × 1.25.
+- **Verify against:** licensed EN 60839-11 (grading, standby
+  requirements) and selected hardware datasheets (inrush currents,
+  REX/exit devices, lock cable voltage-drop limits). Confirm the
+  fire-release interface and escape-route locking rules with the
+  Egyptian fire code and the project fire strategy.
+
+### 2.26 Elsewedy Egyptian cable reference (APPROVED — Mohamed sign-off 2026-12-04)
+
+- **Source:** Elsewedy Cables "Power Cables Catalogue" (no printed
+  edition; PDF created 2024-01-02, 170 pp.) — full extraction report in
+  `docs/ELSEWEDY_EXTRACTION.md`; structured dataset
+  `knowledge_core/elsewedy_cables.json` (`elsewedy-eg-1`); engine data
+  generated into `calculation_engine/elsewedy.py` +
+  `mobile/lib/core/calc/elsewedy_data.dart`.
+- **Status of every Elsewedy row below: APPROVED by Mohamed on
+  2026-12-04** (his instruction: «اعتمد السويدي مرجع افتراضي»).
+  `elsewedy_eg` is now the engine default reference (installation
+  default `free_air`); `iec_typical` remains selectable. Elsewedy
+  results cite "Elsewedy Power Cables Catalogue (PDF 2024), p.X —
+  approved reference (Mohamed, 2026-12-04)" and no longer carry a
+  pending-sign-off warning. Approval covers: catalogue edition
+  acceptance (A5), the multicore 2-core/3-core + free-air-default
+  mapping, kt Tables 3–4 interpolation/clamping, kg Tables 9–10
+  choices with the duct IEC fallback, the VD R/X derivation from
+  Table 19, the SC Tables 14–17 method, anomaly dispositions A1–A4
+  (A1: p.63 "9" treated as 69 A print error — Cu/PVC 10 mm²
+  free-air results carry an A1 warning; A2–A4 noted, engine paths
+  unaffected as documented), and `elsewedy_eg` as default.
+  **Manufacturer data ≠ Egyptian Code compliance:** code-edition
+  confirmation and clause-level compliance sign-off remain a
+  separate future item (rows 1–12 / Egyptian Code position).
+
+| Engine data | Catalogue source | Status |
+|---|---|---|
+| Multicore unarmoured ratings (ground/duct/free air), Cu/Al × PVC/XLPE, 2/3-core, 1.5–300 mm² | pp.70, 72, 88, 90 | APPROVED 2026-12-04 (Mohamed) |
+| Rating conditions (air 30 °C shaded, ground 20 °C, 1.0 K·m/W, 0.5 m, IEC 60287) | p.18 | APPROVED 2026-12-04 (Mohamed) |
+| kt Tables 3–4 (linear interpolation, clamp 15–55 °C) | p.19 | APPROVED 2026-12-04 (Mohamed) |
+| kg Table 10 (air, perforated touching 1 tray) / Table 9 (ground trefoil); duct = IEC fallback | p.21 | APPROVED 2026-12-04 (Mohamed) |
+| R: DC20 + Table 1 α to Tmax; X derived from Table 19 (pf 0.8, √3 basis) | pp.19, 27 + product tables | APPROVED 2026-12-04 (Mohamed) |
+| SC: Tables 14–17 1 s ratings + implied k (115.0/143.33/75.83/94.17) | pp.24–25 | APPROVED 2026-12-04 (Mohamed) |
+| Dataset-only tables (5–8, 11–13, 18, single-core/armoured ratings, 400–500 mm²) | pp.20–26, 61–99 | APPROVED 2026-12-04 (Mohamed) |
+
+- **Conflicts vs the IEC-typical engine data** (different installation
+  basis — method C clipped direct vs Elsewedy free-air/ground/duct per
+  IEC 60287; see ELSEWEDY_EXTRACTION.md §6 for the full table):
+  120 mm² Iz0 — Cu/PVC 220 vs 270 (air) / 315 (ground) / 234 (duct);
+  Cu/XLPE 259 vs 337/368/272; Al/PVC 172 vs 210/245/182; Al/XLPE 205
+  vs 262/286/211. Free-air exceeds method C by +14–42 % depending on
+  combo. kt Table 3 is slightly more conservative than the √ formula
+  above 30 °C (PVC 40 °C: 0.84 vs 0.866); kg Table 10 is markedly less
+  conservative than the engine grouping table (3 cables: 0.82 vs
+  0.70). SC k factors agree within rounding. The §2.1 doc↔engine
+  discrepancy (269 vs 259 A) is not resolved by Elsewedy.
+- **Anomalies dispositioned 2026-12-04 (Mohamed):** A1 p.63 "9"
+  treated as 69 A (print error; dataset stores 69 with the printed
+  9 retained, and Cu/PVC 10 mm² free-air results carry an A1
+  warning); A2 Table 11 non-monotonic entries noted (engine uses
+  Table 10); A3 XLPE AC column ≤16 mm² noted (engine derives R
+  from DC20 + α); A4 Table 18 column order noted (engine VD uses
+  Table 19; verify before any single-core VD use); A5 no printed
+  edition — catalogue (PDF 2024) accepted as the reference edition
+  — see ELSEWEDY_EXTRACTION.md §7.
+- **Confirmed (Mohamed, 2026-12-04):** this catalogue is the
+  Egyptian reference edition; the 2-core/3-core + free-air-default
+  mapping; grouping-table choices and the duct fallback; kt
+  interpolation/clamping; the VD R/X derivation; the SC table
+  method; anomaly dispositions above; and `elsewedy_eg` is the
+  default reference. Egyptian Code position: manufacturer data
+  does not replace code compliance — licensed-code verification
+  remains open as a separate future item.
+
+### 2.27 Insulation-resistance minima and test voltages (Phase 7)
+
+- **Engine data:** SELV/PELV 0.5 MΩ @ 250 V DC; ≤ 500 V circuits
+  0.5 MΩ @ 500 V; > 500 V 1.0 MΩ @ 1000 V; temperature correction
+  halving per 10 °C to a 20 °C reference; < 2× margin warning.
+- **Verify against:** licensed IEC 60364-6 Table 6.1 (bands,
+  minima, test voltages, test application points) and IEC 61557-2
+  (instrument requirements); confirm the temperature-correction
+  rule and any Egyptian Code additions.
+
+### 2.28 Loop-impedance criteria (Phase 7)
+
+- **Engine data:** Zs_max = U0/Ia with Ia = curve upper magnetic
+  threshold (B 5×, C 10×, D 20× In, as §2.13); RCD criterion
+  50 V/IΔn; 80 % ambient-reading rule band; disconnection times
+  reused from Phase 4.
+- **Verify against:** licensed IEC 60364-4-41 (Zs ≤ U0/Ia, device
+  Ia from manufacturer time-current curves where instantaneous
+  trip is not assured), IEC 60364-6 (measurement methods, Zs at
+  every point vs sampling), and the status of the 80 % rule of
+  thumb in the governing code.
+
+### 2.29 RCD trip-time and ramp limits (Phase 7)
+
+- **Engine data:** general RCD ≤ 300 ms @ 1×IΔn, ≤ 40 ms @ 5×IΔn;
+  S-type 130–500 ms @ 1×IΔn, ≤ 150 ms @ 5×IΔn; ramp trip in
+  (0.5×IΔn, 1×IΔn].
+- **Verify against:** licensed IEC 61008-1/-2-1 (break times by
+  IΔn and type, incl. F/B types not yet modelled) and IEC 61557-6;
+  confirm test points (0°/180°, half-wave) in the governing code.
+
+### 2.30 Earth-electrode test rules (Phase 7)
+
+- **Engine data:** fall-of-potential current probe ≥ 5× electrode
+  length/depth, voltage probe at 62 %; TT limit Ra×IΔn ≤ 50 V;
+  seasonal factor 1–5 applied multiplicatively.
+- **Verify against:** licensed IEC 60364-5-54 / -6 and IEC 61557-5
+  (probe placement for rod/ring/grid electrodes, plateau checks),
+  and seasonal-correction practice for Egyptian soils.
+
+### 2.31 Continuity tolerance and checklist content (Phase 7)
+
+- **Engine data:** expected R1+R2 from ρ(T)/S×L (Phase 1 constants,
+  row 7); acceptance at measured ≤ expected × (1 + 10 %); hot
+  R1+R2 at insulation Tmax for Zs estimation; checklist item banks
+  following the IEC 60364-6 inspection/test sequence.
+- **Verify against:** licensed IEC 60364-6 (continuity methods,
+  ring-circuit cross-connection tests not yet modelled, inspection
+  schedule items) and IEC 61557-4; confirm the tolerance policy and
+  the Egyptian Code / authority checklist additions.
+
+### 2.32 BOQ seed rate library (Phase 8)
+
+- **Current source:** typical Egyptian market budget estimates
+  (EGP, 2026-12) embedded as the BOQ seed library; cable rates are
+  pattern-generated from a 3-core base table × core factor,
+  breaker rates from a rating/pole formula. Every result carries
+  `warn_rates_estimate` and every rate is user-editable.
+- **Verify against:** current supplier/contractor quotations
+  before any tender or purchase; review the pattern formulas and
+  the default waste (10 %), contingency (5 %) and VAT (14 %)
+  assumptions against the project contract terms.
+
+### 2.33 Drawing Studio guidance values (Phase 9)
+
+- **Current source:** design-assist rules embedded in the drawing
+  engine: detector coverage radius = EN 54-14 spacing limit / √2
+  (square-pattern worst-point distance) evaluated on a 0.5 m grid
+  inset by the room wall margin; minimum luminaire spacing 0.5 m;
+  socket connected load 200 W (editable per plan/device); route
+  height = ceiling − 0.3 m; conduit size class by circuit device
+  count (≤4: 20 mm, ≤8: 25 mm, else 32 mm); default panel fault
+  level Ik = 6 kA for Phase 4 checks when a plan panel states none.
+  Every drawing result carries `warn_drawing_assist`.
+- **Verify against:** the architectural drawings and the licensed
+  EN 54-14 / EN 12464-1 / IEC 60364 criteria for the project;
+  confirm socket load allowances, containment sizing (cable fill)
+  and the real fault level at each panel before installation or
+  ordering. Routed lengths are Manhattan estimates — measure final
+  routes on issued drawings.
+
 ## 3. What "verified" changes in the product
 
 - Per-table: replace typical values with licensed values, keep the
@@ -333,6 +550,29 @@ releases are preliminary/educational only (Roadmap §7).
 | 29 | Earthing η factors, soil ranges, Sverak grid (§2.18) | | | | |
 | 30 | MCCB/ACB frames + Icu/Ics policy (§2.19) | | | | |
 | 31 | IEC 60076 / 62040 / 60831 editions confirmed + clause refs recorded | | | | |
+| 32 | Detector spacing bands + corridor/beam rules vs EN 54-14 + Egyptian fire code (§2.20) | | | | |
+| 33 | Loop capacities/currents/isolators vs panel manufacturer data (§2.21) | | | | |
+| 34 | Fire battery basis (24 h + 30 min, charger rule) vs EN 54-4 + fire code (§2.22) | | | | |
+| 35 | Sounder criteria + VAD thresholds vs EN 54-14/-3/-23 (§2.23) | | | | |
+| 36 | PoE class powers, PD limits, channel rules, cable resistances vs IEEE 802.3 / TIA-568 (§2.24) | | | | |
+| 37 | Access-control currents/standby vs EN 60839-11 + hardware data (§2.25) | | | | |
+| 38 | EN 54 / EN 60839-11 / EN 62676 / TIA-568 editions confirmed + clause refs recorded | | | | |
+| 39 | Elsewedy catalogue edition accepted as Egyptian reference (A5) (§2.26) | Elsewedy Power Cables Catalogue (PDF 2024; no printed edition — A5 accepted) | 2026-12-04 | see §2.26 | yes — tests green |
+| 40 | Elsewedy multicore ratings + 2/3-core mapping + free-air default (§2.26) | Elsewedy catalogue pp.70/72/88/90 (multicore ratings) + p.18 conditions | 2026-12-04 | see §2.26 | yes — tests green |
+| 41 | Elsewedy kt Tables 3–4 interpolation/clamping (§2.26) | Elsewedy catalogue p.19 Tables 3–4 | 2026-12-04 | see §2.26 | yes — tests green |
+| 42 | Elsewedy kg Tables 9–10 choices + duct IEC fallback (§2.26) | Elsewedy catalogue p.21 Tables 9–10; duct = IEC fallback (approved) | 2026-12-04 | see §2.26 | yes — tests green |
+| 43 | Elsewedy VD R/X derivation from Table 19 (§2.26) | Elsewedy catalogue p.27 Table 19 + DC20/Table 1 α | 2026-12-04 | see §2.26 | yes — tests green |
+| 44 | Elsewedy SC Tables 14–17 method (§2.26) | Elsewedy catalogue pp.24–25 Tables 14–17 | 2026-12-04 | see §2.26 | yes — tests green |
+| 45 | Elsewedy anomalies A1–A4 disposition (§2.26) | A1→69 A print error (warning in results); A2–A4 noted (see §2.26) | 2026-12-04 | see §2.26 | yes — tests green |
+| 46 | elsewedy_eg default-reference decision + Egyptian Code position (§2.26) | elsewedy_eg = DEFAULT; manufacturer data ≠ Egyptian Code compliance (code sign-off separate) | 2026-12-04 | see §2.26 | yes — tests green |
+| 47 | Insulation minima/test voltages + temperature correction vs IEC 60364-6 Table 6.1 (§2.27) | | | | |
+| 48 | Zs criteria, Ia basis and 80 % rule vs IEC 60364-4-41/-6 (§2.28) | | | | |
+| 49 | RCD trip-time/ramp limits vs IEC 61008 (§2.29) | | | | |
+| 50 | Fall-of-potential probe rules + seasonal factor vs IEC 60364-5-54/-6 (§2.30) | | | | |
+| 51 | Continuity tolerance + checklist content vs IEC 60364-6 (§2.31) | | | | |
+| 52 | IEC 60364-6 / 61008 / 61557 editions confirmed + clause refs recorded | | | | |
+| 53 | BOQ seed rate library + pattern formulas + waste/contingency/VAT defaults vs current market quotations (§2.32) | | | | |
+| 54 | Drawing Studio guidance: coverage radius, socket load, route height, conduit classes, default Ik (§2.33) | | | | |
 
 **Sign-off:** ______________________  **Date:** ____________
 

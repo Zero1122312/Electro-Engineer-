@@ -319,6 +319,9 @@ class CircuitOutcome {
   final String disconnectionMode, selectivity;
   final double? selectivityRatio, rcdMa;
   final double rcdSuggestedMa;
+
+  /// Circuit route length (Phase 8 BOQ takeoff / cable schedule).
+  final double lengthM;
   final List<String> warningKeys;
   const CircuitOutcome({
     required this.name,
@@ -352,6 +355,7 @@ class CircuitOutcome {
     required this.rcdMa,
     required this.rcdSuggestedMa,
     required this.warningKeys,
+    this.lengthM = 0,
   });
 
   Map<String, dynamic> toJson() => {
@@ -363,6 +367,8 @@ class CircuitOutcome {
         "breaker_in_a": breakerInA,
         "breaker_curve": breakerCurve,
         "cable_size_mm2": cableSizeMm2,
+        "pe_size_mm2": peSizeMm2,
+        "length_m": lengthM,
         "iz_a": izA,
         "vd_pct": vdPct,
         "fault_current_end_a": faultCurrentEndA,
@@ -473,6 +479,7 @@ PanelOutcome designPanel({
     final cw = <String>[];
     final m = <String, dynamic>{
       "name": c.name, "phases": c.phases, "ib": ib, "demandIb": demandIb,
+      "lengthM": c.lengthM,
       "demandKw": demandKw, "demandKva": demandKva, "breakerIn": breakerIn,
       "curve": c.breakerCurve, "warnings": cw, "rcdMa": c.rcdMa,
       "rcdSuggested": c.circuitType == "final" ? 30.0 : 300.0,
@@ -819,6 +826,7 @@ PanelOutcome designPanel({
       rcdMa: m["rcdMa"] as double?,
       rcdSuggestedMa: m["rcdSuggested"] as double,
       warningKeys: cw,
+      lengthM: (m["lengthM"] as double?) ?? 0,
     ));
     warnings.addAll(cw);
   }

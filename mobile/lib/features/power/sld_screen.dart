@@ -8,6 +8,8 @@ import "../../core/panels/panel_repository.dart";
 import "../calculators/widgets/result_view.dart";
 import "power_pdf.dart";
 import "sld_painter.dart";
+import "../panels/widgets/panel_front.dart";
+import "../panels/widgets/panel_front_layout.dart";
 
 /// SLD screen (Phase 5): pick a saved Phase 4 panel, generate its
 /// single-line diagram from the calculated schedule, view it (failed
@@ -99,7 +101,10 @@ class _SldState extends ConsumerState<SldScreen> {
               const SizedBox(height: 8),
               ...list.map((p) => Card(
                     child: ListTile(
-                      leading: const Icon(Icons.dashboard_customize),
+                      leading: PanelFrontThumbnail(
+                        layout: PanelFrontLayout.fromPanel(p),
+                        strings: s,
+                      ),
                       title: Text(p.config.name),
                       subtitle: Text(
                           "${p.circuits.length} ${s.t("panel_circuits")}"),

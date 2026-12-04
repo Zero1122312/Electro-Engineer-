@@ -10,7 +10,38 @@ inputs. The engine is independent of any UI or backend so the same numbers
 can be reproduced by the Dart mirror (see ``reference_vectors.json``).
 """
 
+from .boq import (
+    SEED_RATES,
+    boq_to_csv,
+    boq_to_xlsx_bytes,
+    cable_schedule,
+    price_boq,
+    quantity_takeoff,
+    report_pack,
+    report_pack_text,
+    seed_rate_for,
+)
 from .cables import size_cable
+from .drawing import (
+    DEVICE_KINDS,
+    DXF_LAYERS,
+    drawing_export,
+    drawing_route_cables,
+    drawing_suggest_layout,
+    drawing_validate_plan,
+    plan_to_dxf,
+    plan_to_svg,
+    snap_to_grid,
+)
+from .fire_elv import (
+    access_control_budget,
+    cctv_budget,
+    detector_layout,
+    fire_alarm_battery,
+    fire_loop_design,
+    sounder_coverage,
+    structured_cabling,
+)
 from .lighting import lumen_method
 from .lighting_design import (
     SPACE_TYPES,
@@ -38,6 +69,17 @@ from .luminaires import (
     resolve_luminaire,
 )
 from .result import ENGINE_VERSION, CalculationResult
+from .site_testing import (
+    commissioning_checklist,
+    commissioning_checklist_items,
+    continuity_r1r2,
+    earth_electrode_test,
+    earth_fault_loop_test,
+    insulation_resistance_test,
+    make_test_record,
+    rcd_test,
+    test_session_summary,
+)
 from .validation import ValidationError
 from .voltage_drop import voltage_drop
 
@@ -58,6 +100,13 @@ __all__ = [
     "earthing_resistance",
     "generate_sld",
     "select_incoming_device",
+    "detector_layout",
+    "fire_loop_design",
+    "fire_alarm_battery",
+    "sounder_coverage",
+    "cctv_budget",
+    "access_control_budget",
+    "structured_cabling",
     "lumen_method",
     "lighting_point_grid",
     "lighting_layout",
@@ -69,4 +118,31 @@ __all__ = [
     "SEED_LUMINAIRES",
     "get_seed_luminaire",
     "resolve_luminaire",
+    "insulation_resistance_test",
+    "earth_fault_loop_test",
+    "rcd_test",
+    "earth_electrode_test",
+    "continuity_r1r2",
+    "make_test_record",
+    "test_session_summary",
+    "commissioning_checklist",
+    "commissioning_checklist_items",
+    "quantity_takeoff",
+    "price_boq",
+    "cable_schedule",
+    "report_pack",
+    "report_pack_text",
+    "boq_to_csv",
+    "boq_to_xlsx_bytes",
+    "SEED_RATES",
+    "seed_rate_for",
+    "drawing_suggest_layout",
+    "drawing_route_cables",
+    "drawing_validate_plan",
+    "drawing_export",
+    "plan_to_svg",
+    "plan_to_dxf",
+    "snap_to_grid",
+    "DEVICE_KINDS",
+    "DXF_LAYERS",
 ]

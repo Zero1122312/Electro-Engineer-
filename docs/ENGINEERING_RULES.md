@@ -319,4 +319,201 @@ Vectors live in `calculation_engine/reference_vectors.json` (8 hand-computed cas
 - **CIE lumen-method practice / EN 12464-1** — average-illuminance lumen method and illuminance-target guidance for indoor workplaces. Targets in-app are guidance presets, verified per jurisdiction/activity by the designer.
 - **Egyptian Electrical Code (الكود المصري للتركيبات الكهربية)** and **Saudi Building Code SBC 401** — target jurisdictions; Phase 1 defaults (5% total voltage drop, 3% lighting guidance) are configurable to match the governing local requirements once verified editions are adopted.
 
+---
+
+## 10. Fire & ELV Methods (Phase 6)
+
+All Phase 6 values are guidance-level typical data pending licensed
+verification (docs/TABLE_VERIFICATION.md §2.20–2.25). Every result
+carries the `FIRE_ELV_GUIDANCE_DISCLAIMER` assumption and EN 54 /
+TIA-568 / IEEE 802.3 clause references.
+
+### 10.1 Detector layout (`detector_layout`)
+
+- Guidance bands by ceiling height: smoke 60 m²/7.5 m (≤ 6 m),
+  80 m²/8.5 m (≤ 12 m); heat 30 m²/5.0 m (≤ 6 m), 40 m²/5.5 m
+  (≤ 7.5 m). Wall-distance limit = spacing/2. Inputs may override
+  area/spacing/wall limits (wall override also caps spacing at
+  2 × wall limit).
+- Centred rows×cols grid: start from `ceil(area / areaLimit)`,
+  grow the axis with the larger spacing ratio until area, spacing
+  and wall limits all pass (cap `max_detectors`, default 400).
+  Outputs include detector coordinates, wall distances and the
+  farthest ceiling-point distance (coverage radius on the plan).
+- Corridors ≤ 2 m wide: single row at 15 m (smoke) / 10 m (heat)
+  spacing, still subject to the area limit. Beams deeper than 10%
+  of ceiling height warn; `beam_bays` forces at least one detector
+  column per bay. Ceilings above the top band fail with an
+  aspirating/beam-detection warning.
+
+### 10.2 Addressable loop design (`fire_loop`)
+
+- Loops = ceil(total devices / capacity); busiest loop carries
+  ceil(total / loops) devices; isolators = ceil(devices per loop /
+  isolator interval) per loop.
+- Currents: quiescent = devices × mA/device; alarm adds detectors in
+  alarm and all loop sounders. Loop resistance R = 2ρL/A (copper,
+  temperature-corrected). Governing voltage drop is the single-break
+  case (alarm current through the full loop resistance); the intact
+  loop midpoint drop is one quarter of that. End voltage must stay
+  ≥ device minimum; on failure the next standard cable size that
+  satisfies the drop is recommended.
+
+### 10.3 Fire-alarm battery (`fire_battery`)
+
+- Required Ah = (Is × standby h + Ia × alarm h) × aging (default
+  24 h + 30 min, aging 1.25 — the reciprocal of the Phase 5 UPS
+  aging factor 0.8). Standard 12 V SLA blocks in series strings
+  (max 4 parallel); achieved standby is solved back from the
+  selection. Charger minimum = Is + 0.8 × selected Ah / 24 h.
+
+### 10.4 Sounder coverage (`sounder_coverage`)
+
+- Required level = max(65 dB(A), ambient + 5 dB); 75 dB(A) for
+  sleeping areas. Coverage radius r = 10^((L1m − room loss −
+  required)/20); square pattern spacing √2·r (worst point = cell
+  corner); count iterated until the minimum level is met. Enclosed
+  rooms force ≥ 1 sounder each; ambient ≥ 85 dB(A) recommends VADs.
+
+### 10.5 CCTV budget (`cctv_budget`)
+
+- Per camera group: PoE demand from watts or IEEE 802.3 class
+  (af 15.4 W, at 30 W, bt3 60 W, bt4 90 W PSE). Storage (decimal
+  TB) = bitrate × 3600 × record hours × motion factor / 8 / 1000
+  GB/day × retention days, plus overhead; disks from disk size.
+  UPS VA = (PoE + NVR + switch watts) / pf / max loading, selected
+  from the standard series; battery Wh reuses Phase 5 factors
+  (0.92 × 0.85 × 0.8).
+
+### 10.6 Access control (`access_control`)
+
+- Controllers = ceil(doors / doors per controller). Standby current
+  applies lock duty (maglock 100%, strike 10% typical); peak
+  current energises every lock. PSU recommended = smallest standard
+  ≥ peak × 1.25. Battery uses the §10.3 formula (default 4 h
+  standby). The fire-release interface warning is always raised.
+
+### 10.7 Structured cabling & PoE (`structured_cabling`)
+
+- Channel rules: horizontal ≤ 90 m, patch ≤ 10 m, channel ≤ 100 m.
+  Loop resistance from category data (Cat5e/Cat6 9.4, Cat6A
+  8.2 Ω/100 m per conductor at 20 °C, temperature-corrected);
+  effective resistance divides by powered pairs (2 or 4).
+- PD voltage solves V² − Vpse·V + P·Reff = 0 (upper root); maximum
+  deliverable PD power = min(class PD limit, Vmin·(Vpse − Vmin) /
+  Reff). Checks: PD voltage ≥ standard minimum, PD power ≤ class
+  limit, PSE power ≤ class maximum.
+
+
+## 11. Site & testing (Phase 7)
+
+Verification evaluators following the IEC 60364-6 structure; all
+limits are guidance values (TABLE_VERIFICATION §2.27–2.31).
+
+### 11.1 Insulation resistance (`insulation_test`)
+
+- Bands: SELV/PELV 0.5 MΩ @ 250 V DC; ≤ 500 V 0.5 MΩ @ 500 V;
+  > 500 V 1.0 MΩ @ 1000 V (overridable minimum). Optional
+  temperature correction to 20 °C: R_ref = R_meas × 2^((T−20)/10)
+  (halving per 10 °C). Verdict on the corrected value; margin
+  < 2× warns; test voltage below the band recommendation warns.
+
+### 11.2 Earth fault loop impedance (`loop_impedance_test`)
+
+- MCB: Zs_max = U0/Ia, Ia = curve upper magnetic threshold
+  (B 5×, C 10×, D 20× In — §9 basis). RCD fault protection:
+  Zs_max = 50 V/IΔn. PFC = U0/Zs. Required disconnection time from
+  §9 (TN 0.4/5 s, TT 0.2/1 s, IT alarm philosophy). Ambient
+  readings above 0.8×Zs_max pass with a marginal warning (80 %
+  rule).
+
+### 11.3 RCD test (`rcd_test`)
+
+- General: ≤ 300 ms @ 1×IΔn, ≤ 40 ms @ 5×IΔn. S-type: 130–500 ms
+  @ 1×IΔn, ≤ 150 ms @ 5×IΔn. Ramp must trip in (0.5×IΔn, 1×IΔn].
+  At least one measurement required; any failure fails the test.
+
+### 11.4 Earth electrode (`earth_electrode_test`)
+
+- Fall-of-potential: current probe ≥ 5× electrode length/depth,
+  voltage probe at 62 %. Target: explicit, else TT limit
+  Ra ≤ 50 V/IΔn; touch voltage Ra×IΔn reported. Optional seasonal
+  factor (1–5) multiplies the measured value before comparison.
+
+### 11.5 Continuity R1+R2 (`continuity_test`)
+
+- Expected R1+R2 = (ρ_T/S_phase + ρ_T/S_cpc) × L at test
+  temperature; hot value at insulation Tmax. Measured passes at
+  ≤ expected × (1 + tolerance), default +10 %. With Ze: estimated
+  Zs = Ze + (R1+R2)_hot checked against Zs_max (§11.2).
+
+### 11.6 Records, sessions and checklists
+
+- A test record: type, verdict, project/panel/circuit, instrument,
+  tester, date, measured readings, notes. A session passes only
+  when every record passes; per-type counts and pass rate are
+  reported, failures listed for rectification/retest.
+- Commissioning checklists follow the IEC 60364-6 sequence:
+  visual inspection, then continuity → insulation → polarity →
+  earth electrode → Zs → RCD → functional, with panel-type
+  additions (main/distribution/final), RCD items dropped when no
+  RCD is fitted, phase-sequence items on 3-phase boards only.
+
+
+## 12. Drawing Studio (Phase 9)
+
+### 12.1 Plan model
+
+Rooms (rectangle or polygon, dimensions, ceiling/workplane heights,
+use type → EN 12464-1 target lux/U0, wall margin, door/window
+openings), panels (position, mounting height, Ik, phases), circuits
+(panel, breaker In/curve, phases, pf, optional cable/PE size) and
+devices (luminaire, detector, sounder, socket, switch, camera —
+position, room, circuit, optional load/height). Coordinates are
+metres in plan space; polygon area by shoelace; containment by
+ray-casting (boundary counts as inside).
+
+### 12.2 Auto-layout (`drawing_suggest_layout`)
+
+Luminaires: the Phase 3 layout assistant grid for the room target,
+positions offset to plan coordinates and snapped to a 0.25 m grid
+(round half up). Detectors: the Phase 6 EN 54-14 guidance grid.
+Suggested devices carry no circuit assignment.
+
+### 12.3 Routing (`drawing_route`)
+
+Per circuit: Manhattan chain panel → devices ordered by Manhattan
+distance from the panel (ties by device id). Horizontal legs at the
+route height (default highest ceiling − 0.3 m) run in trunking;
+each device adds a vertical drop |route height − device height|
+(ceiling devices at the ceiling; socket 0.3 m, switch 1.2 m,
+camera 2.6 m defaults) and each circuit one panel riser. Bends =
+legs with both dx, dy ≠ 0, plus one per drop and one panel exit;
+junction boxes = bends. Takeoff: TRUNK-50 = horizontal total,
+CONDUIT-20/25/32 = drops + risers (size class by device count),
+CAB items for circuits stating a cable size. In the Phase 8
+takeoff/schedule, routed lengths replace panel length estimates
+for circuits with matching names.
+
+### 12.4 Validation (`drawing_validate`)
+
+Containment and circuit-assignment checks; luminaire spacing
+warning below 0.5 m; detector area/spacing/wall-distance against
+the Phase 6 bands and worst-point coverage on a 0.5 m grid
+(radius = spacing/√2); circuit loading Ib = P/(V·pf) (1φ) or
+P/(√3·V·pf) (3φ) vs breaker In (error above In, warning above
+80 % In; socket load 200 W default); full Phase 4 `design_panel`
+checks per panel with routed lengths and the panel Ik (default
+6 kA); lux recomputation per room with the Phase 3 point grid
+from placed luminaires (majority type when mixed) vs target/U0.
+
+### 12.5 Export (`drawing_export`)
+
+SVG: rooms, device symbols, circuit labels, legend, title block
+(AR/EN). DXF: minimal ASCII R12 subset (LINE/CIRCLE/TEXT, metres,
+layers A-ROOM/E-LIGHT/E-FIRE/E-POWER/E-ELV/E-CIRCUIT/E-TEXT) for
+AutoCAD handoff — symbols are circles with text tags, not blocks.
+The app renders the A4/A3 landscape plan PDF (title block, legend,
+optional lux heatmap and validation summary) from the same model.
+
 **Standing disclaimer (appears in-app and in PDFs):** Electro Engineer Phase 1 provides preliminary calculations based on standard engineering formulas and typical tabulated values. Verify all results against the licensed current editions of the applicable standards and project specifications, and obtain specialist review before construction or professional release.

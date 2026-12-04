@@ -6,8 +6,11 @@ import "../../core/calc/panel_design.dart";
 import "../../core/l10n/app_strings.dart";
 import "../../core/panels/panel_models.dart";
 import "../../core/panels/panel_repository.dart";
+import "../../core/visuals/visual_style.dart";
 import "../calculators/widgets/number_field.dart";
 import "panel_results_screen.dart";
+import "widgets/panel_front.dart";
+import "widgets/panel_front_layout.dart";
 
 /// Panel editor: panel + source settings and the circuit schedule.
 /// Circuits reuse the Phase 1 cable-sizing rules inside designPanel.
@@ -304,6 +307,29 @@ class _PanelEditorScreenState extends ConsumerState<PanelEditorScreen> {
                   onTap: () => _editCircuit(e.key),
                 ),
               )),
+          const SizedBox(height: 16),
+          Builder(
+            builder: (context) {
+              final collected = _collect();
+              PanelFrontLayout layout;
+              try {
+                layout = PanelFrontLayout.fromOutcome(
+                    collected, collected.calculate());
+              } catch (_) {
+                layout = PanelFrontLayout.fromPanel(collected);
+              }
+              return VisualFrame(
+                title: s.t("vis_panel_front"),
+                caption: s.t("vis_panel_front_caption"),
+                semanticsLabel: s.t("vis_panel_front"),
+                child: PanelFront(
+                  layout: layout,
+                  strings: s,
+                  onCircuitTap: (index) => _editCircuit(index),
+                ),
+              );
+            },
+          ),
           const SizedBox(height: 16),
           Row(
             children: [

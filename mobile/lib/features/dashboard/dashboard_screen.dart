@@ -3,8 +3,13 @@ import "package:flutter_riverpod/flutter_riverpod.dart";
 import "package:intl/intl.dart" hide TextDirection;
 import "../../core/l10n/app_strings.dart";
 import "../../core/storage/saved_results_provider.dart";
+import "../../core/visuals/device_illustrations.dart";
 import "../calculators/cable_sizing_screen.dart";
 import "../power/power_home_screen.dart";
+import "../fire/fire_home_screen.dart";
+import "../boq/boq_home_screen.dart";
+import "../drawing/drawing_home_screen.dart";
+import "../site/site_home_screen.dart";
 import "../lighting/lighting_home_screen.dart";
 import "../panels/panels_home_screen.dart";
 import "../calculators/widgets/result_view.dart";
@@ -14,25 +19,62 @@ import "../tools/tools_screen.dart";
 
 class _Module {
   final String key;
-  final IconData icon;
+  final String illustration;
   final bool active;
-  const _Module(this.key, this.icon, this.active);
+  const _Module(this.key, this.illustration, this.active);
 }
 
 const _modules = <_Module>[
-  _Module("mod_codes", Icons.menu_book, true),
-  _Module("mod_lighting", Icons.lightbulb_outline, true),
-  _Module("mod_power", Icons.electrical_services, true),
-  _Module("mod_cable", Icons.cable, true),
-  _Module("mod_panel", Icons.dashboard_customize, true),
-  _Module("mod_tools", Icons.handyman, true),
-  _Module("mod_ai", Icons.smart_toy_outlined, false),
-  _Module("mod_boq", Icons.receipt_long, false),
-  _Module("mod_drawing", Icons.draw_outlined, false),
-  _Module("mod_fire", Icons.fire_extinguisher_outlined, false),
-  _Module("mod_site", Icons.construction, false),
-  _Module("mod_project", Icons.folder_outlined, true),
+  _Module("mod_codes", "codes", true),
+  _Module("mod_lighting", "lighting", true),
+  _Module("mod_power", "power", true),
+  _Module("mod_cable", "cable", true),
+  _Module("mod_panel", "panel", true),
+  _Module("mod_tools", "tools", true),
+  _Module("mod_ai", "ai", false),
+  _Module("mod_boq", "boq", true),
+  _Module("mod_drawing", "drawing", true),
+  _Module("mod_fire", "fire", true),
+  _Module("mod_site", "site", true),
+  _Module("mod_project", "project", true),
 ];
+
+String _illustrationForCalculator(String calculator) {
+  return switch (calculator) {
+    "cable_sizing" => "cable",
+    "voltage_drop" => "vd",
+    "load_schedule" => "load",
+    "lighting" || "lighting_point_grid" || "lighting_layout" => "lighting",
+    "emergency_lighting" => "emergency",
+    "fault_level" || "panel_design" => "panel",
+    "transformer_sizing" => "transformer",
+    "generator_sizing" => "generator",
+    "ups_sizing" || "fire_battery" => "ups",
+    "pf_correction" => "pf",
+    "earthing" || "earth_electrode_test" => "earthing",
+    "sld_generation" => "sld",
+    "detector_layout" => "detector",
+    "fire_loop" => "loop",
+    "sounder_coverage" => "sounder",
+    "cctv_budget" => "cctv",
+    "access_control" => "access",
+    "structured_cabling" => "cabling",
+    "insulation_test" => "insulation",
+    "loop_impedance_test" => "loop_test",
+    "rcd_test" => "rcd",
+    "continuity_test" => "continuity",
+    "test_session" => "records",
+    "commissioning_checklist" => "checklist",
+    "quantity_takeoff" || "boq_pricing" || "cable_schedule" || "report_pack" =>
+      "boq",
+    "drawing_suggest_layout" ||
+    "drawing_route" ||
+    "drawing_validate" ||
+    "drawing_export" =>
+      "drawing",
+    _ => "tools",
+  };
+}
 
 class DashboardScreen extends ConsumerWidget {
   final VoidCallback onOpenAi;
@@ -55,6 +97,18 @@ class DashboardScreen extends ConsumerWidget {
         break;
       case "mod_power":
         screen = const PowerHomeScreen();
+        break;
+      case "mod_fire":
+        screen = const FireHomeScreen();
+        break;
+      case "mod_site":
+        screen = const SiteHomeScreen();
+        break;
+      case "mod_boq":
+        screen = const BoqHomeScreen();
+        break;
+      case "mod_drawing":
+        screen = const DrawingHomeScreen();
         break;
       case "mod_panel":
         screen = const PanelsHomeScreen();
@@ -102,7 +156,7 @@ class DashboardScreen extends ConsumerWidget {
           Card(
             color: theme.colorScheme.primaryContainer,
             child: ListTile(
-              leading: const Icon(Icons.smart_toy_outlined, size: 32),
+              leading: const ModuleIllustration(kind: "ai", size: 46),
               title: Text(s.t("ai_card_title")),
               subtitle: Text(s.t("ai_card_sub")),
               trailing: const Icon(Icons.arrow_forward_ios, size: 16),
@@ -132,10 +186,12 @@ class DashboardScreen extends ConsumerWidget {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(m.icon, size: 28,
-                            color: m.active
-                                ? theme.colorScheme.primary
-                                : theme.colorScheme.outline),
+                        ModuleIllustration(
+                          kind: m.illustration,
+                          size: 44,
+                          active: m.active,
+                          semanticsLabel: s.t(m.key),
+                        ),
                         const SizedBox(height: 6),
                         Text(
                           s.t(m.key),
@@ -149,16 +205,25 @@ class DashboardScreen extends ConsumerWidget {
                             padding: const EdgeInsets.only(top: 4),
                             child: Chip(
                               label: Text(
-                                  s.t(m.key == "mod_power"
-                                      ? "phase5_badge"
-                                      : (m.key == "mod_panel"
-                                          ? "phase4_badge"
-                                      : (m.key == "mod_lighting"
-                                          ? "phase3_badge"
-                                          : (m.key == "mod_codes" ||
-                                                  m.key == "mod_project"
-                                              ? "phase2_badge"
-                                              : "phase1_badge")))),
+                                  s.t(m.key == "mod_drawing"
+                                      ? "phase9_badge"
+                                      : (m.key == "mod_boq"
+                                      ? "phase8_badge"
+                                      : (m.key == "mod_site"
+                                      ? "phase7_badge"
+                                      : (m.key == "mod_fire"
+                                          ? "phase6_badge"
+                                          : (m.key == "mod_power"
+                                              ? "phase5_badge"
+                                              : (m.key == "mod_panel"
+                                                  ? "phase4_badge"
+                                                  : (m.key == "mod_lighting"
+                                                      ? "phase3_badge"
+                                                      : (m.key == "mod_codes" ||
+                                                              m.key ==
+                                                                  "mod_project"
+                                                          ? "phase2_badge"
+                                                          : "phase1_badge")))))))),
                                   style: const TextStyle(fontSize: 10)),
                               visualDensity: VisualDensity.compact,
                               padding: EdgeInsets.zero,
@@ -184,7 +249,11 @@ class DashboardScreen extends ConsumerWidget {
           else
             ...saved.take(5).map((e) => Card(
                   child: ListTile(
-                    leading: const Icon(Icons.calculate_outlined),
+                    leading: ModuleIllustration(
+                      kind: _illustrationForCalculator(e.result.calculator),
+                      size: 38,
+                      semanticsLabel: e.title,
+                    ),
                     title: Text(e.title),
                     subtitle: Text(
                       "${DateFormat("yyyy-MM-dd HH:mm").format(e.timestamp)} • ${e.summary}",

@@ -4,6 +4,10 @@
 import "../codes/standard_models.dart";
 
 const Map<String, List<ClauseRef>> clauseLinksByCalculator = {
+  "access_control": [
+    ClauseRef(clauseId: "en60839:power", standardId: "en-60839-11", refLabel: "EN 60839-11 (access power)", topic: "access-control"),
+    ClauseRef(clauseId: "eg-code:elv", standardId: "eg-code", refLabel: "الكود المصري — التيار الخفيف", topic: "elv"),
+  ],
   "cable_sizing": [
     ClauseRef(clauseId: "iec60364-5-52:521", standardId: "iec-60364-5-52", refLabel: "IEC 60364-5-52 §521", topic: "wiring-systems"),
     ClauseRef(clauseId: "iec60364-5-52:523", standardId: "iec-60364-5-52", refLabel: "IEC 60364-5-52 §523", topic: "cables"),
@@ -16,6 +20,27 @@ const Map<String, List<ClauseRef>> clauseLinksByCalculator = {
     ClauseRef(clauseId: "eg-code:protection", standardId: "eg-code", refLabel: "الكود المصري — الحماية", topic: "protection"),
     ClauseRef(clauseId: "sbc401:protection", standardId: "sbc-401", refLabel: "SBC 401 — Protection (topic)", topic: "protection"),
     ClauseRef(clauseId: "sbc401:cables", standardId: "sbc-401", refLabel: "SBC 401 — Wiring & cables (topic)", topic: "cables"),
+  ],
+  "cctv_budget": [
+    ClauseRef(clauseId: "ieee8023:poe", standardId: "ieee-802-3", refLabel: "IEEE 802.3 (PoE classes)", topic: "elv"),
+    ClauseRef(clauseId: "en62676:recording", standardId: "en-62676", refLabel: "EN 62676 (recording & retention)", topic: "cctv"),
+    ClauseRef(clauseId: "eg-code:elv", standardId: "eg-code", refLabel: "الكود المصري — التيار الخفيف", topic: "elv"),
+  ],
+  "commissioning_checklist": [
+    ClauseRef(clauseId: "iec-60364-6:6.4.3.8", standardId: "iec-60364-6", refLabel: "IEC 60364-6 §6.4.3.8", topic: "testing"),
+    ClauseRef(clauseId: "iec-60364-6:reporting", standardId: "iec-60364-6", refLabel: "IEC 60364-6 §6.4.4", topic: "verification"),
+  ],
+  "continuity_test": [
+    ClauseRef(clauseId: "iec-60364-6:6.4.3.2", standardId: "iec-60364-6", refLabel: "IEC 60364-6 §6.4.3.2", topic: "testing"),
+    ClauseRef(clauseId: "eg-code:testing", standardId: "eg-code", refLabel: "الكود المصري — التحقق والاختبارات", topic: "testing"),
+  ],
+  "detector_layout": [
+    ClauseRef(clauseId: "en5414:detector-siting", standardId: "en-54-14", refLabel: "EN 54-14 (detector siting)", topic: "fire-alarm"),
+    ClauseRef(clauseId: "eg-fire:alarm-systems", standardId: "eg-fire-code", refLabel: "الكود المصري للحريق — أنظمة الإنذار", topic: "fire-alarm"),
+  ],
+  "earth_electrode_test": [
+    ClauseRef(clauseId: "iec-60364-6:earth-electrode", standardId: "iec-60364-6", refLabel: "IEC 60364-6 §6.4.3.6 (electrode)", topic: "earthing"),
+    ClauseRef(clauseId: "eg-code:testing", standardId: "eg-code", refLabel: "الكود المصري — التحقق والاختبارات", topic: "testing"),
   ],
   "earthing": [
     ClauseRef(clauseId: "iec60364-4-41:411", standardId: "iec-60364-4-41", refLabel: "IEC 60364-4-41 §411", topic: "shock-protection"),
@@ -38,11 +63,23 @@ const Map<String, List<ClauseRef>> clauseLinksByCalculator = {
     ClauseRef(clauseId: "eg-code:protection", standardId: "eg-code", refLabel: "الكود المصري — الحماية", topic: "protection"),
     ClauseRef(clauseId: "sbc401:protection", standardId: "sbc-401", refLabel: "SBC 401 — Protection (topic)", topic: "protection"),
   ],
+  "fire_battery": [
+    ClauseRef(clauseId: "en544:battery", standardId: "en-54-4", refLabel: "EN 54-4 (standby battery)", topic: "fire-alarm"),
+    ClauseRef(clauseId: "eg-fire:alarm-systems", standardId: "eg-fire-code", refLabel: "الكود المصري للحريق — أنظمة الإنذار", topic: "fire-alarm"),
+  ],
+  "fire_loop": [
+    ClauseRef(clauseId: "en5414:loops", standardId: "en-54-14", refLabel: "EN 54-14 (loops & isolators)", topic: "fire-alarm"),
+    ClauseRef(clauseId: "eg-fire:alarm-systems", standardId: "eg-fire-code", refLabel: "الكود المصري للحريق — أنظمة الإنذار", topic: "fire-alarm"),
+  ],
   "generator_sizing": [
     ClauseRef(clauseId: "iec60364-5-53:533", standardId: "iec-60364-5-53", refLabel: "IEC 60364-5-53 §533", topic: "devices"),
     ClauseRef(clauseId: "iec60364-1:assessment", standardId: "iec-60364-1", refLabel: "IEC 60364-1 (general characteristics)", topic: "loads"),
     ClauseRef(clauseId: "eg-code:loads", standardId: "eg-code", refLabel: "الكود المصري — الأحمال الكهربائية", topic: "loads"),
     ClauseRef(clauseId: "eg-code:power-supply", standardId: "eg-code", refLabel: "الكود المصري — مصادر القدرة", topic: "loads"),
+  ],
+  "insulation_test": [
+    ClauseRef(clauseId: "iec-60364-6:6.4.3.3", standardId: "iec-60364-6", refLabel: "IEC 60364-6 §6.4.3.3", topic: "testing"),
+    ClauseRef(clauseId: "eg-code:testing", standardId: "eg-code", refLabel: "الكود المصري — التحقق والاختبارات", topic: "testing"),
   ],
   "lighting": [
     ClauseRef(clauseId: "en12464-1:illuminance", standardId: "en-12464-1", refLabel: "EN 12464-1 (illuminance requirements)", topic: "lighting"),
@@ -64,6 +101,10 @@ const Map<String, List<ClauseRef>> clauseLinksByCalculator = {
     ClauseRef(clauseId: "iec60364-1:assessment", standardId: "iec-60364-1", refLabel: "IEC 60364-1 (general characteristics)", topic: "loads"),
     ClauseRef(clauseId: "eg-code:loads", standardId: "eg-code", refLabel: "الكود المصري — الأحمال الكهربائية", topic: "loads"),
   ],
+  "loop_impedance_test": [
+    ClauseRef(clauseId: "iec-60364-6:6.4.3.6", standardId: "iec-60364-6", refLabel: "IEC 60364-6 §6.4.3.6", topic: "testing"),
+    ClauseRef(clauseId: "eg-code:testing", standardId: "eg-code", refLabel: "الكود المصري — التحقق والاختبارات", topic: "testing"),
+  ],
   "lumen_method": [
     ClauseRef(clauseId: "en12464-1:illuminance", standardId: "en-12464-1", refLabel: "EN 12464-1 (illuminance requirements)", topic: "lighting"),
     ClauseRef(clauseId: "en12464-1:uniformity", standardId: "en-12464-1", refLabel: "EN 12464-1 (uniformity & glare)", topic: "lighting"),
@@ -84,6 +125,10 @@ const Map<String, List<ClauseRef>> clauseLinksByCalculator = {
     ClauseRef(clauseId: "eg-code:loads", standardId: "eg-code", refLabel: "الكود المصري — الأحمال الكهربائية", topic: "loads"),
     ClauseRef(clauseId: "eg-code:power-supply", standardId: "eg-code", refLabel: "الكود المصري — مصادر القدرة", topic: "loads"),
   ],
+  "rcd_test": [
+    ClauseRef(clauseId: "iec-60364-6:6.4.3.7", standardId: "iec-60364-6", refLabel: "IEC 60364-6 §6.4.3.7", topic: "testing"),
+    ClauseRef(clauseId: "eg-code:testing", standardId: "eg-code", refLabel: "الكود المصري — التحقق والاختبارات", topic: "testing"),
+  ],
   "size_cable": [
     ClauseRef(clauseId: "iec60364-5-52:521", standardId: "iec-60364-5-52", refLabel: "IEC 60364-5-52 §521", topic: "wiring-systems"),
     ClauseRef(clauseId: "iec60364-5-52:523", standardId: "iec-60364-5-52", refLabel: "IEC 60364-5-52 §523", topic: "cables"),
@@ -100,6 +145,20 @@ const Map<String, List<ClauseRef>> clauseLinksByCalculator = {
   "sld_generation": [
     ClauseRef(clauseId: "iec60364-5-53:533", standardId: "iec-60364-5-53", refLabel: "IEC 60364-5-53 §533", topic: "devices"),
     ClauseRef(clauseId: "eg-code:protection", standardId: "eg-code", refLabel: "الكود المصري — الحماية", topic: "protection"),
+  ],
+  "sounder_coverage": [
+    ClauseRef(clauseId: "en543:sound-level", standardId: "en-54-3", refLabel: "EN 54-3 (sounder output)", topic: "fire-alarm"),
+    ClauseRef(clauseId: "en5423:vad", standardId: "en-54-23", refLabel: "EN 54-23 (visual alarm devices)", topic: "fire-alarm"),
+    ClauseRef(clauseId: "eg-fire:alarm-systems", standardId: "eg-fire-code", refLabel: "الكود المصري للحريق — أنظمة الإنذار", topic: "fire-alarm"),
+  ],
+  "structured_cabling": [
+    ClauseRef(clauseId: "ieee8023:poe", standardId: "ieee-802-3", refLabel: "IEEE 802.3 (PoE classes)", topic: "elv"),
+    ClauseRef(clauseId: "tia568:channel", standardId: "tia-568", refLabel: "ANSI/TIA-568 (channel)", topic: "structured-cabling"),
+    ClauseRef(clauseId: "eg-code:elv", standardId: "eg-code", refLabel: "الكود المصري — التيار الخفيف", topic: "elv"),
+  ],
+  "test_session": [
+    ClauseRef(clauseId: "iec-60364-6:reporting", standardId: "iec-60364-6", refLabel: "IEC 60364-6 §6.4.4", topic: "verification"),
+    ClauseRef(clauseId: "eg-code:testing", standardId: "eg-code", refLabel: "الكود المصري — التحقق والاختبارات", topic: "testing"),
   ],
   "transformer_sizing": [
     ClauseRef(clauseId: "iec60364-5-53:533", standardId: "iec-60364-5-53", refLabel: "IEC 60364-5-53 §533", topic: "devices"),

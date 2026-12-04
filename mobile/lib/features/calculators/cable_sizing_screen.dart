@@ -28,6 +28,8 @@ class _CableSizingScreenState extends ConsumerState<CableSizingScreen> {
   int _phases = 3;
   String _material = "Cu";
   String _insulation = "PVC";
+  String _reference = "elsewedy_eg"; // approved default (Mohamed, 2026-12-04)
+  String _installation = "free_air";
   CalcResult? _result;
   String? _error;
 
@@ -67,6 +69,8 @@ class _CableSizingScreenState extends ConsumerState<CableSizingScreen> {
         vdLimitPercent: parseNum(_limit) ?? 5,
         shortCircuitKa: scText.isEmpty ? null : double.tryParse(scText),
         faultTimeS: tText.isEmpty ? null : double.tryParse(tText),
+        reference: _reference,
+        installation: _installation,
       );
       setState(() {
         _result = r;
@@ -154,6 +158,38 @@ class _CableSizingScreenState extends ConsumerState<CableSizingScreen> {
               ],
               onChanged: (v) => setState(() => _insulation = v ?? "PVC"),
             ),
+            DropdownButtonFormField<String>(
+              initialValue: _reference,
+              decoration: InputDecoration(
+                  labelText: s.t("cable_reference"),
+                  border: const OutlineInputBorder()),
+              items: [
+                DropdownMenuItem(
+                    value: "iec_typical", child: Text(s.t("ref_iec_typical"))),
+                DropdownMenuItem(
+                    value: "elsewedy_eg", child: Text(s.t("ref_elsewedy_eg"))),
+              ],
+              onChanged: (v) => setState(() => _reference = v ?? "elsewedy_eg"),
+            ),
+            if (_reference == "elsewedy_eg") ...[
+              const SizedBox(height: 8),
+              DropdownButtonFormField<String>(
+                initialValue: _installation,
+                decoration: InputDecoration(
+                    labelText: s.t("installation"),
+                    border: const OutlineInputBorder()),
+                items: [
+                  DropdownMenuItem(
+                      value: "free_air", child: Text(s.t("inst_free_air"))),
+                  DropdownMenuItem(
+                      value: "ground", child: Text(s.t("inst_ground"))),
+                  DropdownMenuItem(
+                      value: "duct", child: Text(s.t("inst_duct"))),
+                ],
+                onChanged: (v) =>
+                    setState(() => _installation = v ?? "free_air"),
+              ),
+            ],
             NumberField(
                 label: s.t("ambient"),
                 unit: "C",

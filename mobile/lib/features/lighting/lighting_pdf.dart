@@ -8,6 +8,7 @@ import "package:printing/printing.dart";
 import "../../core/calc/calc_result.dart";
 import "../../core/l10n/app_strings.dart";
 import "../../core/lighting/lighting_design.dart";
+import "../calculators/pdf_visuals.dart";
 import "widgets/heatmap.dart" show luxColor;
 
 /// Lighting report PDF: summary, layout data, lux grid heatmap table,
@@ -54,9 +55,7 @@ Future<void> exportLightingPdf(
   final stepY = (outcome.gridY.length / 24).ceil().clamp(1, 10);
   final printRows = <List<double>>[
     for (var j = grid.length - 1; j >= 0; j -= stepY)
-      [
-        for (var i = 0; i < grid[j].length; i += stepX) grid[j][i]
-      ]
+      [for (var i = 0; i < grid[j].length; i += stepX) grid[j][i]]
   ];
 
   PdfColor pdfColor(Color c) => PdfColor(c.r, c.g, c.b);
@@ -88,6 +87,16 @@ Future<void> exportLightingPdf(
               .toList(),
           cellStyle: pw.TextStyle(font: font, fontSize: 10),
           headerStyle: pw.TextStyle(font: fontBold, fontSize: 10),
+        ),
+        pw.SizedBox(height: 12),
+        heading(s.t("vis_room_plan")),
+        pdfRoomPlan(
+          lengthM: outcome.lengthM,
+          widthM: outcome.widthM,
+          positions: outcome.positions,
+          wallMarginM: outcome.wallMarginM,
+          font: font,
+          fontBold: fontBold,
         ),
         pw.SizedBox(height: 12),
         heading(s.t("heatmap_title")),
@@ -138,14 +147,12 @@ Future<void> exportLightingPdf(
         if (result.clauseRefs.isNotEmpty) ...[
           pw.SizedBox(height: 12),
           heading(s.t("clause_refs")),
-          ...result.clauseRefs
-              .map((c) => body("• ${c.refLabel}", ltr: true)),
+          ...result.clauseRefs.map((c) => body("• ${c.refLabel}", ltr: true)),
         ],
         pw.SizedBox(height: 24),
         pw.Divider(),
         pw.Text(s.t("pdf_disclaimer"),
-            textDirection: dir,
-            style: pw.TextStyle(font: font, fontSize: 9)),
+            textDirection: dir, style: pw.TextStyle(font: font, fontSize: 9)),
         body("Electro Engineer — engine v$engineVersion", ltr: true),
       ],
     ),

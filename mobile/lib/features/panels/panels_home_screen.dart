@@ -7,6 +7,8 @@ import "../../core/l10n/app_strings.dart";
 import "../../core/panels/panel_models.dart";
 import "../../core/panels/panel_repository.dart";
 import "panel_editor_screen.dart";
+import "widgets/panel_front.dart";
+import "widgets/panel_front_layout.dart";
 
 /// Saved panels list (Phase 4). Panels can also be saved as calculation
 /// results into Phase 2 projects from the results screen.
@@ -57,7 +59,10 @@ class PanelsHomeScreen extends ConsumerWidget {
               const SizedBox(height: 8),
               ...list.map((p) => Card(
                     child: ListTile(
-                      leading: const Icon(Icons.dashboard_customize),
+                      leading: PanelFrontThumbnail(
+                        layout: PanelFrontLayout.fromPanel(p),
+                        strings: s,
+                      ),
                       title: Text(p.config.name),
                       subtitle: Text(
                         "${p.circuits.length} ${s.t("panel_circuits")} • "

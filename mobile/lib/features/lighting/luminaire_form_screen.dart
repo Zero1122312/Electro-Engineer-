@@ -4,6 +4,8 @@ import "package:flutter_riverpod/flutter_riverpod.dart";
 import "../../core/l10n/app_strings.dart";
 import "../../core/lighting/luminaire_models.dart";
 import "../../core/lighting/luminaire_repository.dart";
+import "../../core/visuals/device_illustrations.dart";
+import "../../core/visuals/visual_style.dart";
 import "../calculators/widgets/number_field.dart";
 import "widgets/room_fields.dart";
 
@@ -165,6 +167,21 @@ class _LuminaireFormScreenState extends ConsumerState<LuminaireFormScreen> {
               decoration: InputDecoration(
                 labelText: s.t("luminaire_name_ar"),
                 border: const OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            VisualFrame(
+              title: s.t("vis_luminaire_drawing"),
+              semanticsLabel: s.t("vis_luminaire_drawing"),
+              child: Center(
+                child: LuminaireIllustration(
+                  luminaireType: _type,
+                  mounting: _mounting,
+                  distribution: _manualTable ? "cosine" : _distribution,
+                  cctK: parseNum(_cct) ?? 4000,
+                  size: 150,
+                  semanticsLabel: s.t("type_$_type"),
+                ),
               ),
             ),
             const SizedBox(height: 6),

@@ -2,6 +2,7 @@ import "package:flutter/material.dart";
 import "package:flutter_riverpod/flutter_riverpod.dart";
 
 import "../../core/l10n/app_strings.dart";
+import "../../core/visuals/device_illustrations.dart";
 import "../calculators/lighting_screen.dart";
 import "emergency_screen.dart";
 import "layout_screen.dart";
@@ -18,7 +19,7 @@ class LightingHomeScreen extends ConsumerWidget {
     final s = ref.watch(stringsProvider);
 
     Widget card({
-      required IconData icon,
+      required String illustration,
       required String titleKey,
       required String descKey,
       required Widget screen,
@@ -26,7 +27,11 @@ class LightingHomeScreen extends ConsumerWidget {
     }) {
       return Card(
         child: ListTile(
-          leading: Icon(icon, size: 30),
+          leading: ModuleIllustration(
+            kind: illustration,
+            size: 44,
+            semanticsLabel: s.t(titleKey),
+          ),
           title: Text(s.t(titleKey)),
           subtitle: Text(s.t(descKey)),
           trailing: Row(
@@ -53,31 +58,31 @@ class LightingHomeScreen extends ConsumerWidget {
         padding: const EdgeInsets.all(16),
         children: [
           card(
-            icon: Icons.grid_on_outlined,
+            illustration: "point",
             titleKey: "lighting_point",
             descKey: "lighting_point_desc",
             screen: const PointGridScreen(),
           ),
           card(
-            icon: Icons.auto_awesome_mosaic_outlined,
+            illustration: "layout",
             titleKey: "lighting_layout",
             descKey: "lighting_layout_desc",
             screen: const LayoutScreen(),
           ),
           card(
-            icon: Icons.emergency_outlined,
+            illustration: "emergency",
             titleKey: "lighting_emergency",
             descKey: "lighting_emergency_desc",
             screen: const EmergencyScreen(),
           ),
           card(
-            icon: Icons.lightbulb_outlined,
+            illustration: "database",
             titleKey: "lighting_database",
             descKey: "lighting_database_desc",
             screen: const LuminairePickerScreen(),
           ),
           card(
-            icon: Icons.calculate_outlined,
+            illustration: "lumen",
             titleKey: "lighting_lumen",
             descKey: "lighting_lumen_desc",
             screen: const LightingScreen(),

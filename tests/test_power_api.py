@@ -12,8 +12,8 @@ client = TestClient(app)
 
 def test_health_engine_version():
     body = client.get("/health").json()
-    assert body["engine_version"] == "1.3.0"
-    assert body["codes_dataset_version"] == "phase5-seed-1"
+    assert body["engine_version"] == "1.8.0"
+    assert body["codes_dataset_version"] == "phase7-seed-1"
 
 
 def test_transformer_endpoint_matches_vector_s():

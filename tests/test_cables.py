@@ -35,7 +35,7 @@ def test_reference_case_b():
     iz = 50 * kt
     dv = _drop_3ph(ib, 30, 10, 0.85)
 
-    result = size_cable(
+    result = size_cable(reference="iec_typical", 
         load_power_kw=15, phases=3, voltage_v=400, pf=0.85, material="Cu",
         insulation="PVC", ambient_temp_c=40, grouped_circuits=1, length_m=30,
         voltage_drop_limit_pct=5.0,
@@ -66,7 +66,7 @@ def test_reference_case_b():
 
 def test_design_current_path_matches_power_path():
     ib = _ib_3ph(15, 400, 0.85)
-    result = size_cable(
+    result = size_cable(reference="iec_typical", 
         design_current_a=ib, phases=3, voltage_v=400, pf=0.85, material="Cu",
         insulation="PVC", ambient_temp_c=40, grouped_circuits=1, length_m=30,
     )
@@ -85,7 +85,7 @@ def test_voltage_drop_drives_upsize_on_long_run():
     assert dv6 / 400 * 100 > 5.0  # hand check: 6 mm2 really fails
     assert dv10 / 400 * 100 < 5.0
 
-    result = size_cable(
+    result = size_cable(reference="iec_typical", 
         load_power_kw=15, phases=3, voltage_v=400, pf=0.85, material="Cu",
         insulation="PVC", ambient_temp_c=30, grouped_circuits=1, length_m=200,
         voltage_drop_limit_pct=5.0,
@@ -105,7 +105,7 @@ def test_short_circuit_thermal_check_increases_size():
     sc_min = 6000 * math.sqrt(0.4) / 115
     assert 25 < sc_min <= 35
 
-    result = size_cable(
+    result = size_cable(reference="iec_typical", 
         load_power_kw=15, phases=3, voltage_v=400, pf=0.85, material="Cu",
         insulation="PVC", ambient_temp_c=30, grouped_circuits=1, length_m=30,
         short_circuit_ka=6, disconnection_time_s=0.4,
@@ -122,7 +122,7 @@ def test_short_circuit_thermal_check_increases_size():
 
 def test_grouping_factor_three_circuits():
     # kg(3) = 0.70; It = 32/0.70 = 45.71 A -> 10 mm2 (50 A); Iz = 35 A.
-    result = size_cable(
+    result = size_cable(reference="iec_typical", 
         load_power_kw=15, phases=3, voltage_v=400, pf=0.85, material="Cu",
         insulation="PVC", ambient_temp_c=30, grouped_circuits=3, length_m=30,
     )
@@ -138,7 +138,7 @@ def test_grouping_factor_three_circuits():
 def test_grouping_between_table_keys_uses_next_lower_factor():
     # 10 grouped circuits: tabulated keys 9 (0.50) and 12 (0.45); the
     # conservative next-lower factor 0.45 must be used and noted.
-    result = size_cable(
+    result = size_cable(reference="iec_typical", 
         load_power_kw=15, phases=3, voltage_v=400, pf=0.85, material="Cu",
         insulation="PVC", ambient_temp_c=30, grouped_circuits=10, length_m=30,
     )
@@ -156,7 +156,7 @@ def test_aluminium_xlpe_selection():
     sin_phi = math.sqrt(1 - 0.85**2)
     dv = SQ3 * ib * 0.05 * (r25 * 0.85 + 0.08 * sin_phi)
 
-    result = size_cable(
+    result = size_cable(reference="iec_typical", 
         load_power_kw=30, phases=3, voltage_v=400, pf=0.85, material="Al",
         insulation="XLPE", ambient_temp_c=30, grouped_circuits=1, length_m=50,
     )
@@ -179,7 +179,7 @@ def test_single_phase_sizing():
     sin_phi = math.sqrt(1 - 0.95**2)
     dv = 2 * ib * 0.02 * (r * 0.95 + 0.08 * sin_phi)
 
-    result = size_cable(
+    result = size_cable(reference="iec_typical", 
         load_power_kw=3, phases=1, voltage_v=230, pf=0.95, material="Cu",
         insulation="PVC", ambient_temp_c=30, grouped_circuits=1, length_m=20,
     )
@@ -192,7 +192,7 @@ def test_single_phase_sizing():
 
 
 def test_current_above_largest_breaker_fails_cleanly():
-    result = size_cable(design_current_a=700, phases=3, voltage_v=400, pf=0.9,
+    result = size_cable(reference="iec_typical", design_current_a=700, phases=3, voltage_v=400, pf=0.9,
                         length_m=50)
     assert result.ok is False
     assert result.values["breaker_in_a"] is None
@@ -206,7 +206,7 @@ def test_voltage_drop_impossible_even_at_largest_size():
     dv300 = _drop_3ph(ib, 5000, 300, 0.85)
     assert dv300 / 400 * 100 > 5.0
 
-    result = size_cable(
+    result = size_cable(reference="iec_typical", 
         load_power_kw=15, phases=3, voltage_v=400, pf=0.85, material="Cu",
         insulation="PVC", ambient_temp_c=30, grouped_circuits=1, length_m=5000,
         voltage_drop_limit_pct=5.0,
@@ -221,7 +221,7 @@ def test_voltage_drop_impossible_even_at_largest_size():
 
 def test_ampacity_beyond_largest_cable_fails_cleanly():
     # Ib=620 A -> In=630 A; grouped=20 -> kg=0.38; It=1658 A >> 461 A max.
-    result = size_cable(
+    result = size_cable(reference="iec_typical", 
         design_current_a=620, phases=3, voltage_v=400, pf=0.9,
         material="Cu", insulation="XLPE", ambient_temp_c=30,
         grouped_circuits=20, length_m=10,
@@ -262,28 +262,28 @@ def test_invalid_inputs_raise_validation_error(overrides, field):
     )
     kwargs.update(overrides)
     with pytest.raises(ValidationError) as excinfo:
-        size_cable(**kwargs)
+        size_cable(reference="iec_typical", **kwargs)
     assert excinfo.value.field == field
 
 
 def test_both_and_neither_load_definitions_rejected():
     with pytest.raises(ValidationError):
-        size_cable(load_power_kw=15, design_current_a=25, phases=3,
+        size_cable(reference="iec_typical", load_power_kw=15, design_current_a=25, phases=3,
                    voltage_v=400, pf=0.85, length_m=30)
     with pytest.raises(ValidationError):
-        size_cable(phases=3, voltage_v=400, pf=0.85, length_m=30)
+        size_cable(reference="iec_typical", phases=3, voltage_v=400, pf=0.85, length_m=30)
 
 
 def test_power_path_requires_voltage_and_pf():
     with pytest.raises(ValidationError) as excinfo:
-        size_cable(load_power_kw=15, phases=3, pf=0.85, length_m=30)
+        size_cable(reference="iec_typical", load_power_kw=15, phases=3, pf=0.85, length_m=30)
     assert excinfo.value.field == "voltage_v"
     with pytest.raises(ValidationError) as excinfo:
-        size_cable(load_power_kw=15, phases=3, voltage_v=400, length_m=30)
+        size_cable(reference="iec_typical", load_power_kw=15, phases=3, voltage_v=400, length_m=30)
     assert excinfo.value.field == "pf"
 
 
 def test_missing_length_rejected():
     with pytest.raises(ValidationError) as excinfo:
-        size_cable(load_power_kw=15, phases=3, voltage_v=400, pf=0.85)
+        size_cable(reference="iec_typical", load_power_kw=15, phases=3, voltage_v=400, pf=0.85)
     assert excinfo.value.field == "length_m"

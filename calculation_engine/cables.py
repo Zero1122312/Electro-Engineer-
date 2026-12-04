@@ -25,6 +25,17 @@ import math
 from typing import Any
 
 from .clause_links import clause_refs_for
+from .elsewedy import (
+    ELSEWEDY_CITATION,
+    ELSEWEDY_MC_PAGE,
+    elsewedy_iz0,
+    elsewedy_kg,
+    elsewedy_kt,
+    elsewedy_rx_ohm_km,
+    elsewedy_sc_k,
+    elsewedy_sc_ok,
+    elsewedy_sizes,
+)
 from .result import CalculationResult
 from .units import (
     AMPACITY_DISCLAIMER,
@@ -71,6 +82,8 @@ def size_cable(
     reactance_ohm_per_km: float = 0.08,
     short_circuit_ka: float | None = None,
     disconnection_time_s: float | None = None,
+    reference: str = "elsewedy_eg",
+    installation: str = "free_air",
 ) -> CalculationResult:
     """Size a cable and its protective breaker for a load.
 
@@ -96,6 +109,15 @@ def size_cable(
         short_circuit_ka: Prospective short-circuit current (kA). Must be
             given together with ``disconnection_time_s``.
         disconnection_time_s: Fault disconnection time t (s), > 0.
+        reference: Ampacity reference dataset: ``"elsewedy_eg"`` (default
+            since 2026-12-04 — Elsewedy Power Cables Catalogue, Egyptian
+            manufacturer data, approved as the Egyptian reference by
+            Mohamed; see docs/TABLE_VERIFICATION.md §2.26) or
+            ``"iec_typical"`` (typical IEC 60364-5-52 method C values).
+        installation: Elsewedy installation method: ``"free_air"``
+            (laid in free air, shaded — default), ``"ground"`` (laid in
+            ground) or ``"duct"`` (laid in duct). Only used when
+            ``reference="elsewedy_eg"``.
 
     Returns:
         CalculationResult with values ``ib_a``, ``breaker_in_a``, ``kt``,
@@ -134,6 +156,20 @@ def size_cable(
             f"must be at most {MAX_GROUPED_CIRCUITS}, got {grouped}",
         )
 
+    reference_norm = str(reference).strip().lower()
+    if reference_norm not in ("iec_typical", "elsewedy_eg"):
+        raise ValidationError(
+            "reference",
+            f"must be 'iec_typical' or 'elsewedy_eg', got {reference!r}",
+        )
+    installation_norm = str(installation).strip().lower()
+    if installation_norm not in ("free_air", "ground", "duct"):
+        raise ValidationError(
+            "installation",
+            f"must be 'free_air', 'ground' or 'duct', got {installation!r}",
+        )
+    use_elsewedy = reference_norm == "elsewedy_eg"
+
     if (short_circuit_ka is None) != (disconnection_time_s is None):
         raise ValidationError(
             "short_circuit_ka",
@@ -144,18 +180,40 @@ def size_cable(
     if short_circuit_ka is not None:
         isc_ka = require_positive("short_circuit_ka", short_circuit_ka)
         disc_time = require_positive("disconnection_time_s", disconnection_time_s)
-        k_factor = K_FACTORS[(conductor_material, insulation_norm)]
+        if use_elsewedy:
+            k_factor = elsewedy_sc_k(conductor_material, insulation_norm)
+        else:
+            k_factor = K_FACTORS[(conductor_material, insulation_norm)]
         sc_min_size = isc_ka * 1000.0 * math.sqrt(disc_time) / k_factor
     else:
         isc_ka = None
         disc_time = None
 
-    assumptions: list[str] = [
-        "Reference method C (clipped direct), multicore cable.",
-        AMPACITY_DISCLAIMER,
-        f"Voltage drop evaluated at Ib with the conductor at {tmax:g} °C "
-        f"({insulation_norm} maximum), which is conservative.",
-    ]
+    if use_elsewedy:
+        assumptions: list[str] = [
+            "Elsewedy Cables catalogue data (Egyptian manufacturer reference): "
+            f"multicore unarmoured 0.6/1 kV cable, {phase_count}-phase uses the "
+            f"{'3-core' if phase_count == 3 else '2-core'} table, installation: "
+            f"{installation_norm.replace('_', ' ')}.",
+            "Elsewedy ratings are per IEC 60287 at catalog conditions (air "
+            "30 °C shaded / ground 20 °C, soil 1.0 K·m/W, burial 0.5 m, "
+            "50 Hz, unity load factor — catalog p.18); they are NOT IEC "
+            "60364-5-52 reference method C values.",
+            "Elsewedy dataset status: approved Egyptian reference "
+            "(Mohamed, 2026-12-04; docs/TABLE_VERIFICATION.md §2.26). "
+            "Manufacturer data does not by itself establish Egyptian "
+            "Code compliance.",
+            f"Voltage drop evaluated at Ib with the conductor at {tmax:g} °C "
+            f"({insulation_norm} maximum), using catalog R (DC20 + Table 1 "
+            "alpha) and X derived from catalog Table 19 (p.27).",
+        ]
+    else:
+        assumptions = [
+            "Reference method C (clipped direct), multicore cable.",
+            AMPACITY_DISCLAIMER,
+            f"Voltage drop evaluated at Ib with the conductor at {tmax:g} °C "
+            f"({insulation_norm} maximum), which is conservative.",
+        ]
     warnings: list[str] = []
     steps: list[str] = []
 
@@ -204,18 +262,66 @@ def size_cable(
         )
 
     # --- correction factors -------------------------------------------------
-    kt = temperature_correction_factor(insulation_norm, ambient)
-    steps.append(
-        f"kt = √((Tmax − Ta) / (Tmax − 30)) = √(({tmax:g} − {ambient:g}) / "
-        f"({tmax:g} − 30)) = {kt:.4f}"
-    )
-    kg, kg_exact = grouping_factor(grouped)
-    steps.append(f"kg = {kg:.2f} (grouped circuits = {grouped})")
-    if not kg_exact:
-        assumptions.append(
-            f"Grouping factor for {grouped} circuits taken as the next-lower "
-            f"tabulated factor ({kg:.2f}), which is conservative."
+    if use_elsewedy:
+        kt, kt_clamped = elsewedy_kt(insulation_norm, ambient, installation_norm)
+        kt_table = "Table 3 (air)" if installation_norm == "free_air" else "Table 4 (ground)"
+        steps.append(
+            f"kt = {kt:.4f} (Elsewedy {kt_table}, p.19, linear interpolation; "
+            f"T = {ambient:g} °C)"
         )
+        if kt_clamped:
+            warnings.append(
+                f"Temperature {ambient:g} °C is outside the Elsewedy "
+                f"{kt_table} range (15–55 °C); kt clamped to {kt:.4f} — "
+                "verify the installation temperature."
+            )
+        if installation_norm != "free_air":
+            assumptions.append(
+                "For buried/duct installation the supplied ambient "
+                "temperature is treated as the ground temperature for "
+                "Elsewedy Table 4 (base 20 °C)."
+            )
+        kg_catalog, kg_clamped = elsewedy_kg(grouped, installation_norm)
+        if kg_catalog is None:
+            kg, _kg_exact = grouping_factor(grouped)
+            steps.append(
+                f"kg = {kg:.2f} (grouped circuits = {grouped}; no Elsewedy "
+                "duct-grouping table — IEC-typical grouping factor used)"
+            )
+            assumptions.append(
+                "Elsewedy publishes no grouping table for cables in ducts; "
+                "the IEC-typical grouping factor is used for the duct "
+                "installation (fallback approved by Mohamed, 2026-12-04)."
+            )
+        else:
+            kg = kg_catalog
+            kg_table = (
+                "Table 10 (multicore in air, perforated trays touching, 1 tray)"
+                if installation_norm == "free_air"
+                else "Table 9 (multicore in ground, touching trefoil)"
+            )
+            steps.append(
+                f"kg = {kg:.2f} (Elsewedy {kg_table}, p.21; "
+                f"grouped circuits = {grouped})"
+            )
+            if kg_clamped:
+                warnings.append(
+                    f"Grouped circuits ({grouped}) exceed the Elsewedy "
+                    f"{kg_table} range; kg clamped to {kg:.2f}."
+                )
+    else:
+        kt = temperature_correction_factor(insulation_norm, ambient)
+        steps.append(
+            f"kt = √((Tmax − Ta) / (Tmax − 30)) = √(({tmax:g} − {ambient:g}) / "
+            f"({tmax:g} − 30)) = {kt:.4f}"
+        )
+        kg, kg_exact = grouping_factor(grouped)
+        steps.append(f"kg = {kg:.2f} (grouped circuits = {grouped})")
+        if not kg_exact:
+            assumptions.append(
+                f"Grouping factor for {grouped} circuits taken as the next-lower "
+                f"tabulated factor ({kg:.2f}), which is conservative."
+            )
     if conductor_material == "Al":
         assumptions.append(
             "Aluminium cable sizes below 16 mm² are not offered; selection is "
@@ -237,15 +343,28 @@ def size_cable(
         "reactance_ohm_per_km": reactance,
         "short_circuit_ka": isc_ka,
         "disconnection_time_s": disc_time,
+        "reference": reference_norm,
+        "installation": installation_norm if use_elsewedy else None,
     }
 
-    references = [
-        "IEC 60364-5-52 (current-carrying capacities, reference method C) — typical values, verify against licensed current edition",
-        "IEC 60364-4-43, cl. 433.1 (overcurrent protection coordination: Ib ≤ In ≤ Iz)",
-        "IEC 60364-4-43, cl. 434.5.2 (adiabatic short-circuit check S ≥ Isc·√t/k)",
-        "IEC 60364-5-52, Annex G (voltage drop) — verify against licensed current edition",
-        "Egyptian Code for electrical installations — verify current edition before professional release",
-    ]
+    if use_elsewedy:
+        mc_page = ELSEWEDY_MC_PAGE[(conductor_material, insulation_norm)]
+        references = [
+            f"{ELSEWEDY_CITATION}, p.{mc_page} ({conductor_material}/{insulation_norm} multicore current ratings, {installation_norm.replace('_', ' ')}) — approved reference (Mohamed, 2026-12-04)",
+            f"{ELSEWEDY_CITATION}, p.19 (temperature derating Tables 3–4), p.21 (grouping Tables 9–10), p.18 (rating conditions, IEC 60287)",
+            f"{ELSEWEDY_CITATION}, p.27 (voltage-drop Table 19) and pp.24–25 (short-circuit Tables 14–17)",
+            "IEC 60364-4-43, cl. 433.1 (overcurrent protection coordination: Ib ≤ In ≤ Iz)",
+            "IEC 60364-4-43, cl. 434.5.2 (adiabatic short-circuit check S ≥ Isc·√t/k)",
+            "Egyptian Code for electrical installations — verify current edition before professional release",
+        ]
+    else:
+        references = [
+            "IEC 60364-5-52 (current-carrying capacities, reference method C) — typical values, verify against licensed current edition",
+            "IEC 60364-4-43, cl. 433.1 (overcurrent protection coordination: Ib ≤ In ≤ Iz)",
+            "IEC 60364-4-43, cl. 434.5.2 (adiabatic short-circuit check S ≥ Isc·√t/k)",
+            "IEC 60364-5-52, Annex G (voltage drop) — verify against licensed current edition",
+            "Egyptian Code for electrical installations — verify current edition before professional release",
+        ]
 
     def _result(values: dict[str, Any], ok: bool) -> CalculationResult:
         return CalculationResult(
@@ -296,10 +415,23 @@ def size_cable(
     )
 
     # --- ampacity selection ---------------------------------------------------
-    sizes = available_cable_sizes(conductor_material, insulation_norm)
+    if use_elsewedy:
+        sizes = elsewedy_sizes(conductor_material, insulation_norm, phase_count)
+
+        def iz0_of(size: float) -> float:
+            return elsewedy_iz0(
+                conductor_material, insulation_norm, phase_count, size, installation_norm
+            )
+
+    else:
+        sizes = available_cable_sizes(conductor_material, insulation_norm)
+
+        def iz0_of(size: float) -> float:
+            return ampacity_iz0(conductor_material, insulation_norm, size)
+
     ampacity_index: int | None = None
     for index, size in enumerate(sizes):
-        if ampacity_iz0(conductor_material, insulation_norm, size) >= it - _EPS:
+        if iz0_of(size) >= it - _EPS:
             ampacity_index = index
             break
     if ampacity_index is None:
@@ -307,7 +439,7 @@ def size_cable(
         steps.append(
             f"No offered size reaches It = {it:.2f} A (largest size "
             f"{largest:g} mm² has Iz0 = "
-            f"{ampacity_iz0(conductor_material, insulation_norm, largest):g} A)"
+            f"{iz0_of(largest):g} A)"
         )
         warnings.append(
             f"Required tabulated ampacity It = {it:.2f} A exceeds the largest "
@@ -323,7 +455,7 @@ def size_cable(
     steps.append(
         f"Ampacity: smallest size with Iz0 ≥ It ({it:.2f} A) is "
         f"{ampacity_size:g} mm² (Iz0 = "
-        f"{ampacity_iz0(conductor_material, insulation_norm, ampacity_size):g} A)"
+        f"{iz0_of(ampacity_size):g} A)"
     )
 
     # --- short-circuit minimum size -------------------------------------------
@@ -336,7 +468,12 @@ def size_cable(
         )
         sc_index: int | None = None
         for index, size in enumerate(sizes):
-            if size >= sc_min_size - _EPS:
+            if size >= sc_min_size - _EPS and (
+                not use_elsewedy
+                or elsewedy_sc_ok(
+                    conductor_material, insulation_norm, size, isc_ka, disc_time
+                )
+            ):
                 sc_index = index
                 break
         if sc_index is None:
@@ -364,6 +501,19 @@ def size_cable(
 
     # --- voltage-drop upsizing --------------------------------------------------
     def _drop_for(size: float) -> tuple[float, float]:
+        if use_elsewedy:
+            r_ohm_km, x_ohm_km = elsewedy_rx_ohm_km(
+                conductor_material, insulation_norm, size
+            )
+            r_m = r_ohm_km / 1000.0
+            x_m = x_ohm_km / 1000.0
+            cos_phi = power_factor
+            sin_phi = math.sqrt(max(0.0, 1.0 - power_factor**2))
+            if phase_count == 3:
+                drop_v = SQRT3 * ib * length * (r_m * cos_phi + x_m * sin_phi)
+            else:
+                drop_v = 2.0 * ib * length * (r_m * cos_phi + x_m * sin_phi)
+            return drop_v, drop_v / voltage * 100.0
         vd = voltage_drop(
             current_a=ib,
             length_m=length,
@@ -407,7 +557,25 @@ def size_cable(
         index += 1
 
     selected_size = sizes[index]
-    iz0 = ampacity_iz0(conductor_material, insulation_norm, selected_size)
+    if (
+        use_elsewedy
+        and conductor_material == "Cu"
+        and insulation_norm == "PVC"
+        and selected_size == 10.0
+        and installation_norm == "free_air"
+    ):
+        # Catalog anomaly A1 (p.63): the single-core Cu/PVC 10 mm2
+        # free-air "Flat Touched" rating prints "9" (dropped digit).
+        # Disposition approved by Mohamed (2026-12-04): treat as 69 A.
+        # This multicore result uses the p.70 multicore table, not the
+        # p.63 single-core row; the warning flags the corrected print.
+        warnings.append(
+            "Elsewedy catalog anomaly A1 (p.63): the single-core Cu/PVC "
+            "10 mm² free-air 'Flat Touched' rating prints '9' — treated "
+            "as 69 A (print error; disposition approved by Mohamed, "
+            "2026-12-04). This result uses the p.70 multicore table."
+        )
+    iz0 = iz0_of(selected_size)
     iz = iz0 * kt * kg
     steps.append(
         f"Iz = Iz0 × kt × kg = {iz0:g} × {kt:.4f} × {kg:.2f} = {iz:.2f} A"

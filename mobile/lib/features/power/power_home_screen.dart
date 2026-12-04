@@ -2,6 +2,7 @@ import "package:material_ui/material_ui.dart";
 import "package:flutter_riverpod/flutter_riverpod.dart";
 
 import "../../core/l10n/app_strings.dart";
+import "../../core/visuals/device_illustrations.dart";
 import "../calculators/load_schedule_screen.dart";
 import "power_screens.dart";
 import "sld_screen.dart";
@@ -17,14 +18,14 @@ class PowerHomeScreen extends ConsumerWidget {
     final s = ref.watch(stringsProvider);
 
     Widget card({
-      required IconData icon,
+      required String illustration,
       required String titleKey,
       required Widget screen,
       bool phase5 = true,
     }) {
       return Card(
         child: ListTile(
-          leading: Icon(icon, size: 30),
+          leading: ModuleIllustration(kind: illustration, size: 44, semanticsLabel: s.t(titleKey)),
           title: Text(s.t(titleKey)),
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
@@ -53,38 +54,38 @@ class PowerHomeScreen extends ConsumerWidget {
               style: Theme.of(context).textTheme.bodyMedium),
           const SizedBox(height: 12),
           card(
-            icon: Icons.list_alt_outlined,
+            illustration: "load",
             titleKey: "power_load_schedule",
             screen: const LoadScheduleScreen(),
             phase5: false,
           ),
           card(
-            icon: Icons.transform_outlined,
+            illustration: "transformer",
             titleKey: "power_transformer",
             screen: const TransformerScreen(),
           ),
           card(
-            icon: Icons.power_outlined,
+            illustration: "generator",
             titleKey: "power_generator",
             screen: const GeneratorScreen(),
           ),
           card(
-            icon: Icons.battery_charging_full_outlined,
+            illustration: "ups",
             titleKey: "power_ups",
             screen: const UpsScreen(),
           ),
           card(
-            icon: Icons.tune_outlined,
+            illustration: "pf",
             titleKey: "power_pf",
             screen: const PfCorrectionScreen(),
           ),
           card(
-            icon: Icons.flash_on_outlined,
+            illustration: "earthing",
             titleKey: "power_earthing",
             screen: const EarthingScreen(),
           ),
           card(
-            icon: Icons.account_tree_outlined,
+            illustration: "sld",
             titleKey: "power_sld",
             screen: const SldScreen(),
           ),

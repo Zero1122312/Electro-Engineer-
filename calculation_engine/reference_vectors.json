@@ -1,6 +1,6 @@
 {
  "description": "Shared reference test vectors for the Electro Engineer calculation engine. Expected values were hand-computed from the specification formulas (independent of the engine implementation). The Dart mirror must reproduce them within the stated relative tolerance.",
- "engine_version": "1.3.0",
+ "engine_version": "1.8.0",
  "tolerance": {
   "relative": 0.001
  },
@@ -61,7 +61,8 @@
     "ambient_temp_c": 40,
     "grouped_circuits": 1,
     "length_m": 30,
-    "voltage_drop_limit_pct": 5.0
+    "voltage_drop_limit_pct": 5.0,
+    "reference": "iec_typical"
    },
    "expected": {
     "ib_a": 25.471335405424668,
@@ -91,7 +92,8 @@
     "ambient_temp_c": 30,
     "grouped_circuits": 1,
     "length_m": 200,
-    "voltage_drop_limit_pct": 5.0
+    "voltage_drop_limit_pct": 5.0,
+    "reference": "iec_typical"
    },
    "expected": {
     "ib_a": 25.471335405424668,
@@ -123,7 +125,8 @@
     "length_m": 30,
     "voltage_drop_limit_pct": 5.0,
     "short_circuit_ka": 6,
-    "disconnection_time_s": 0.4
+    "disconnection_time_s": 0.4,
+    "reference": "iec_typical"
    },
    "expected": {
     "ib_a": 25.471335405424668,
@@ -154,7 +157,8 @@
     "ambient_temp_c": 30,
     "grouped_circuits": 3,
     "length_m": 30,
-    "voltage_drop_limit_pct": 5.0
+    "voltage_drop_limit_pct": 5.0,
+    "reference": "iec_typical"
    },
    "expected": {
     "ib_a": 25.471335405424668,
@@ -682,6 +686,1241 @@
     "first_feeder_x": 115.0,
     "last_feeder_x": 415.0,
     "failed_feeders": 0,
+    "ok": true
+   }
+  },
+  {
+   "id": "Y_detector_layout",
+   "calculator": "detector_layout",
+   "inputs": {
+    "length_m": 12,
+    "width_m": 8,
+    "ceiling_height_m": 3
+   },
+   "expected": {
+    "rows": 2,
+    "cols": 2,
+    "n_detectors": 4,
+    "spacing_x_m": 6.0,
+    "spacing_y_m": 4.0,
+    "area_per_detector_m2": 24.0,
+    "wall_distance_x_m": 3.0,
+    "wall_distance_y_m": 2.0,
+    "max_point_distance_m": 3.605551275463989,
+    "coverage_ok": true,
+    "ok": true
+   }
+  },
+  {
+   "id": "Z_fire_loop",
+   "calculator": "fire_loop",
+   "inputs": {
+    "detectors": 100,
+    "call_points": 20,
+    "sounders": 10,
+    "io_modules": 6,
+    "loop_length_m": 800
+   },
+   "expected": {
+    "total_devices": 136,
+    "loops_required": 2,
+    "devices_per_loop_used": 68,
+    "isolators_per_loop": 3,
+    "isolators_total": 6,
+    "quiescent_current_ma": 34.0,
+    "alarm_current_ma": 149.0,
+    "loop_resistance_ohm": 18.666666666666668,
+    "voltage_drop_break_v": 2.7813333333333334,
+    "end_voltage_break_v": 21.218666666666667,
+    "voltage_ok": true,
+    "current_ok": true,
+    "ok": true
+   }
+  },
+  {
+   "id": "AA_fire_battery",
+   "calculator": "fire_battery",
+   "inputs": {
+    "quiescent_current_ma": 500,
+    "alarm_current_ma": 2000
+   },
+   "expected": {
+    "standby_ah": 12.0,
+    "alarm_ah": 1.0,
+    "required_ah": 16.25,
+    "selected_ah": 17.0,
+    "block_ah": 17.0,
+    "total_blocks": 2,
+    "achieved_standby_h": 25.2,
+    "charger_required_a": 1.0666666666666667,
+    "ok": true
+   }
+  },
+  {
+   "id": "AB_sounder_coverage",
+   "calculator": "sounder_coverage",
+   "inputs": {
+    "area_m2": 2000,
+    "ambient_noise_dba": 70
+   },
+   "expected": {
+    "required_dba": 75.0,
+    "coverage_radius_m": 8.912509381337454,
+    "sounder_count": 13,
+    "min_spl_dba": 75.13943352306836,
+    "beacons_recommended": false,
+    "ok": true
+   }
+  },
+  {
+   "id": "AC_cctv_budget",
+   "calculator": "cctv_budget",
+   "inputs": {
+    "cameras": [
+     {
+      "count": 16,
+      "watts_each": 7,
+      "bitrate_mbps_each": 4,
+      "record_hours_per_day": 24,
+      "motion_pct": 50
+     },
+     {
+      "count": 4,
+      "poe_class": "at",
+      "bitrate_mbps_each": 8,
+      "record_hours_per_day": 24,
+      "motion_pct": 100
+     }
+    ],
+    "switch_poe_budget_w": 370,
+    "disk_size_tb": 8
+   },
+   "expected": {
+    "total_cameras": 20,
+    "poe_total_w": 232.0,
+    "poe_utilization_pct": 62.70270270270271,
+    "storage_tb": 20.736,
+    "required_storage_tb": 22.8096,
+    "disks_required": 3,
+    "total_load_w": 312.0,
+    "ups_required_va": 433.3333333333333,
+    "ups_selected_va": 500.0,
+    "battery_wh": 249.36061381074168,
+    "ok": true
+   }
+  },
+  {
+   "id": "AD_access_control",
+   "calculator": "access_control",
+   "inputs": {
+    "doors": 8,
+    "lock_type": "strike",
+    "psu_current_a": 5
+   },
+   "expected": {
+    "controllers_required": 4,
+    "readers_total": 8,
+    "locks_total": 8,
+    "quiescent_current_a": 2.24,
+    "peak_current_a": 4.4,
+    "recommended_psu_a": 7.0,
+    "psu_loading_pct": 88.0,
+    "battery_ah_required": 13.95,
+    "battery_selected_ah": 17.0,
+    "achieved_standby_h": 5.0892857142857135,
+    "ok": true
+   }
+  },
+  {
+   "id": "AE_structured_cabling",
+   "calculator": "structured_cabling",
+   "inputs": {
+    "horizontal_length_m": 80,
+    "patch_cord_m": 8,
+    "pd_power_w": 20
+   },
+   "expected": {
+    "channel_length_m": 88.0,
+    "channel_ok": true,
+    "loop_resistance_ohm": 16.544,
+    "effective_resistance_ohm": 8.272,
+    "pd_voltage_v": 44.262280227062305,
+    "pd_current_a": 0.4518520034982708,
+    "cable_power_loss_w": 1.6888961679169998,
+    "max_pd_power_w": 25.5,
+    "voltage_ok": true,
+    "ok": true
+   }
+  },
+  {
+   "id": "AF_insulation_test",
+   "calculator": "insulation_test",
+   "inputs": {
+    "measured_mohm": 2.0,
+    "circuit_voltage_v": 400,
+    "test_voltage_v": 500,
+    "ambient_temp_c": 30
+   },
+   "expected": {
+    "min_required_mohm": 0.5,
+    "recommended_test_voltage_v": 500.0,
+    "corrected_resistance_mohm": 4.0,
+    "temperature_factor": 2.0,
+    "margin_ratio": 8.0,
+    "passed": 1.0,
+    "ok": true
+   }
+  },
+  {
+   "id": "AG_loop_impedance",
+   "calculator": "loop_impedance_test",
+   "inputs": {
+    "measured_zs_ohm": 0.8,
+    "u0_v": 230,
+    "breaker_in_a": 16,
+    "breaker_curve": "C"
+   },
+   "expected": {
+    "ia_a": 160.0,
+    "zs_max_ohm": 1.4375,
+    "zs_80pct_limit_ohm": 1.15,
+    "prospective_fault_current_a": 287.5,
+    "prospective_fault_current_ka": 0.2875,
+    "margin_ratio": 1.796875,
+    "required_disconnection_time_s": 0.4,
+    "passed": 1.0,
+    "ok": true
+   }
+  },
+  {
+   "id": "AH_rcd_test",
+   "calculator": "rcd_test",
+   "inputs": {
+    "idn_ma": 30,
+    "trip_time_1x_ms": 180,
+    "trip_time_5x_ms": 25,
+    "ramp_trip_ma": 22
+   },
+   "expected": {
+    "limit_1x_max_ms": 300.0,
+    "limit_5x_max_ms": 40.0,
+    "ramp_min_ma": 15.0,
+    "ramp_max_ma": 30.0,
+    "passed_1x": 1.0,
+    "passed_5x": 1.0,
+    "passed_ramp": 1.0,
+    "ramp_trip_factor": 0.7333333333333333,
+    "passed": 1.0,
+    "ok": true
+   }
+  },
+  {
+   "id": "AI_earth_electrode",
+   "calculator": "earth_electrode_test",
+   "inputs": {
+    "measured_ra_ohm": 18,
+    "idn_ma": 30,
+    "electrode_length_m": 3
+   },
+   "expected": {
+    "target_ra_ohm": 1666.6666666666667,
+    "corrected_ra_ohm": 18.0,
+    "touch_voltage_v": 0.54,
+    "current_probe_distance_m": 15.0,
+    "voltage_probe_distance_m": 9.3,
+    "passed": 1.0,
+    "ok": true
+   }
+  },
+  {
+   "id": "AJ_continuity",
+   "calculator": "continuity_test",
+   "inputs": {
+    "length_m": 30,
+    "phase_size_mm2": 2.5,
+    "cpc_size_mm2": 1.5,
+    "measured_ohm": 0.58,
+    "ze_ohm": 0.35,
+    "breaker_in_a": 16,
+    "breaker_curve": "C"
+   },
+   "expected": {
+    "r1_ohm": 0.21,
+    "r2_ohm": 0.35,
+    "expected_r1r2_ohm": 0.56,
+    "expected_r1r2_hot_ohm": 0.67004,
+    "deviation_pct": 3.5714285714285716,
+    "zs_estimated_ohm": 1.02004,
+    "zs_max_ohm": 1.4375,
+    "passed_continuity": 1.0,
+    "passed_zs_estimate": 1.0,
+    "passed": 1.0,
+    "ok": true
+   }
+  },
+  {
+   "id": "AK_test_session",
+   "calculator": "test_session",
+   "inputs": {
+    "records": [
+     {
+      "test_type": "insulation",
+      "verdict": "pass",
+      "circuit_ref": "L1"
+     },
+     {
+      "test_type": "insulation",
+      "verdict": "pass",
+      "circuit_ref": "L2"
+     },
+     {
+      "test_type": "loop_impedance",
+      "verdict": "pass",
+      "circuit_ref": "L1"
+     },
+     {
+      "test_type": "rcd",
+      "verdict": "fail",
+      "circuit_ref": "DB1"
+     },
+     {
+      "test_type": "continuity",
+      "verdict": "pass",
+      "circuit_ref": "L1"
+     }
+    ]
+   },
+   "expected": {
+    "total_records": 5.0,
+    "passed_records": 4.0,
+    "failed_records": 1.0,
+    "pass_rate_pct": 80.0,
+    "count_insulation": 2.0,
+    "passed_insulation": 2.0,
+    "count_rcd": 1.0,
+    "passed_rcd": 0.0,
+    "passed": 0.0,
+    "ok": false
+   }
+  },
+  {
+   "id": "AL_checklist",
+   "calculator": "commissioning_checklist",
+   "inputs": {
+    "panel_type": "final",
+    "earthing_system": "TN",
+    "has_rcd": true,
+    "phases": 3
+   },
+   "expected": {
+    "visual_items": 10.0,
+    "test_items": 8.0,
+    "total_items": 18.0,
+    "ok": true
+   }
+  },
+  {
+   "id": "AM_elsewedy_free_air",
+   "calculator": "size_cable",
+   "inputs": {
+    "design_current_a": 100,
+    "phases": 3,
+    "voltage_v": 400,
+    "pf": 0.9,
+    "material": "Cu",
+    "insulation": "PVC",
+    "ambient_temp_c": 40,
+    "grouped_circuits": 2,
+    "length_m": 50,
+    "reference": "elsewedy_eg",
+    "installation": "free_air"
+   },
+   "expected": {
+    "ib_a": 100.0,
+    "breaker_in_a": 100,
+    "kt": 0.84,
+    "kg": 0.88,
+    "it_a": 135.2813852813853,
+    "selected_size_mm2": 50.0,
+    "iz0_a": 151.0,
+    "iz_a": 111.61919999999999,
+    "voltage_drop_v": 3.9156051151499383,
+    "voltage_drop_pct": 0.9789012787874845,
+    "coordination_ok": true,
+    "ok": true
+   }
+  },
+  {
+   "id": "AN_elsewedy_ground_sc",
+   "calculator": "size_cable",
+   "inputs": {
+    "design_current_a": 200,
+    "phases": 3,
+    "voltage_v": 400,
+    "pf": 0.85,
+    "material": "Cu",
+    "insulation": "XLPE",
+    "ambient_temp_c": 25,
+    "grouped_circuits": 3,
+    "length_m": 80,
+    "short_circuit_ka": 20,
+    "disconnection_time_s": 0.5,
+    "reference": "elsewedy_eg",
+    "installation": "ground"
+   },
+   "expected": {
+    "ib_a": 200.0,
+    "breaker_in_a": 200,
+    "kt": 0.96,
+    "kg": 0.69,
+    "it_a": 301.93236714975853,
+    "selected_size_mm2": 120.0,
+    "iz0_a": 368.0,
+    "iz_a": 243.76319999999996,
+    "voltage_drop_v": 5.672620147648111,
+    "voltage_drop_pct": 1.4181550369120277,
+    "coordination_ok": true,
+    "sc_min_size_mm2": 98.66606249114616,
+    "ok": true
+   }
+  },
+  {
+   "id": "AO_elsewedy_vd_upsize",
+   "calculator": "size_cable",
+   "inputs": {
+    "design_current_a": 50,
+    "phases": 3,
+    "voltage_v": 400,
+    "pf": 0.9,
+    "material": "Cu",
+    "insulation": "PVC",
+    "ambient_temp_c": 30,
+    "grouped_circuits": 1,
+    "length_m": 200,
+    "reference": "elsewedy_eg",
+    "installation": "free_air"
+   },
+   "expected": {
+    "ib_a": 50.0,
+    "breaker_in_a": 50,
+    "kt": 1.0,
+    "kg": 1.0,
+    "it_a": 50.0,
+    "selected_size_mm2": 25.0,
+    "iz0_a": 102.0,
+    "iz_a": 102.0,
+    "voltage_drop_v": 14.218573665757377,
+    "voltage_drop_pct": 3.5546434164393443,
+    "coordination_ok": true,
+    "ok": true
+   }
+  },
+  {
+   "id": "AP_boq_takeoff",
+   "calculator": "quantity_takeoff",
+   "inputs": {
+    "calculations": [
+     {
+      "calculator": "panel_design",
+      "title": "DB-1 panel",
+      "ok": true,
+      "inputs": {
+       "panel": {
+        "name": "DB-1"
+       }
+      },
+      "values": {
+       "enclosure_rows": 2,
+       "enclosure_width_mm": 400,
+       "enclosure_height_mm": 500,
+       "incoming_in_a": 100,
+       "incoming_device_type": "MCCB",
+       "incoming_icu_ka": 36,
+       "circuits": [
+        {
+         "name": "C1 lights",
+         "phases": 1,
+         "breaker_in_a": 16,
+         "breaker_curve": "C",
+         "rcd_ma": 30,
+         "cable_size_mm2": 2.5,
+         "pe_size_mm2": 2.5,
+         "length_m": 20
+        },
+        {
+         "name": "C2 sockets",
+         "phases": 1,
+         "breaker_in_a": 16,
+         "breaker_curve": "C",
+         "rcd_ma": 30,
+         "cable_size_mm2": 2.5,
+         "pe_size_mm2": 2.5,
+         "length_m": 30
+        },
+        {
+         "name": "C3 AC",
+         "phases": 3,
+         "breaker_in_a": 32,
+         "breaker_curve": "C",
+         "rcd_ma": null,
+         "cable_size_mm2": 6,
+         "pe_size_mm2": 6,
+         "length_m": 15
+        }
+       ]
+      }
+     },
+     {
+      "calculator": "lumen_method",
+      "title": "Office lighting",
+      "ok": true,
+      "inputs": {
+       "luminaire_lumens": 4000,
+       "luminaire_watts": 36
+      },
+      "values": {
+       "n_installed": 12
+      }
+     },
+     {
+      "calculator": "detector_layout",
+      "title": "Office detectors",
+      "ok": true,
+      "inputs": {
+       "detector_type": "smoke"
+      },
+      "values": {
+       "n_detectors": 8
+      }
+     }
+    ],
+    "waste_pct": 10
+   },
+   "expected": {
+    "item_count": 9,
+    "ok": true
+   }
+  },
+  {
+   "id": "AQ_boq_pricing",
+   "calculator": "boq_pricing",
+   "inputs": {
+    "items": [
+     {
+      "code": "ENC-2R",
+      "qty": 1,
+      "section": "panels"
+     },
+     {
+      "code": "INC-MCCB",
+      "qty": 1,
+      "section": "panels"
+     },
+     {
+      "code": "BRK-1P-C-16",
+      "qty": 2,
+      "section": "panels"
+     },
+     {
+      "code": "RCD-30",
+      "qty": 2,
+      "section": "panels"
+     },
+     {
+      "code": "CAB-2.5-3C",
+      "qty": 55,
+      "section": "cables"
+     },
+     {
+      "code": "BRK-3P-C-32",
+      "qty": 1,
+      "section": "panels"
+     },
+     {
+      "code": "CAB-6-5C",
+      "qty": 16.5,
+      "section": "cables"
+     },
+     {
+      "code": "LUM-GEN",
+      "qty": 12,
+      "section": "lighting"
+     },
+     {
+      "code": "DET-SMOKE",
+      "qty": 8,
+      "section": "fire"
+     }
+    ],
+    "contingency_pct": 5,
+    "vat_pct": 14
+   },
+   "expected": {
+    "subtotal_egp": 64914.05,
+    "contingency_egp": 3245.7,
+    "vat_egp": 9542.37,
+    "grand_total_egp": 77702.12,
+    "ok": true
+   }
+  },
+  {
+   "id": "AR_cable_schedule",
+   "calculator": "cable_schedule",
+   "inputs": {
+    "calculations": [
+     {
+      "calculator": "panel_design",
+      "title": "DB-1 panel",
+      "ok": true,
+      "inputs": {
+       "panel": {
+        "name": "DB-1"
+       }
+      },
+      "values": {
+       "enclosure_rows": 2,
+       "enclosure_width_mm": 400,
+       "enclosure_height_mm": 500,
+       "incoming_in_a": 100,
+       "incoming_device_type": "MCCB",
+       "incoming_icu_ka": 36,
+       "circuits": [
+        {
+         "name": "C1 lights",
+         "phases": 1,
+         "breaker_in_a": 16,
+         "breaker_curve": "C",
+         "rcd_ma": 30,
+         "cable_size_mm2": 2.5,
+         "pe_size_mm2": 2.5,
+         "length_m": 20
+        },
+        {
+         "name": "C2 sockets",
+         "phases": 1,
+         "breaker_in_a": 16,
+         "breaker_curve": "C",
+         "rcd_ma": 30,
+         "cable_size_mm2": 2.5,
+         "pe_size_mm2": 2.5,
+         "length_m": 30
+        },
+        {
+         "name": "C3 AC",
+         "phases": 3,
+         "breaker_in_a": 32,
+         "breaker_curve": "C",
+         "rcd_ma": null,
+         "cable_size_mm2": 6,
+         "pe_size_mm2": 6,
+         "length_m": 15
+        }
+       ]
+      }
+     },
+     {
+      "calculator": "lumen_method",
+      "title": "Office lighting",
+      "ok": true,
+      "inputs": {
+       "luminaire_lumens": 4000,
+       "luminaire_watts": 36
+      },
+      "values": {
+       "n_installed": 12
+      }
+     },
+     {
+      "calculator": "detector_layout",
+      "title": "Office detectors",
+      "ok": true,
+      "inputs": {
+       "detector_type": "smoke"
+      },
+      "values": {
+       "n_detectors": 8
+      }
+     }
+    ],
+    "waste_pct": 10
+   },
+   "expected": {
+    "cable_count": 3,
+    "total_length_with_waste_m": 71.5,
+    "ok": true
+   }
+  },
+  {
+   "id": "AS_drawing_suggest",
+   "calculator": "drawing_suggest_layout",
+   "inputs": {
+    "room": {
+     "id": "R1",
+     "name": "Office",
+     "x": 0,
+     "y": 0,
+     "length_m": 6,
+     "width_m": 4,
+     "ceiling_height_m": 3.0,
+     "use_type": "office"
+    },
+    "luminaire_id": "led_panel_600x600_36w"
+   },
+   "expected": {
+    "luminaire_count": 8,
+    "detector_count": 2,
+    "rows": 2,
+    "cols": 4,
+    "detector_rows": 1,
+    "detector_cols": 2,
+    "e_avg_lux": 663.0662732492387,
+    "u0": 0.8192937754303228,
+    "total_power_w": 288,
+    "device_count": 10,
+    "ok": true
+   }
+  },
+  {
+   "id": "AT_drawing_route",
+   "calculator": "drawing_route",
+   "inputs": {
+    "plan": {
+     "name": "Sample",
+     "rooms": [
+      {
+       "id": "R1",
+       "name": "Office",
+       "x": 0,
+       "y": 0,
+       "length_m": 6,
+       "width_m": 4,
+       "ceiling_height_m": 3.0,
+       "use_type": "retail"
+      }
+     ],
+     "panels": [
+      {
+       "id": "P1",
+       "name": "DB-1",
+       "x": 0.5,
+       "y": 0.5,
+       "mounting_height_m": 1.6,
+       "ik_ka": 6
+      }
+     ],
+     "circuits": [
+      {
+       "id": "C1",
+       "panel_id": "P1",
+       "name": "Lighting R1",
+       "breaker_in_a": 10,
+       "phases": 1,
+       "pf": 0.9,
+       "cable_size_mm2": 1.5
+      },
+      {
+       "id": "C2",
+       "panel_id": "P1",
+       "name": "Sockets R1",
+       "breaker_in_a": 16,
+       "phases": 1,
+       "pf": 0.9,
+       "cable_size_mm2": 2.5
+      }
+     ],
+     "devices": [
+      {
+       "id": "L1",
+       "kind": "luminaire",
+       "room_id": "R1",
+       "circuit_id": "C1",
+       "x": 2,
+       "y": 2,
+       "luminaire_id": "led_panel_600x600_36w"
+      },
+      {
+       "id": "L2",
+       "kind": "luminaire",
+       "room_id": "R1",
+       "circuit_id": "C1",
+       "x": 4,
+       "y": 2,
+       "luminaire_id": "led_panel_600x600_36w"
+      },
+      {
+       "id": "S1",
+       "kind": "socket",
+       "room_id": "R1",
+       "circuit_id": "C2",
+       "x": 5.5,
+       "y": 0.3
+      },
+      {
+       "id": "D1",
+       "kind": "detector",
+       "room_id": "R1",
+       "circuit_id": "C1",
+       "x": 1.5,
+       "y": 2,
+       "detector_type": "smoke"
+      },
+      {
+       "id": "D2",
+       "kind": "detector",
+       "room_id": "R1",
+       "circuit_id": "C1",
+       "x": 4.5,
+       "y": 2,
+       "detector_type": "smoke"
+      }
+     ]
+    },
+    "route_height_m": 3.0
+   },
+   "expected": {
+    "total_length_m": 16.2,
+    "horizontal_m": 10.7,
+    "vertical_m": 5.5,
+    "trunking_m": 10.7,
+    "total_bends": 5,
+    "junction_boxes": 5,
+    "item_count": 6,
+    "circuit_count": 2,
+    "ok": true
+   }
+  },
+  {
+   "id": "AU_drawing_validate_pass",
+   "calculator": "drawing_validate",
+   "inputs": {
+    "plan": {
+     "name": "Pass",
+     "rooms": [
+      {
+       "id": "R1",
+       "name": "Office",
+       "x": 0,
+       "y": 0,
+       "length_m": 6,
+       "width_m": 4,
+       "ceiling_height_m": 3.0,
+       "use_type": "office"
+      }
+     ],
+     "panels": [
+      {
+       "id": "P1",
+       "name": "DB-1",
+       "x": 0.5,
+       "y": 0.5
+      }
+     ],
+     "circuits": [
+      {
+       "id": "C1",
+       "panel_id": "P1",
+       "name": "Lighting R1",
+       "breaker_in_a": 10,
+       "phases": 1,
+       "pf": 0.9
+      }
+     ],
+     "devices": [
+      {
+       "id": "L1",
+       "kind": "luminaire",
+       "room_id": "R1",
+       "circuit_id": "C1",
+       "x": 0.75,
+       "y": 1,
+       "luminaire_id": "led_panel_600x600_36w"
+      },
+      {
+       "id": "L2",
+       "kind": "luminaire",
+       "room_id": "R1",
+       "circuit_id": "C1",
+       "x": 2.25,
+       "y": 1,
+       "luminaire_id": "led_panel_600x600_36w"
+      },
+      {
+       "id": "L3",
+       "kind": "luminaire",
+       "room_id": "R1",
+       "circuit_id": "C1",
+       "x": 3.75,
+       "y": 1,
+       "luminaire_id": "led_panel_600x600_36w"
+      },
+      {
+       "id": "L4",
+       "kind": "luminaire",
+       "room_id": "R1",
+       "circuit_id": "C1",
+       "x": 5.25,
+       "y": 1,
+       "luminaire_id": "led_panel_600x600_36w"
+      },
+      {
+       "id": "L5",
+       "kind": "luminaire",
+       "room_id": "R1",
+       "circuit_id": "C1",
+       "x": 0.75,
+       "y": 3,
+       "luminaire_id": "led_panel_600x600_36w"
+      },
+      {
+       "id": "L6",
+       "kind": "luminaire",
+       "room_id": "R1",
+       "circuit_id": "C1",
+       "x": 2.25,
+       "y": 3,
+       "luminaire_id": "led_panel_600x600_36w"
+      },
+      {
+       "id": "L7",
+       "kind": "luminaire",
+       "room_id": "R1",
+       "circuit_id": "C1",
+       "x": 3.75,
+       "y": 3,
+       "luminaire_id": "led_panel_600x600_36w"
+      },
+      {
+       "id": "L8",
+       "kind": "luminaire",
+       "room_id": "R1",
+       "circuit_id": "C1",
+       "x": 5.25,
+       "y": 3,
+       "luminaire_id": "led_panel_600x600_36w"
+      },
+      {
+       "id": "D1",
+       "kind": "detector",
+       "room_id": "R1",
+       "circuit_id": "C1",
+       "x": 1.5,
+       "y": 2,
+       "detector_type": "smoke"
+      },
+      {
+       "id": "D2",
+       "kind": "detector",
+       "room_id": "R1",
+       "circuit_id": "C1",
+       "x": 4.5,
+       "y": 2,
+       "detector_type": "smoke"
+      }
+     ]
+    }
+   },
+   "expected": {
+    "error_count": 0,
+    "warning_count": 0,
+    "issue_count": 0,
+    "overloaded_circuits": 0,
+    "coverage_rooms_ok": 1,
+    "coverage_rooms_checked": 1,
+    "lux_rooms_ok": 1,
+    "lux_rooms_checked": 1,
+    "panel_checks_failed": 0,
+    "total_routed_length_m": 28.35,
+    "ok": true
+   }
+  },
+  {
+   "id": "AV_drawing_validate_fail",
+   "calculator": "drawing_validate",
+   "inputs": {
+    "plan": {
+     "name": "Fail",
+     "rooms": [
+      {
+       "id": "R1",
+       "name": "Hall",
+       "x": 0,
+       "y": 0,
+       "length_m": 12,
+       "width_m": 8,
+       "ceiling_height_m": 3.0,
+       "use_type": "custom"
+      }
+     ],
+     "panels": [
+      {
+       "id": "P1",
+       "name": "DB-1",
+       "x": 0.5,
+       "y": 0.5
+      }
+     ],
+     "circuits": [
+      {
+       "id": "C1",
+       "panel_id": "P1",
+       "name": "Sockets",
+       "breaker_in_a": 10,
+       "phases": 1,
+       "pf": 0.9
+      }
+     ],
+     "devices": [
+      {
+       "id": "S0",
+       "kind": "socket",
+       "room_id": "R1",
+       "circuit_id": "C1",
+       "x": 1.0,
+       "y": 0.3
+      },
+      {
+       "id": "S1",
+       "kind": "socket",
+       "room_id": "R1",
+       "circuit_id": "C1",
+       "x": 1.6,
+       "y": 0.3
+      },
+      {
+       "id": "S2",
+       "kind": "socket",
+       "room_id": "R1",
+       "circuit_id": "C1",
+       "x": 2.2,
+       "y": 0.3
+      },
+      {
+       "id": "S3",
+       "kind": "socket",
+       "room_id": "R1",
+       "circuit_id": "C1",
+       "x": 2.8,
+       "y": 0.3
+      },
+      {
+       "id": "S4",
+       "kind": "socket",
+       "room_id": "R1",
+       "circuit_id": "C1",
+       "x": 3.4,
+       "y": 0.3
+      },
+      {
+       "id": "S5",
+       "kind": "socket",
+       "room_id": "R1",
+       "circuit_id": "C1",
+       "x": 4.0,
+       "y": 0.3
+      },
+      {
+       "id": "S6",
+       "kind": "socket",
+       "room_id": "R1",
+       "circuit_id": "C1",
+       "x": 4.6,
+       "y": 0.3
+      },
+      {
+       "id": "S7",
+       "kind": "socket",
+       "room_id": "R1",
+       "circuit_id": "C1",
+       "x": 5.2,
+       "y": 0.3
+      },
+      {
+       "id": "S8",
+       "kind": "socket",
+       "room_id": "R1",
+       "circuit_id": "C1",
+       "x": 5.8,
+       "y": 0.3
+      },
+      {
+       "id": "S9",
+       "kind": "socket",
+       "room_id": "R1",
+       "circuit_id": "C1",
+       "x": 6.3999999999999995,
+       "y": 0.3
+      },
+      {
+       "id": "S10",
+       "kind": "socket",
+       "room_id": "R1",
+       "circuit_id": "C1",
+       "x": 7.0,
+       "y": 0.3
+      },
+      {
+       "id": "S11",
+       "kind": "socket",
+       "room_id": "R1",
+       "circuit_id": "C1",
+       "x": 7.6,
+       "y": 0.3
+      },
+      {
+       "id": "S12",
+       "kind": "socket",
+       "room_id": "R1",
+       "circuit_id": "C1",
+       "x": 8.2,
+       "y": 0.3
+      },
+      {
+       "id": "S13",
+       "kind": "socket",
+       "room_id": "R1",
+       "circuit_id": "C1",
+       "x": 8.8,
+       "y": 0.3
+      },
+      {
+       "id": "S14",
+       "kind": "socket",
+       "room_id": "R1",
+       "circuit_id": "C1",
+       "x": 9.4,
+       "y": 0.3
+      },
+      {
+       "id": "S15",
+       "kind": "socket",
+       "room_id": "R1",
+       "circuit_id": "C1",
+       "x": 10.0,
+       "y": 0.3
+      },
+      {
+       "id": "D1",
+       "kind": "detector",
+       "room_id": "R1",
+       "circuit_id": "C1",
+       "x": 0.6,
+       "y": 0.6,
+       "detector_type": "smoke"
+      }
+     ]
+    }
+   },
+   "expected": {
+    "error_count": 4,
+    "overloaded_circuits": 1,
+    "coverage_rooms_ok": 0,
+    "panel_checks_failed": 1,
+    "ok": false
+   }
+  },
+  {
+   "id": "AW_drawing_export",
+   "calculator": "drawing_export",
+   "inputs": {
+    "plan": {
+     "name": "Sample",
+     "rooms": [
+      {
+       "id": "R1",
+       "name": "Office",
+       "x": 0,
+       "y": 0,
+       "length_m": 6,
+       "width_m": 4,
+       "ceiling_height_m": 3.0,
+       "use_type": "retail"
+      }
+     ],
+     "panels": [
+      {
+       "id": "P1",
+       "name": "DB-1",
+       "x": 0.5,
+       "y": 0.5,
+       "mounting_height_m": 1.6,
+       "ik_ka": 6
+      }
+     ],
+     "circuits": [
+      {
+       "id": "C1",
+       "panel_id": "P1",
+       "name": "Lighting R1",
+       "breaker_in_a": 10,
+       "phases": 1,
+       "pf": 0.9,
+       "cable_size_mm2": 1.5
+      },
+      {
+       "id": "C2",
+       "panel_id": "P1",
+       "name": "Sockets R1",
+       "breaker_in_a": 16,
+       "phases": 1,
+       "pf": 0.9,
+       "cable_size_mm2": 2.5
+      }
+     ],
+     "devices": [
+      {
+       "id": "L1",
+       "kind": "luminaire",
+       "room_id": "R1",
+       "circuit_id": "C1",
+       "x": 2,
+       "y": 2,
+       "luminaire_id": "led_panel_600x600_36w"
+      },
+      {
+       "id": "L2",
+       "kind": "luminaire",
+       "room_id": "R1",
+       "circuit_id": "C1",
+       "x": 4,
+       "y": 2,
+       "luminaire_id": "led_panel_600x600_36w"
+      },
+      {
+       "id": "S1",
+       "kind": "socket",
+       "room_id": "R1",
+       "circuit_id": "C2",
+       "x": 5.5,
+       "y": 0.3
+      },
+      {
+       "id": "D1",
+       "kind": "detector",
+       "room_id": "R1",
+       "circuit_id": "C1",
+       "x": 1.5,
+       "y": 2,
+       "detector_type": "smoke"
+      },
+      {
+       "id": "D2",
+       "kind": "detector",
+       "room_id": "R1",
+       "circuit_id": "C1",
+       "x": 4.5,
+       "y": 2,
+       "detector_type": "smoke"
+      }
+     ]
+    }
+   },
+   "expected": {
+    "room_count": 1,
+    "device_count": 5,
+    "panel_count": 1,
+    "circuit_count": 2,
+    "dxf_entity_count": 28,
+    "layer_count": 7,
     "ok": true
    }
   }

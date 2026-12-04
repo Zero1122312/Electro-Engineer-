@@ -9,6 +9,8 @@ import "../../core/calc/calc_result.dart";
 import "../../core/calc/panel_design.dart";
 import "../../core/l10n/app_strings.dart";
 import "../../core/panels/panel_models.dart";
+import "../calculators/pdf_visuals.dart";
+import "widgets/panel_front_layout.dart";
 
 /// Panel schedule PDF (Phase 4): panel summary, circuit schedule table
 /// with protection-check outcomes, balance data, steps, assumptions,
@@ -52,7 +54,8 @@ Future<void> exportPanelPdf(
             textDirection: dir,
             style: pw.TextStyle(font: fontBold, fontSize: 18)),
         pw.SizedBox(height: 4),
-        body("${panel.config.name} — ${s.t("panel_schedule_title")} — ${s.t("pdf_date")}: $dateStr",
+        body(
+            "${panel.config.name} — ${s.t("panel_schedule_title")} — ${s.t("pdf_date")}: $dateStr",
             ltr: true),
         pw.Divider(),
         heading(s.t("inputs")),
@@ -68,19 +71,36 @@ Future<void> exportPanelPdf(
           headers: ["", ""],
           data: [
             ["Ik (kA)", v["ik_ka"]?.toStringAsFixed(2) ?? "-"],
-            ["Demand (kW / kVA)",
-              "${v["demand_kw"]?.toStringAsFixed(2)} / ${v["demand_kva"]?.toStringAsFixed(2)}"],
-            ["L1/L2/L3 (A)",
-              "${v["phase_l1_a"]?.toStringAsFixed(1)} / ${v["phase_l2_a"]?.toStringAsFixed(1)} / ${v["phase_l3_a"]?.toStringAsFixed(1)}"],
-            ["Imbalance (%)", v["imbalance_percent"]?.toStringAsFixed(2) ?? "-"],
+            [
+              "Demand (kW / kVA)",
+              "${v["demand_kw"]?.toStringAsFixed(2)} / ${v["demand_kva"]?.toStringAsFixed(2)}"
+            ],
+            [
+              "L1/L2/L3 (A)",
+              "${v["phase_l1_a"]?.toStringAsFixed(1)} / ${v["phase_l2_a"]?.toStringAsFixed(1)} / ${v["phase_l3_a"]?.toStringAsFixed(1)}"
+            ],
+            [
+              "Imbalance (%)",
+              v["imbalance_percent"]?.toStringAsFixed(2) ?? "-"
+            ],
             ["Incoming (A)", v["incoming_in_a"]?.toStringAsFixed(0) ?? "-"],
             ["Busbar (A)", v["busbar_suggested_a"]?.toStringAsFixed(0) ?? "-"],
             ["Neutral (A)", v["neutral_current_a"]?.toStringAsFixed(1) ?? "-"],
-            ["Modules / rows",
-              "${v["modules_with_spare"]?.toStringAsFixed(0)} / ${v["enclosure_rows"]?.toStringAsFixed(0)}"],
+            [
+              "Modules / rows",
+              "${v["modules_with_spare"]?.toStringAsFixed(0)} / ${v["enclosure_rows"]?.toStringAsFixed(0)}"
+            ],
           ],
           cellStyle: pw.TextStyle(font: font, fontSize: 10),
           headerStyle: pw.TextStyle(font: fontBold, fontSize: 10),
+        ),
+        pw.SizedBox(height: 12),
+        pdfPanelFront(
+          PanelFrontLayout.fromOutcome(panel, outcome),
+          s,
+          font,
+          fontBold,
+          dir,
         ),
         pw.SizedBox(height: 12),
         heading(s.t("panel_schedule_title")),
@@ -142,8 +162,7 @@ Future<void> exportPanelPdf(
         pw.SizedBox(height: 24),
         pw.Divider(),
         pw.Text(s.t("pdf_disclaimer"),
-            textDirection: dir,
-            style: pw.TextStyle(font: font, fontSize: 9)),
+            textDirection: dir, style: pw.TextStyle(font: font, fontSize: 9)),
         body("Electro Engineer — engine v$engineVersion", ltr: true),
       ],
     ),

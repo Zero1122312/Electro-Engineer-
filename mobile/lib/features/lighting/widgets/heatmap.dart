@@ -204,17 +204,44 @@ class _HeatmapPainter extends CustomPainter {
       }
     }
 
-    // Luminaire markers.
+    // Luminaire markers: type-specific top-view glyphs (enriches the
+    // Phase 3 heatmap instead of plain dots).
     final markerFill = Paint()..color = Colors.white;
     final markerStroke = Paint()
       ..color = Colors.black87
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.2;
+    final lumId = "${outcome.result.details["luminaire_id"] ?? ""}";
     for (final (x, y) in outcome.positions) {
       final center = Offset(px(x), py(y));
-      canvas.drawCircle(center, 4.5, markerFill);
-      canvas.drawCircle(center, 4.5, markerStroke);
-      canvas.drawCircle(center, 1.6, Paint()..color = Colors.black87);
+      if (lumId.contains("batten")) {
+        final rect = RRect.fromRectAndRadius(
+          Rect.fromCenter(center: center, width: 13, height: 4.5),
+          const Radius.circular(2),
+        );
+        canvas.drawRRect(rect, markerFill);
+        canvas.drawRRect(rect, markerStroke);
+      } else if (lumId.contains("panel")) {
+        final rect = RRect.fromRectAndRadius(
+          Rect.fromCenter(center: center, width: 10, height: 7),
+          const Radius.circular(1.5),
+        );
+        canvas.drawRRect(rect, markerFill);
+        canvas.drawRRect(rect, markerStroke);
+        canvas.drawLine(center + const Offset(-5, 0), center + const Offset(5, 0), markerStroke);
+        canvas.drawLine(center + const Offset(0, -3.5), center + const Offset(0, 3.5), markerStroke);
+      } else if (lumId.contains("emergency")) {
+        final rect = Rect.fromCenter(center: center, width: 10, height: 6);
+        canvas.drawRect(rect, Paint()..color = const Color(0xFF2E7D32));
+        canvas.drawRect(rect, markerStroke);
+      } else {
+        canvas.drawCircle(center, 5, markerFill);
+        canvas.drawCircle(center, 5, markerStroke);
+        canvas.drawCircle(center, 1.8, Paint()..color = Colors.black87);
+        if (lumId.contains("highbay")) {
+          canvas.drawCircle(center, 7.5, markerStroke);
+        }
+      }
     }
   }
 

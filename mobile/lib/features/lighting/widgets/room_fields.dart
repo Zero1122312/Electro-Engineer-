@@ -2,6 +2,7 @@ import "package:flutter/material.dart";
 
 import "../../../core/l10n/app_strings.dart";
 import "../../../core/lighting/luminaire_models.dart";
+import "../../../core/visuals/device_illustrations.dart";
 import "../../calculators/widgets/number_field.dart";
 import "../luminaire_picker_screen.dart";
 
@@ -119,11 +120,25 @@ class LuminaireField extends StatelessWidget {
             border: const OutlineInputBorder(),
             suffixIcon: const Icon(Icons.arrow_drop_down),
           ),
-          child: Text(
-            lum == null
-                ? s.t("luminaire_picker_title")
-                : "${isArabic ? lum.nameAr : lum.nameEn} — ${lum.lumens.toStringAsFixed(0)} lm, ${lum.watts.toStringAsFixed(0)} W",
-            overflow: TextOverflow.ellipsis,
+          child: Row(
+            children: [
+              if (lum != null) ...[
+                LuminaireIllustration.fromLuminaire(
+                  lum,
+                  size: 38,
+                  semanticsLabel: s.t("type_${lum.luminaireType}"),
+                ),
+                const SizedBox(width: 10),
+              ],
+              Expanded(
+                child: Text(
+                  lum == null
+                      ? s.t("luminaire_picker_title")
+                      : "${isArabic ? lum.nameAr : lum.nameEn} — ${lum.lumens.toStringAsFixed(0)} lm, ${lum.watts.toStringAsFixed(0)} W",
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
           ),
         ),
       ),

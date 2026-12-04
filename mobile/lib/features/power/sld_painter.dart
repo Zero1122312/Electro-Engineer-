@@ -53,7 +53,15 @@ class SldPainter extends CustomPainter {
     final rect = Rect.fromCenter(center: center, width: 30, height: sldBreakerH);
     canvas.drawRect(rect, Paint()..color = fillColor);
     canvas.drawRect(rect, paint);
-    canvas.drawLine(rect.bottomLeft, rect.topRight, paint);
+    // DIN-device details: terminals, toggle and contact diagonal.
+    canvas.drawLine(Offset(center.dx - 6, rect.top), Offset(center.dx - 6, rect.top + 6), paint);
+    canvas.drawLine(Offset(center.dx + 6, rect.top), Offset(center.dx + 6, rect.top + 6), paint);
+    canvas.drawLine(Offset(center.dx - 6, rect.bottom), Offset(center.dx - 6, rect.bottom - 6), paint);
+    canvas.drawLine(Offset(center.dx + 6, rect.bottom), Offset(center.dx + 6, rect.bottom - 6), paint);
+    final toggle = Rect.fromCenter(center: center, width: 9, height: 14);
+    canvas.drawRect(toggle, Paint()..color = fillColor);
+    canvas.drawRect(toggle, paint);
+    canvas.drawLine(rect.bottomLeft + const Offset(3, -3), rect.topRight + const Offset(-3, 3), paint);
   }
 
   @override

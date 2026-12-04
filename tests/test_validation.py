@@ -96,7 +96,7 @@ def test_result_structure_and_to_dict():
         pf=0.9, conductor_temp_c=70, limit_pct=5.0,
     )
     assert result.calculator == "voltage_drop"
-    assert result.engine_version == ENGINE_VERSION == "1.3.0"
+    assert result.engine_version == ENGINE_VERSION == "1.8.0"
     assert result.ok is True
     assert result.inputs["current_a"] == pytest.approx(40)
     assert result.steps and result.assumptions and result.references

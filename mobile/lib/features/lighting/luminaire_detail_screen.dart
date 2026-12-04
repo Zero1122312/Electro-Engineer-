@@ -6,6 +6,8 @@ import "package:flutter_riverpod/flutter_riverpod.dart";
 import "../../core/l10n/app_strings.dart";
 import "../../core/lighting/luminaire_models.dart";
 import "../../core/lighting/luminaire_repository.dart";
+import "../../core/visuals/device_illustrations.dart";
+import "../../core/visuals/visual_style.dart";
 import "luminaire_form_screen.dart";
 
 /// Luminaire detail: specifications, intensity distribution chart and
@@ -86,6 +88,18 @@ class LuminaireDetailScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          VisualFrame(
+            title: s.t("vis_luminaire_drawing"),
+            semanticsLabel: s.t("vis_luminaire_drawing"),
+            child: Center(
+              child: LuminaireIllustration.fromLuminaire(
+                lum,
+                size: 190,
+                semanticsLabel: s.t("type_${lum.luminaireType}"),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -131,6 +145,13 @@ class LuminaireDetailScreen extends ConsumerWidget {
           Text("I(θ) cd/klm — θ: 0°…90°",
               textDirection: TextDirection.ltr,
               style: theme.textTheme.bodySmall),
+          const SizedBox(height: 12),
+          Text(s.t("vis_polar_chart"), style: theme.textTheme.titleMedium),
+          const SizedBox(height: 8),
+          LuminairePolarChart(
+            luminaire: lum,
+            semanticsLabel: s.t("vis_polar_chart"),
+          ),
           const SizedBox(height: 12),
           Wrap(
             spacing: 6,

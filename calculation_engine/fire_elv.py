@@ -294,6 +294,12 @@ def detector_layout(
         wall_x, wall_y = spacing_x / 2.0, spacing_y / 2.0
         max_point = 0.5 * math.hypot(spacing_along, across)
         iterations = 0
+        # Corridor wall limits: end walls follow the corridor spacing
+        # (half spacing), side walls the room wall limit.
+        spacing_ok = spacing_along <= corridor_spacing + _EPS
+        wall_ok = (
+            spacing_along / 2.0 <= corridor_spacing / 2.0 + _EPS
+            and across / 2.0 <= wall_limit + _EPS)
         steps.append(
             f"Corridor width {across:g} m <= {CORRIDOR_MAX_WIDTH_M:g} m: "
             f"single row at <= {corridor_spacing:g} m spacing → {n} "
@@ -348,6 +354,11 @@ def detector_layout(
         spacing_y = width / rows
         wall_x, wall_y = spacing_x / 2.0, spacing_y / 2.0
         max_point = 0.5 * math.hypot(spacing_x, spacing_y)
+        spacing_ok = (
+            spacing_x <= spacing_limit + _EPS
+            and spacing_y <= spacing_limit + _EPS)
+        wall_ok = (
+            wall_x <= wall_limit + _EPS and wall_y <= wall_limit + _EPS)
         positions = [[(i + 0.5) * spacing_x, (j + 0.5) * spacing_y]
                      for j in range(rows) for i in range(cols)]
         steps.append(
@@ -358,12 +369,7 @@ def detector_layout(
     n_detectors = rows * cols
     area_per = area / n_detectors
     coverage_ok = (
-        area_per <= area_limit + _EPS
-        and wall_x <= wall_limit + _EPS
-        and wall_y <= wall_limit + _EPS
-        and (corridor_applied
-             or (spacing_x <= spacing_limit + _EPS
-                 and spacing_y <= spacing_limit + _EPS)))
+        area_per <= area_limit + _EPS and spacing_ok and wall_ok)
     steps.append(
         f"Layout: {n_detectors} detector(s), spacing {spacing_x:.2f} x "
         f"{spacing_y:.2f} m, area/detector {area_per:.1f} m², wall "
@@ -1138,4 +1144,356 @@ def cctv_budget(
         ],
         clause_refs=clause_refs_for("cctv_budget"),
         ok=ok,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Access-control power budget
+# ---------------------------------------------------------------------------
+
+def access_control_budget(
+    *,
+    doors: int,
+    readers_per_door: int = 1,
+    reader_current_ma: float = 100.0,
+    lock_type: str = "maglock",
+    lock_current_ma: float | None = None,
+    lock_duty_pct: float | None = None,
+    doors_per_controller: int = 2,
+    controller_current_ma: float = 300.0,
+    ancillary_current_ma: float = 0.0,
+    psu_voltage_v: float = 12.0,
+    psu_current_a: float | None = None,
+    standby_hours: float = 4.0,
+    alarm_minutes: float = 30.0,
+    aging_factor: float = 1.25,
+) -> CalculationResult:
+    """Access-control power budget: PSU loading and battery backup.
+
+    Standby (quiescent) current covers controllers, readers and locks
+    at their duty factor (maglocks draw continuously; strikes only
+    while energised). The peak current energises every lock and sizes
+    the PSU. Battery backup uses the fire-alarm formula: standby
+    current for ``standby_hours`` plus peak current for
+    ``alarm_minutes``, times the aging factor.
+    """
+    door_count = require_int_at_least("doors", doors, 1)
+    readers_per = require_int_at_least("readers_per_door", readers_per_door, 1)
+    if readers_per > 2:
+        raise ValidationError("readers_per_door", "must be 1 or 2")
+    reader_ma = require_non_negative("reader_current_ma", reader_current_ma)
+    ltype = require_choice(
+        "lock_type", str(lock_type).strip().lower(), tuple(LOCK_DEFAULTS_MA))
+    lock_ma = (
+        require_positive("lock_current_ma", lock_current_ma)
+        if lock_current_ma is not None else LOCK_DEFAULTS_MA[ltype])
+    duty = (
+        require_range("lock_duty_pct", lock_duty_pct, 0.0, 100.0)
+        if lock_duty_pct is not None else LOCK_DUTY_DEFAULTS_PCT[ltype])
+    per_controller = require_int_at_least(
+        "doors_per_controller", doors_per_controller, 1)
+    controller_ma = require_non_negative(
+        "controller_current_ma", controller_current_ma)
+    ancillary_ma = require_non_negative(
+        "ancillary_current_ma", ancillary_current_ma)
+    voltage = require_positive("psu_voltage_v", psu_voltage_v)
+    blocks_exact = voltage / BATTERY_BLOCK_V
+    if abs(blocks_exact - round(blocks_exact)) > 1e-6 or blocks_exact < 1:
+        raise ValidationError(
+            "psu_voltage_v",
+            f"must be a multiple of {BATTERY_BLOCK_V:g} V (12 V blocks)")
+    psu_given = None
+    if psu_current_a is not None:
+        psu_given = require_positive("psu_current_a", psu_current_a)
+    standby_h = require_positive("standby_hours", standby_hours)
+    alarm_min = require_positive("alarm_minutes", alarm_minutes)
+    aging = require_range("aging_factor", aging_factor, 1.0, 2.0)
+
+    controllers = math.ceil(door_count / per_controller)
+    readers = door_count * readers_per
+    locks = door_count
+    base_ma = controllers * controller_ma + readers * reader_ma + ancillary_ma
+    quiescent_a = (base_ma + locks * lock_ma * duty / 100.0) / 1000.0
+    peak_a = (base_ma + locks * lock_ma) / 1000.0
+
+    recommended_psu = _smallest_at_least(PSU_STANDARD_A, peak_a * 1.25)
+    psu_loading = peak_a / psu_given * 100.0 if psu_given else None
+    psu_ok = (peak_a <= psu_given + _EPS) if psu_given else None
+
+    alarm_h = alarm_min / 60.0
+    required_ah = (quiescent_a * standby_h + peak_a * alarm_h) * aging
+    block_ah, blocks_per_string, strings, selected_ah = _select_battery(
+        required_ah, voltage)
+    achieved_h = (
+        (selected_ah / aging - peak_a * alarm_h) / quiescent_a
+        if block_ah and quiescent_a > 0 else None)
+
+    steps = [
+        f"Doors {door_count}: controllers ceil({door_count} / "
+        f"{per_controller}) = {controllers}, readers {readers}, "
+        f"{ltype} locks {locks}",
+        f"Standby current = controllers {controllers} x "
+        f"{controller_ma:g} mA + readers {readers} x {reader_ma:g} mA + "
+        f"locks at {duty:g} % duty = {quiescent_a:.2f} A; peak (all "
+        f"locks energised) = {peak_a:.2f} A",
+        (f"PSU {psu_given:g} A loading = {psu_loading:.1f} %"
+         if psu_given else
+         f"Recommended PSU >= {peak_a * 1.25:.2f} A → "
+         f"{recommended_psu:g} A standard" if recommended_psu else
+         "PSU requirement exceeds the standard series"),
+        f"Battery = ({quiescent_a:.2f} x {standby_h:g} h + {peak_a:.2f} x "
+        f"{alarm_min:g} min) x {aging:g} = {required_ah:.2f} Ah"
+        + (f" → {blocks_per_string} x 12 V blocks of {block_ah:g} Ah"
+           f" ({selected_ah:g} Ah), achieved standby {achieved_h:.1f} h"
+           if block_ah else " — no practical standard selection"),
+    ]
+    warnings: list[str] = []
+    ok = block_ah is not None
+    if psu_ok is False:
+        ok = False
+        warnings.append(
+            f"Peak current {peak_a:.2f} A exceeds the PSU rating "
+            f"{psu_given:g} A — select a larger PSU"
+            + (f" ({recommended_psu:g} A recommended)."
+               if recommended_psu else "."))
+    elif psu_loading is not None and psu_loading > 80.0:
+        warnings.append(
+            f"PSU loading {psu_loading:.1f} % leaves little margin — "
+            "allow 25 % spare capacity for inrush and future doors.")
+    if block_ah is None:
+        warnings.append(
+            f"Battery requirement {required_ah:.1f} Ah needs more "
+            f"than {MAX_BATTERY_STRINGS} parallel strings — split "
+            "the system across PSUs/panels.")
+    warnings.append(
+        "Fire interface: fail-safe locks (maglocks, fail-safe "
+        "strikes) must release on fire alarm and on loss of power "
+        "unless the fire strategy states otherwise — battery "
+        "backup keeps doors locked during a mains failure, so "
+        "coordinate the release logic with the fire-alarm "
+        "cause-and-effect and escape-route requirements.")
+
+    return CalculationResult(
+        calculator="access_control",
+        inputs={
+            "doors": door_count, "readers_per_door": readers_per,
+            "reader_current_ma": reader_ma, "lock_type": ltype,
+            "lock_current_ma": lock_ma, "lock_duty_pct": duty,
+            "doors_per_controller": per_controller,
+            "controller_current_ma": controller_ma,
+            "ancillary_current_ma": ancillary_ma,
+            "psu_voltage_v": voltage, "psu_current_a": psu_given,
+            "standby_hours": standby_h, "alarm_minutes": alarm_min,
+            "aging_factor": aging,
+        },
+        values={
+            "controllers_required": controllers,
+            "readers_total": readers,
+            "locks_total": locks,
+            "quiescent_current_a": quiescent_a,
+            "peak_current_a": peak_a,
+            "recommended_psu_a": recommended_psu,
+            "psu_loading_pct": psu_loading,
+            "psu_ok": psu_ok,
+            "battery_ah_required": required_ah,
+            "battery_selected_ah": selected_ah,
+            "block_ah": block_ah,
+            "total_blocks": blocks_per_string * strings if block_ah else None,
+            "achieved_standby_h": achieved_h,
+        },
+        steps=steps,
+        assumptions=[
+            FIRE_ELV_GUIDANCE_DISCLAIMER,
+            "Typical device currents (reader 100 mA, maglock 500 mA "
+            "continuous, strike 300 mA at 10 % standby duty, "
+            "2-door controller 300 mA) are manufacturer-dependent — "
+            "use the selected hardware's data, including lock "
+            "inrush and REX/exit-device loads (ancillary_current_ma).",
+            "Battery formula mirrors the fire-alarm basis (standby "
+            "+ alarm periods x 1.25 aging); access-control standby "
+            "durations (commonly 4 h) come from the project "
+            "specification / EN 60839-11 grading — confirm before "
+            "release.",
+            "Cable voltage drop to remote locks/readers is not "
+            "modelled — verify with the voltage-drop calculator on "
+            "the longest run (locks are voltage-sensitive).",
+        ],
+        warnings=warnings,
+        references=[
+            "EN 60839-11 (electronic access control systems) — verify licensed current edition",
+            "EN 54-4 (power supply equipment; battery basis) — verify licensed current edition",
+            "Egyptian Code for Fire Protection of Buildings (escape-route locking) — verify current edition before professional release",
+        ],
+        clause_refs=clause_refs_for("access_control"),
+        ok=ok,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Structured cabling & PoE channel check
+# ---------------------------------------------------------------------------
+
+def structured_cabling(
+    *,
+    horizontal_length_m: float,
+    patch_cord_m: float = 10.0,
+    category: str = "cat6",
+    poe_standard: str = "at",
+    pse_voltage_v: float = 48.0,
+    pd_power_w: float,
+    conductor_temp_c: float = 20.0,
+) -> CalculationResult:
+    """Check a structured-cabling channel and its PoE power delivery.
+
+    Channel rules: horizontal (permanent link) <= 90 m, patch cords
+    <= 10 m in total, channel <= 100 m. PoE: the PD voltage solves
+    Vpd = Vpse - (Ppd / Vpd) x R_eff with R_eff the pair-loop
+    resistance over the powered pairs (2 for 802.3af/at, 4 for
+    802.3bt); the PD voltage must stay at or above the standard's
+    minimum and both PD and PSE powers within their class limits.
+    """
+    horizontal = require_positive("horizontal_length_m", horizontal_length_m)
+    patch = require_non_negative("patch_cord_m", patch_cord_m)
+    cat = require_choice(
+        "category", str(category).strip().lower(),
+        tuple(CATEGORY_R_OHM_PER_100M))
+    std = require_choice(
+        "poe_standard", str(poe_standard).strip().lower(),
+        tuple(POE_STANDARDS))
+    pse_v = require_positive("pse_voltage_v", pse_voltage_v)
+    pd_w = require_positive("pd_power_w", pd_power_w)
+    temp = require_range("conductor_temp_c", conductor_temp_c, -10.0, 70.0)
+    pse_max_w, pd_max_w, pd_min_v, pairs = POE_STANDARDS[std]
+    if pse_v <= pd_min_v:
+        raise ValidationError(
+            "pse_voltage_v", "must exceed the PD minimum voltage")
+
+    channel = horizontal + patch
+    channel_ok = (
+        horizontal <= 90.0 + _EPS and patch <= 10.0 + _EPS
+        and channel <= 100.0 + _EPS)
+    r100 = CATEGORY_R_OHM_PER_100M[cat]
+    temp_factor = 1.0 + COPPER_ALPHA_PER_C * (temp - 20.0)
+    r_loop = 2.0 * (r100 / 100.0) * channel * temp_factor
+    r_eff = r_loop / pairs
+
+    disc = pse_v * pse_v - 4.0 * pd_w * r_eff
+    pd_voltage = None
+    pd_current = None
+    cable_loss = None
+    pse_power = None
+    if disc >= 0:
+        pd_voltage = (pse_v + math.sqrt(disc)) / 2.0
+        pd_current = pd_w / pd_voltage
+        cable_loss = pd_current * pd_current * r_eff
+        pse_power = pd_w + cable_loss
+    voltage_limited_w = pd_min_v * (pse_v - pd_min_v) / r_eff
+    max_pd_w = min(pd_max_w, voltage_limited_w)
+    voltage_ok = (
+        pd_voltage is not None
+        and pd_voltage >= pd_min_v - _EPS
+        and pd_w <= pd_max_w + _EPS
+        and pse_power is not None and pse_power <= pse_max_w + _EPS)
+
+    steps = [
+        f"Channel = {horizontal:g} m horizontal + {patch:g} m patch = "
+        f"{channel:g} m (limits 90 / 10 / 100 m)",
+        f"Loop resistance ({cat}) = 2 x {r100:g}/100 x {channel:g} x "
+        f"{temp_factor:.3f} = {r_loop:.2f} Ω; {pairs}-pair powering → "
+        f"R_eff = {r_eff:.2f} Ω",
+    ]
+    if pd_voltage is not None:
+        steps.append(
+            f"PD voltage: solve V = {pse_v:g} - ({pd_w:g} / V) x "
+            f"{r_eff:.2f} → V = {pd_voltage:.2f} V at "
+            f"{pd_current:.3f} A (minimum {pd_min_v:g} V); cable loss "
+            f"{cable_loss:.2f} W, PSE power {pse_power:.2f} W "
+            f"(max {pse_max_w:g} W)")
+    else:
+        steps.append(
+            f"PD power {pd_w:g} W cannot be delivered over "
+            f"{r_eff:.2f} Ω from {pse_v:g} V (maximum transferable "
+            f"{pse_v * pse_v / (4.0 * r_eff):.1f} W at Vpse/2)")
+    steps.append(
+        f"Maximum PD power on this channel = {max_pd_w:.1f} W "
+        f"(class limit {pd_max_w:g} W, voltage-limited "
+        f"{voltage_limited_w:.1f} W)")
+
+    warnings: list[str] = []
+    if horizontal > 90.0 + _EPS:
+        warnings.append(
+            f"Horizontal link {horizontal:g} m exceeds 90 m — add an "
+            "intermediate distributor or relocate the outlet.")
+    if patch > 10.0 + _EPS:
+        warnings.append(
+            f"Patch cords total {patch:g} m exceed 10 m — shorten "
+            "patch cords or reduce the horizontal length so the "
+            "channel stays within 100 m.")
+    if channel > 100.0 + _EPS:
+        warnings.append(
+            f"Channel length {channel:g} m exceeds 100 m — "
+            "transmission performance is not guaranteed.")
+    if pd_voltage is not None and pd_voltage < pd_min_v - _EPS:
+        warnings.append(
+            f"PD voltage {pd_voltage:.2f} V is below the {std} "
+            f"minimum {pd_min_v:g} V — shorten the channel, use a "
+            "higher category (lower resistance), raise the PSE "
+            "voltage, or move to 4-pair powering (802.3bt).")
+    if pd_w > pd_max_w + _EPS:
+        warnings.append(
+            f"PD power {pd_w:g} W exceeds the 802.3{std} PD limit "
+            f"{pd_max_w:g} W — select a higher PoE class.")
+    if pairs == 4 and channel > 60.0:
+        warnings.append(
+            "4-pair PoE (802.3bt) over long channels: bundle "
+            "temperature rise can force length derating — verify "
+            "bundle size and ambient temperature against TIA "
+            "TSB-184 / ISO 11801 guidance.")
+
+    return CalculationResult(
+        calculator="structured_cabling",
+        inputs={
+            "horizontal_length_m": horizontal, "patch_cord_m": patch,
+            "category": cat, "poe_standard": std,
+            "pse_voltage_v": pse_v, "pd_power_w": pd_w,
+            "conductor_temp_c": temp,
+        },
+        values={
+            "channel_length_m": channel,
+            "channel_ok": channel_ok,
+            "loop_resistance_ohm": r_loop,
+            "effective_resistance_ohm": r_eff,
+            "pd_voltage_v": pd_voltage,
+            "pd_current_a": pd_current,
+            "cable_power_loss_w": cable_loss,
+            "pse_power_w": pse_power,
+            "voltage_limited_power_w": voltage_limited_w,
+            "max_pd_power_w": max_pd_w,
+            "voltage_ok": voltage_ok,
+        },
+        steps=steps,
+        assumptions=[
+            FIRE_ELV_GUIDANCE_DISCLAIMER,
+            "Channel rules (90 m horizontal + 10 m patch = 100 m "
+            "channel) and conductor resistances (Cat5e/Cat6 "
+            "9.4 Ω/100 m, Cat6A 8.2 Ω/100 m per conductor at 20 °C) "
+            "are TIA-568 guidance values — verify against the "
+            "licensed standard and the cable manufacturer's data.",
+            "PoE limits per IEEE 802.3: af 15.4/12.95 W, 37 V min; "
+            "at 30/25.5 W, 42.5 V; bt type 3 60/51 W, 42.5 V; bt "
+            "type 4 90/71.3 W, 41.1 V (PSE/PD watts). PSE voltage "
+            "48 V nominal — use the switch's actual output range "
+            "for final checks.",
+            "Resistance uses the full channel length at the stated "
+            "conductor temperature; connector/contact resistance "
+            "and bundle heating are covered only by the warnings.",
+        ],
+        warnings=warnings,
+        references=[
+            "ANSI/TIA-568 (structured cabling systems) — verify licensed current edition",
+            "IEEE 802.3 (Ethernet, incl. PoE clauses 802.3af/at/bt) — verify licensed current edition",
+            "ISO/IEC 11801 (generic cabling) — verify licensed current edition",
+        ],
+        clause_refs=clause_refs_for("structured_cabling"),
+        ok=channel_ok and voltage_ok,
     )

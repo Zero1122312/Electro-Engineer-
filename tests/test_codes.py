@@ -142,7 +142,7 @@ def test_dart_clause_links_match_dataset():
 def test_calculator_results_carry_clause_refs():
     from calculation_engine import lumen_method, size_cable, voltage_drop
 
-    cable = size_cable(load_power_kw=15, voltage_v=400, phases=3, pf=0.85,
+    cable = size_cable(reference="iec_typical", load_power_kw=15, voltage_v=400, phases=3, pf=0.85,
                        length_m=50)
     assert any(c["clause_id"] == "iec60364-5-52:523" for c in cable.clause_refs)
 

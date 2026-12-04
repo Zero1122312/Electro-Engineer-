@@ -787,9 +787,574 @@
    "title_en": "Power sources (Egyptian Code topic)",
    "topic": "loads",
    "verification_status": "needs_licensed_verification"
+  },
+  {
+   "applicability_ar": "حاسبة توزيع الكواشف: مسافات الشبكة والمساحة لكل كاشف والمسافات من الحوائط.",
+   "applicability_en": "Detector layout calculator: grid spacing, area per detector and wall distances.",
+   "calculator_ids": [
+    "detector_layout"
+   ],
+   "id": "en5414:detector-siting",
+   "keywords_ar": [
+    "مسافات الكواشف",
+    "مساحة التغطية",
+    "كاشف دخان",
+    "كاشف حرارة",
+    "ارتفاع السقف"
+   ],
+   "keywords_en": [
+    "detector spacing",
+    "coverage area",
+    "smoke detector",
+    "heat detector",
+    "ceiling height"
+   ],
+   "ref_label": "EN 54-14 (detector siting)",
+   "requirement_kind": "referenced_standard",
+   "section": "detector-siting",
+   "standard_id": "en-54-14",
+   "summary_ar": "إرشادات مواضع كواشف الدخان والحرارة النقطية: أقصى مساحة مراقبة لكل كاشف وأقصى مسافة تباعد حسب شريحة ارتفاع السقف، وأقصى مسافة من الحوائط، وقواعد الممرات ومعالجة الكمرات وجيوب السقف. تطبق حاسبة توزيع الكواشف هذه الحدود على شبكة منتظمة؛ تحقق من قيم الجداول من النسخة المرخصة.",
+   "summary_en": "Guidance for siting point smoke and heat detectors: maximum monitored area per detector and maximum spacing by ceiling-height band, maximum distance to walls, corridor rules and the treatment of beams and ceiling pockets. The detector-layout calculator applies these limits on a regular grid; verify the table values against the licensed standard.",
+   "title_ar": "مواضع الكواشف النقطية ومسافاتها ومساحات التغطية",
+   "title_en": "Point detector siting, spacing and coverage areas",
+   "topic": "fire-alarm",
+   "verification_status": "needs_licensed_verification"
+  },
+  {
+   "applicability_ar": "حاسبة حلقة الحريق: الحلقات المطلوبة والعوازل وتيارات الحلقة وهبوط الجهد.",
+   "applicability_en": "Fire-loop calculator: loops required, isolators, loop currents and voltage drop.",
+   "calculator_ids": [
+    "fire_loop"
+   ],
+   "id": "en5414:loops",
+   "keywords_ar": [
+    "حلقة معنونة",
+    "عازل قصر",
+    "هبوط جهد الحلقة",
+    "أجهزة لكل حلقة"
+   ],
+   "keywords_en": [
+    "addressable loop",
+    "isolator",
+    "loop voltage drop",
+    "devices per loop"
+   ],
+   "ref_label": "EN 54-14 (loops & isolators)",
+   "requirement_kind": "referenced_standard",
+   "section": "loops",
+   "standard_id": "en-54-14",
+   "summary_ar": "إرشادات تخطيط الحلقات المعنونة: سعة الأجهزة لكل حلقة، وعوازل القصر حتى لا يعطل عطل واحد حلقة أو منطقة كاملة، والتحقق من تحميل الحلقة وهبوط الجهد بحاسبات الشركة المصنعة. تتحقق حاسبة الحلقة من أعداد الأجهزة والعوازل وجهد نهاية الخط.",
+   "summary_en": "Planning guidance for addressable loops: device capacity per loop, short-circuit isolators so a single fault cannot disable a whole loop or zone, and loop loading/voltage-drop verification with manufacturer loop calculators. The fire-loop calculator checks device counts, isolator counts and end-of-line voltage.",
+   "title_ar": "الحلقات المعنونة وعوازل القصر وتحميل الحلقة",
+   "title_en": "Addressable loops, short-circuit isolators and loop loading",
+   "topic": "fire-alarm",
+   "verification_status": "needs_licensed_verification"
+  },
+  {
+   "applicability_ar": "حاسبة بطارية الحريق: السعة المطلوبة واختيار البطاريات وتحجيم الشاحن.",
+   "applicability_en": "Fire-battery calculator: required Ah, block selection, charger sizing.",
+   "calculator_ids": [
+    "fire_battery"
+   ],
+   "id": "en544:battery",
+   "keywords_ar": [
+    "بطارية احتياطية",
+    "استعداد ٢٤ ساعة",
+    "شاحن",
+    "حساب الأمبير ساعة"
+   ],
+   "keywords_en": [
+    "standby battery",
+    "24 hour standby",
+    "charger",
+    "Ah calculation"
+   ],
+   "ref_label": "EN 54-4 (standby battery)",
+   "requirement_kind": "referenced_standard",
+   "section": "battery",
+   "standard_id": "en-54-4",
+   "summary_ar": "متطلبات تغذية أنظمة إنذار الحريق: سعة البطارية الاحتياطية لفترتي الاستعداد والإنذار المحددتين (غالبًا ٢٤ ساعة + ٣٠ دقيقة) مع بدل التقادم، وقدرة الشاحن على إعادة الشحن (٨٠٪ خلال ٢٤ ساعة) مع تغذية حمل الاستعداد. تطبق حاسبة بطارية الحريق هذا الأساس.",
+   "summary_en": "Power-supply requirements for fire-alarm systems: standby battery capacity for the specified standby and alarm periods (commonly 24 h + 30 min) with aging allowance, and charger capability to recharge the battery (80 % within 24 h) while supplying the quiescent load. The fire-battery calculator applies this basis.",
+   "title_ar": "سعة البطارية الاحتياطية ومتطلبات الشاحن",
+   "title_en": "Standby battery capacity and charger requirements",
+   "topic": "fire-alarm",
+   "verification_status": "needs_licensed_verification"
+  },
+  {
+   "applicability_ar": "حاسبة تغطية السرينات: مستوى الصوت المطلوب ونصف قطر التغطية وعدد السرينات.",
+   "applicability_en": "Sounder-coverage calculator: required dB(A), coverage radius, sounder count.",
+   "calculator_ids": [
+    "sounder_coverage"
+   ],
+   "id": "en543:sound-level",
+   "keywords_ar": [
+    "سرينة",
+    "٦٥ ديسيبل",
+    "٧٥ ديسيبل",
+    "مسموعية",
+    "ضوضاء محيطة"
+   ],
+   "keywords_en": [
+    "sounder",
+    "65 dB(A)",
+    "75 dB(A) bedhead",
+    "audibility",
+    "ambient noise"
+   ],
+   "ref_label": "EN 54-3 (sounder output)",
+   "requirement_kind": "referenced_standard",
+   "section": "sound-level",
+   "standard_id": "en-54-3",
+   "summary_ar": "أداء منتجات السرينات (خرج الصوت عند متر واحد والنغمات) مع معايير مسموعية التصميم: ٦٥ ديسيبل على الأقل، و٥ ديسيبل فوق الضوضاء المحيطة على الأقل، و٧٥ ديسيبل عند رؤوس الأسرة في مناطق النوم. تقدر حاسبة تغطية السرينات الأعداد بقانون التربيع العكسي.",
+   "summary_en": "Sounder product performance (sound output at 1 m, tones) combined with design audibility criteria: at least 65 dB(A), at least 5 dB above ambient noise, and 75 dB(A) at bedheads in sleeping areas. The sounder-coverage calculator estimates counts from the inverse-square law.",
+   "title_ar": "خرج السرينات ومستويات مسموعية الإنذار",
+   "title_en": "Sounder output and alarm audibility levels",
+   "topic": "fire-alarm",
+   "verification_status": "needs_licensed_verification"
+  },
+  {
+   "applicability_ar": "حاسبة تغطية السرينات: تنبيه الحاجة لأجهزة إنذار بصرية.",
+   "applicability_en": "Sounder-coverage calculator: beacon recommendation flag.",
+   "calculator_ids": [
+    "sounder_coverage"
+   ],
+   "id": "en5423:vad",
+   "keywords_ar": [
+    "فلاشر",
+    "إنذار بصري",
+    "منبه ضوئي"
+   ],
+   "keywords_en": [
+    "VAD",
+    "beacon",
+    "visual alarm",
+    "85 dB(A)"
+   ],
+   "ref_label": "EN 54-23 (visual alarm devices)",
+   "requirement_kind": "referenced_standard",
+   "section": "vad",
+   "standard_id": "en-54-23",
+   "summary_ar": "تكمل أجهزة الإنذار البصرية (الفلاشرات) السرينات حيث ترتفع الضوضاء المحيطة أو قد يكون الشاغلون ضعاف السمع. تحدد التغطية بحجم التغطية المقنن للجهاز. تنبه حاسبة تغطية السرينات إلى الحاجة لفلاشرات عند وصول الضوضاء إلى ٨٥ ديسيبل.",
+   "summary_en": "Visual alarm devices (flashing beacons) supplement sounders where ambient noise is high or occupants may be hearing-impaired. Coverage is specified by the device's rated coverage volume. The sounder-coverage calculator flags VADs when ambient noise reaches 85 dB(A).",
+   "title_ar": "أجهزة الإنذار البصرية حيث قد لا يُدرك الإنذار الصوتي",
+   "title_en": "Visual alarm devices where audible alarms may not be perceived",
+   "topic": "fire-alarm",
+   "verification_status": "needs_licensed_verification"
+  },
+  {
+   "applicability_ar": "المشروعات المصرية: حاسبات توزيع الكواشف والحلقة والبطارية والسرينات.",
+   "applicability_en": "Egyptian projects: detector layout, loop, battery and sounder calculators.",
+   "calculator_ids": [
+    "detector_layout",
+    "fire_loop",
+    "fire_battery",
+    "sounder_coverage"
+   ],
+   "id": "eg-fire:alarm-systems",
+   "keywords_ar": [
+    "كود الحريق المصري",
+    "الدفاع المدني",
+    "إنذار حريق مصر"
+   ],
+   "keywords_en": [
+    "Egyptian fire code",
+    "Civil Defense",
+    "fire alarm Egypt"
+   ],
+   "ref_label": "الكود المصري للحريق — أنظمة الإنذار",
+   "requirement_kind": "referenced_standard",
+   "section": "topic",
+   "standard_id": "eg-fire-code",
+   "summary_ar": "متطلبات الكود المصري للحريق لأنظمة كشف الحريق والإنذار على مستوى البيانات الوصفية: تغطية الكواشف ومسموعية الإنذار والتغذية الاحتياطية واعتماد الدفاع المدني للتصاميم. تحقق من أرقام البنود والحدود من النسخة المرخصة الحالية.",
+   "summary_en": "Egyptian fire-code expectations for fire detection and alarm systems at metadata level: detector coverage, alarm audibility, standby power and Civil Defense approval of designs. Verify clause numbers and limits against the licensed current Egyptian fire code edition.",
+   "title_ar": "أنظمة كشف الحريق والإنذار (موضوع بالكود المصري للحريق)",
+   "title_en": "Fire detection and alarm systems (Egyptian fire code topic)",
+   "topic": "fire-alarm",
+   "verification_status": "needs_licensed_verification"
+  },
+  {
+   "applicability_ar": "ميزانية الكاميرات (قدرات فئات PoE) وفحص جهد PoE في الكابلات الهيكلية.",
+   "applicability_en": "CCTV budget (PoE class watts) and structured-cabling PoE voltage check.",
+   "calculator_ids": [
+    "cctv_budget",
+    "structured_cabling"
+   ],
+   "id": "ieee8023:poe",
+   "keywords_ar": [
+    "فئة PoE",
+    "قدرة عبر الإيثرنت",
+    "جهد الجهاز"
+   ],
+   "keywords_en": [
+    "PoE class",
+    "PSE",
+    "PD",
+    "802.3at",
+    "802.3bt",
+    "PD voltage"
+   ],
+   "ref_label": "IEEE 802.3 (PoE classes)",
+   "requirement_kind": "referenced_standard",
+   "section": "poe",
+   "standard_id": "ieee-802-3",
+   "summary_ar": "فئات قدرة PoE (802.3af/at/bt): أقصى قدرة لمعدات التغذية والأجهزة وأدنى جهد للجهاز لكل فئة، عبر زوجين (af/at) أو أربعة أزواج (bt). تستخدم حاسبة الكاميرات قدرة فئات التغذية، وتتحقق حاسبة الكابلات من جهد الجهاز عبر مقاومة القناة.",
+   "summary_en": "PoE power classes (802.3af/at/bt): PSE and PD maximum powers and PD minimum voltages per class, over 2-pair (af/at) or 4-pair (bt) powering. The CCTV budget uses PSE class watts; the structured-cabling calculator checks PD voltage over the channel resistance.",
+   "title_ar": "فئات القدرة عبر الإيثرنت وحدود قدرة وجهد التغذية والأجهزة",
+   "title_en": "Power over Ethernet classes, PSE/PD power and voltage limits",
+   "topic": "elv",
+   "verification_status": "needs_licensed_verification"
+  },
+  {
+   "applicability_ar": "حاسبة الكابلات الهيكلية: فحص أطوال القناة ومقاومة PoE.",
+   "applicability_en": "Structured-cabling calculator: channel length checks and PoE resistance.",
+   "calculator_ids": [
+    "structured_cabling"
+   ],
+   "id": "tia568:channel",
+   "keywords_ar": [
+    "قناة ١٠٠ متر",
+    "وصلة دائمة ٩٠ متر",
+    "كابل توصيل",
+    "مقاومة التيار المستمر"
+   ],
+   "keywords_en": [
+    "channel 100 m",
+    "permanent link 90 m",
+    "patch cord",
+    "DC resistance",
+    "Cat6A"
+   ],
+   "ref_label": "ANSI/TIA-568 (channel)",
+   "requirement_kind": "referenced_standard",
+   "section": "channel",
+   "standard_id": "tia-568",
+   "summary_ar": "نموذج قناة الكابلات الهيكلية: وصلة دائمة (أفقية) حتى ٩٠ مترًا، وكابلات توصيل حتى ١٠ أمتار إجمالًا، وقناة حتى ١٠٠ متر، مع حدود مقاومة التيار المستمر لكل فئة المستخدمة في فحص هبوط جهد PoE. تطبق حاسبة الكابلات الهيكلية هذه الحدود.",
+   "summary_en": "Structured-cabling channel model: permanent link (horizontal) up to 90 m, patch cords up to 10 m total, channel up to 100 m, with per-category DC resistance limits used for PoE voltage-drop checks. The structured-cabling calculator applies these limits.",
+   "title_ar": "حدود أطوال القناة والوصلة الدائمة ومقاومة التيار المستمر",
+   "title_en": "Channel and permanent-link length limits, DC resistance",
+   "topic": "structured-cabling",
+   "verification_status": "needs_licensed_verification"
+  },
+  {
+   "applicability_ar": "حاسبة التحكم في الدخول: تحميل مصدر التغذية والبطارية وتيارات الأقفال.",
+   "applicability_en": "Access-control calculator: PSU loading, battery backup, lock currents.",
+   "calculator_ids": [
+    "access_control"
+   ],
+   "id": "en60839:power",
+   "keywords_ar": [
+    "تغذية التحكم في الدخول",
+    "قفل مغناطيسي",
+    "كالون كهربائي",
+    "بطارية احتياطية"
+   ],
+   "keywords_en": [
+    "access control power",
+    "maglock",
+    "electric strike",
+    "standby battery"
+   ],
+   "ref_label": "EN 60839-11 (access power)",
+   "requirement_kind": "referenced_standard",
+   "section": "power",
+   "standard_id": "en-60839-11",
+   "summary_ar": "متطلبات أنظمة التحكم في الدخول وتشمل قدرة التغذية للمتحكمات والقارئات وأجهزة الإغلاق، والتشغيل الاحتياطي عند انقطاع التغذية حسب درجة الأمان. تحسب حاسبة التحكم في الدخول تحميل مصدر التغذية والبطارية الاحتياطية؛ ويجب أن يتبع تحرير الأقفال عند إنذار الحريق استراتيجية الحريق.",
+   "summary_en": "Access-control system requirements including power-supply capacity for controllers, readers and locking devices, and standby operation on mains failure by security grade. The access-control calculator budgets PSU loading and battery backup; lock release on fire alarm must follow the fire strategy.",
+   "title_ar": "تغذية أنظمة التحكم في الدخول والتشغيل الاحتياطي",
+   "title_en": "Access-control power supplies and standby operation",
+   "topic": "access-control",
+   "verification_status": "needs_licensed_verification"
+  },
+  {
+   "applicability_ar": "حاسبة ميزانية الكاميرات: تخزين الاحتفاظ وقدرة PoE وتحجيم UPS.",
+   "applicability_en": "CCTV budget calculator: storage retention, PoE and UPS sizing.",
+   "calculator_ids": [
+    "cctv_budget"
+   ],
+   "id": "en62676:recording",
+   "keywords_ar": [
+    "أيام الاحتفاظ",
+    "تسجيل",
+    "تعرف على الوجوه",
+    "تخزين"
+   ],
+   "keywords_en": [
+    "retention days",
+    "recording",
+    "identify",
+    "storage TB"
+   ],
+   "ref_label": "EN 62676 (recording & retention)",
+   "requirement_kind": "referenced_standard",
+   "section": "recording",
+   "standard_id": "en-62676",
+   "summary_ar": "متطلبات المراقبة بالفيديو وتشمل أغراض جودة الصورة (كشف/تمييز/تعرف) ومتطلبات التسجيل والاحتفاظ وتوفر النظام شاملًا التغذية الاحتياطية. تحسب حاسبة الكاميرات قدرة PoE والتخزين لفترة الاحتفاظ والتغذية الاحتياطية.",
+   "summary_en": "Video-surveillance requirements covering image quality purposes (detect/recognise/identify), recording and retention expectations, and system availability including power backup. The CCTV budget calculator sizes PoE power, storage for the retention period and UPS backup.",
+   "title_ar": "تسجيل الفيديو والاحتفاظ ومتطلبات تغذية النظام",
+   "title_en": "Video recording, retention and system power expectations",
+   "topic": "cctv",
+   "verification_status": "needs_licensed_verification"
+  },
+  {
+   "applicability_ar": "المشروعات المصرية: حاسبات الكاميرات والتحكم في الدخول والكابلات الهيكلية.",
+   "applicability_en": "Egyptian projects: CCTV, access-control and structured-cabling calculators.",
+   "calculator_ids": [
+    "cctv_budget",
+    "access_control",
+    "structured_cabling"
+   ],
+   "id": "eg-code:elv",
+   "keywords_ar": [
+    "التيار الخفيف",
+    "أنظمة خفيفة",
+    "الكود المصري"
+   ],
+   "keywords_en": [
+    "low current",
+    "ELV Egypt",
+    "Egyptian code ELV"
+   ],
+   "ref_label": "الكود المصري — التيار الخفيف",
+   "requirement_kind": "referenced_standard",
+   "section": "topic",
+   "standard_id": "eg-code",
+   "summary_ar": "موضوع التيار الخفيف بالكود المصري على مستوى البيانات الوصفية: تركيبات الكاميرات والتحكم في الدخول والكابلات الهيكلية بالمباني. تحقق من أرقام البنود والحدود من النسخة المرخصة الحالية للكود المصري.",
+   "summary_en": "Egyptian Code low-current (ELV) topic at metadata level: CCTV, access control and structured-cabling installations in buildings. Verify clause numbers and limits against the licensed current Egyptian Code edition.",
+   "title_ar": "أنظمة التيار الخفيف (موضوع بالكود المصري)",
+   "title_en": "Low-current / ELV systems (Egyptian Code topic)",
+   "topic": "elv",
+   "verification_status": "needs_licensed_verification"
+  },
+  {
+   "applicability_ar": "حاسبة الاستمرارية R1+R2.",
+   "applicability_en": "Continuity (R1+R2) calculator.",
+   "calculator_ids": [
+    "continuity_test"
+   ],
+   "id": "iec-60364-6:6.4.3.2",
+   "keywords_ar": [
+    "استمرارية",
+    "R1+R2",
+    "موصل الحماية"
+   ],
+   "keywords_en": [
+    "continuity",
+    "R1+R2",
+    "protective conductor"
+   ],
+   "ref_label": "IEC 60364-6 §6.4.3.2",
+   "requirement_kind": "referenced_standard",
+   "section": "6.4.3.2",
+   "standard_id": "iec-60364-6",
+   "summary_ar": "قياس استمرارية موصلات الحماية والموصلات الحلقية ومقارنة R1+R2 بالقيمة المتوقعة من طول الدائرة ومقاطع الموصلات.",
+   "summary_en": "Measuring continuity of protective conductors and ring final circuits, comparing R1+R2 with the value expected from route length and conductor sizes.",
+   "title_ar": "استمرارية الموصلات",
+   "title_en": "Continuity of conductors",
+   "topic": "testing",
+   "verification_status": "needs_licensed_verification"
+  },
+  {
+   "applicability_ar": "حاسبة تقييم مقاومة العزل.",
+   "applicability_en": "Insulation-resistance evaluator.",
+   "calculator_ids": [
+    "insulation_test"
+   ],
+   "id": "iec-60364-6:6.4.3.3",
+   "keywords_ar": [
+    "مقاومة العزل",
+    "جهد الاختبار",
+    "ميجا أوم"
+   ],
+   "keywords_en": [
+    "insulation resistance",
+    "test voltage",
+    "megohm"
+   ],
+   "ref_label": "IEC 60364-6 §6.4.3.3",
+   "requirement_kind": "referenced_standard",
+   "section": "6.4.3.3",
+   "standard_id": "iec-60364-6",
+   "summary_ar": "قياس مقاومة العزل بجهد اختبار مستمر (250/500/1000 فولت حسب جهد الدائرة) ومقارنتها بالحد الأدنى (0.5 ميجا أوم حتى 500 فولت، 1.0 ميجا أوم فوقها) مع تصحيح درجة الحرارة.",
+   "summary_en": "Measuring insulation resistance at a DC test voltage (250/500/1000 V by circuit voltage) against the minimum (0.5 MOhm up to 500 V, 1.0 MOhm above), with temperature correction.",
+   "title_ar": "مقاومة العزل",
+   "title_en": "Insulation resistance",
+   "topic": "testing",
+   "verification_status": "needs_licensed_verification"
+  },
+  {
+   "applicability_ar": "حاسبة فحص معاوقة الحلقة.",
+   "applicability_en": "Loop-impedance (Zs) checker.",
+   "calculator_ids": [
+    "loop_impedance_test"
+   ],
+   "id": "iec-60364-6:6.4.3.6",
+   "keywords_ar": [
+    "معاوقة الحلقة",
+    "Zs",
+    "تيار القصر"
+   ],
+   "keywords_en": [
+    "loop impedance",
+    "Zs",
+    "fault current"
+   ],
+   "ref_label": "IEC 60364-6 §6.4.3.6",
+   "requirement_kind": "referenced_standard",
+   "section": "6.4.3.6",
+   "standard_id": "iec-60364-6",
+   "summary_ar": "قياس معاوقة حلقة العطل Zs والتحقق من Zs ≤ U0/Ia لضمان الفصل خلال الزمن المطلوب، وحساب تيار القصر المتوقع.",
+   "summary_en": "Measuring earth fault loop impedance Zs and verifying Zs <= U0/Ia so disconnection occurs within the required time, with prospective fault current.",
+   "title_ar": "الحماية بالفصل التلقائي — معاوقة الحلقة",
+   "title_en": "Protection by automatic disconnection — loop impedance",
+   "topic": "testing",
+   "verification_status": "needs_licensed_verification"
+  },
+  {
+   "applicability_ar": "حاسبة تقييم اختبار RCD.",
+   "applicability_en": "RCD test evaluator.",
+   "calculator_ids": [
+    "rcd_test"
+   ],
+   "id": "iec-60364-6:6.4.3.7",
+   "keywords_ar": [
+    "اختبار RCD",
+    "زمن الفصل",
+    "تيار متبقي"
+   ],
+   "keywords_en": [
+    "RCD test",
+    "trip time",
+    "residual current"
+   ],
+   "ref_label": "IEC 60364-6 §6.4.3.7",
+   "requirement_kind": "referenced_standard",
+   "section": "6.4.3.7",
+   "standard_id": "iec-60364-6",
+   "summary_ar": "اختبار أجهزة التيار المتبقي: زمن الفصل عند IΔn وخمسة أضعافه واختبار التيار المتدرج بين 0.5 و1 من التيار المقنن.",
+   "summary_en": "Testing RCDs: trip times at I_dn and 5xI_dn and the ramp test between 0.5x and 1x rated residual current.",
+   "title_ar": "الحماية الإضافية — اختبار أجهزة التيار المتبقي",
+   "title_en": "Additional protection — RCD testing",
+   "topic": "testing",
+   "verification_status": "needs_licensed_verification"
+  },
+  {
+   "applicability_ar": "قائمة فحص التشغيل.",
+   "applicability_en": "Commissioning checklist.",
+   "calculator_ids": [
+    "commissioning_checklist"
+   ],
+   "id": "iec-60364-6:6.4.3.8",
+   "keywords_ar": [
+    "قطبية",
+    "تسلسل الأطوار"
+   ],
+   "keywords_en": [
+    "polarity",
+    "phase sequence"
+   ],
+   "ref_label": "IEC 60364-6 §6.4.3.8",
+   "requirement_kind": "referenced_standard",
+   "section": "6.4.3.8",
+   "standard_id": "iec-60364-6",
+   "summary_ar": "التحقق من قطبية كل الدوائر والملحقات ومن تسلسل الأطوار في اللوحات ثلاثية الطور ضمن قائمة فحص التشغيل.",
+   "summary_en": "Verifying polarity of all circuits and accessories and phase sequence on three-phase boards, within the commissioning checklist.",
+   "title_ar": "القطبية وتسلسل الأطوار",
+   "title_en": "Polarity and phase sequence",
+   "topic": "testing",
+   "verification_status": "needs_licensed_verification"
+  },
+  {
+   "applicability_ar": "حاسبة تقييم قطب الأرض.",
+   "applicability_en": "Earth-electrode test evaluator.",
+   "calculator_ids": [
+    "earth_electrode_test"
+   ],
+   "id": "iec-60364-6:earth-electrode",
+   "keywords_ar": [
+    "قطب الأرض",
+    "هبوط الجهد",
+    "مقاومة الأرض"
+   ],
+   "keywords_en": [
+    "earth electrode",
+    "fall of potential",
+    "earth resistance"
+   ],
+   "ref_label": "IEC 60364-6 §6.4.3.6 (electrode)",
+   "requirement_kind": "referenced_standard",
+   "section": "6.4.3.6",
+   "standard_id": "iec-60364-6",
+   "summary_ar": "قياس مقاومة قطب الأرض بطريقة هبوط الجهد (قاعدة 62%) ومقارنتها بالهدف، وفي أنظمة TT بشرط Ra×IΔn ≤ 50 فولت.",
+   "summary_en": "Measuring earth electrode resistance by the fall-of-potential (62 % rule) method against the target, in TT systems via Ra x I_dn <= 50 V.",
+   "title_ar": "مقاومة قطب الأرض",
+   "title_en": "Earth electrode resistance",
+   "topic": "earthing",
+   "verification_status": "needs_licensed_verification"
+  },
+  {
+   "applicability_ar": "سجلات الاختبارات وملخص الجلسة وشهادة الاختبار.",
+   "applicability_en": "Test records, session summary and test certificate.",
+   "calculator_ids": [
+    "test_session",
+    "commissioning_checklist"
+   ],
+   "id": "iec-60364-6:reporting",
+   "keywords_ar": [
+    "شهادة اختبار",
+    "سجلات",
+    "تقرير تحقق"
+   ],
+   "keywords_en": [
+    "test certificate",
+    "records",
+    "verification report"
+   ],
+   "ref_label": "IEC 60364-6 §6.4.4",
+   "requirement_kind": "referenced_standard",
+   "section": "6.4.4",
+   "standard_id": "iec-60364-6",
+   "summary_ar": "توثيق نتائج الفحص والاختبارات في سجلات وشهادات تحقق تلخص القيم المقاسة والأحكام لكل دائرة.",
+   "summary_en": "Documenting inspection and test results in records and verification certificates summarising measured values and verdicts per circuit.",
+   "title_ar": "التقارير والشهادات",
+   "title_en": "Reporting and certification",
+   "topic": "verification",
+   "verification_status": "needs_licensed_verification"
+  },
+  {
+   "applicability_ar": "المشروعات المصرية: حاسبات الموقع والاختبارات وسجلات التحقق.",
+   "applicability_en": "Egyptian projects: site & testing calculators and verification records.",
+   "calculator_ids": [
+    "insulation_test",
+    "loop_impedance_test",
+    "rcd_test",
+    "earth_electrode_test",
+    "continuity_test",
+    "test_session"
+   ],
+   "id": "eg-code:testing",
+   "keywords_ar": [
+    "الاختبارات",
+    "التحقق",
+    "الكود المصري"
+   ],
+   "keywords_en": [
+    "testing",
+    "verification",
+    "Egyptian code testing"
+   ],
+   "ref_label": "الكود المصري — التحقق والاختبارات",
+   "requirement_kind": "referenced_standard",
+   "section": "topic",
+   "standard_id": "eg-code",
+   "summary_ar": "موضوع التحقق والاختبارات بالكود المصري على مستوى البيانات الوصفية: فحص التركيبات واختبارات العزل والحلقة وأجهزة التيار المتبقي قبل التشغيل. تحقق من أرقام البنود والحدود من النسخة المرخصة الحالية للكود المصري.",
+   "summary_en": "Egyptian Code verification & testing topic at metadata level: installation inspection and insulation, loop and RCD tests before energising. Verify clause numbers and limits against the licensed current Egyptian Code edition.",
+   "title_ar": "التحقق والاختبارات (موضوع بالكود المصري)",
+   "title_en": "Verification & testing (Egyptian Code topic)",
+   "topic": "testing",
+   "verification_status": "needs_licensed_verification"
   }
  ],
- "dataset_version": "phase5-seed-1",
+ "dataset_version": "phase7-seed-1",
  "notice": "Metadata and originally-written topic summaries only. No text or tables are reproduced from any standard. Entries marked needs_licensed_verification must be checked against a licensed copy before professional reliance.",
  "standards": [
   {
@@ -1101,6 +1666,304 @@
    "topics": [
     "emergency-lighting",
     "lighting"
+   ],
+   "verification_status": "bibliographic"
+  },
+  {
+   "code": "EN 54-14",
+   "country": "INT",
+   "edition": "2004",
+   "id": "en-54-14",
+   "keywords_ar": [
+    "تصميم إنذار الحريق",
+    "مواضع الكواشف",
+    "مسافات الكواشف",
+    "كشف الحريق"
+   ],
+   "keywords_en": [
+    "fire alarm design",
+    "detector siting",
+    "detector spacing",
+    "fire detection guidelines"
+   ],
+   "name_ar": "أنظمة كشف الحريق والإنذار — الجزء ١٤: إرشادات التخطيط والتصميم والتركيب والتشغيل والاستخدام والصيانة",
+   "name_en": "Fire detection and fire alarm systems — Part 14: Guidelines for planning, design, installation, commissioning, use and maintenance",
+   "note_ar": "إرشادات تصميم أنظمة كشف الحريق والإنذار: مواضع الكواشف ومسافاتها، والتقسيم لمناطق، ومسموعية الإنذار، وتخطيط النظام. المرجع التصميمي لحاسبات الحريق في المرحلة السادسة.",
+   "note_en": "Design guidelines for fire detection and alarm systems: detector siting and spacing, zoning, alarm audibility and system planning. The design reference for the Phase 6 fire calculators.",
+   "publisher_ar": "اللجنة الأوروبية للتقييس (CEN)",
+   "publisher_en": "European Committee for Standardization (CEN)",
+   "status": "current",
+   "topics": [
+    "fire-alarm"
+   ],
+   "verification_status": "bibliographic"
+  },
+  {
+   "code": "EN 54-4",
+   "country": "INT",
+   "edition": "1997 + A2:2006",
+   "id": "en-54-4",
+   "keywords_ar": [
+    "تغذية إنذار الحريق",
+    "بطارية احتياطية",
+    "شاحن",
+    "مصدر قدرة"
+   ],
+   "keywords_en": [
+    "fire alarm power supply",
+    "standby battery",
+    "charger",
+    "EN 54-4"
+   ],
+   "name_ar": "أنظمة كشف الحريق والإنذار — الجزء ٤: معدات التغذية الكهربائية",
+   "name_en": "Fire detection and fire alarm systems — Part 4: Power supply equipment",
+   "note_ar": "متطلبات معدات تغذية أنظمة إنذار الحريق: سعة البطارية الاحتياطية وأداء الشاحن ومراقبة الأعطال. أساس حاسبة بطارية الحريق.",
+   "note_en": "Requirements for fire-alarm power supply equipment: standby battery capacity, charger performance and fault monitoring. The basis for the fire-battery calculator.",
+   "publisher_ar": "اللجنة الأوروبية للتقييس (CEN)",
+   "publisher_en": "European Committee for Standardization (CEN)",
+   "status": "current",
+   "topics": [
+    "fire-alarm"
+   ],
+   "verification_status": "bibliographic"
+  },
+  {
+   "code": "EN 54-3",
+   "country": "INT",
+   "edition": "2001 + A2:2006",
+   "id": "en-54-3",
+   "keywords_ar": [
+    "جهاز صوت",
+    "إنذار صوتي",
+    "مستوى الصوت",
+    "سرينة"
+   ],
+   "keywords_en": [
+    "sounder",
+    "audible alarm",
+    "sound level",
+    "dB(A)"
+   ],
+   "name_ar": "أنظمة كشف الحريق والإنذار — الجزء ٣: أجهزة إنذار الحريق — أجهزة الصوت",
+   "name_en": "Fire detection and fire alarm systems — Part 3: Fire alarm devices — Sounders",
+   "note_ar": "متطلبات منتجات أجهزة الإنذار الصوتية (السرينات): خرج الصوت والنغمات والأداء البيئي. مرجع حاسبة تغطية السرينات.",
+   "note_en": "Product requirements for audible fire alarm devices (sounders): sound output, tones and environmental performance. Referenced by the sounder-coverage calculator.",
+   "publisher_ar": "اللجنة الأوروبية للتقييس (CEN)",
+   "publisher_en": "European Committee for Standardization (CEN)",
+   "status": "current",
+   "topics": [
+    "fire-alarm"
+   ],
+   "verification_status": "bibliographic"
+  },
+  {
+   "code": "EN 54-23",
+   "country": "INT",
+   "edition": "2010",
+   "id": "en-54-23",
+   "keywords_ar": [
+    "إنذار بصري",
+    "فلاشر",
+    "منبه ضوئي",
+    "VAD"
+   ],
+   "keywords_en": [
+    "visual alarm device",
+    "VAD",
+    "beacon",
+    "strobe"
+   ],
+   "name_ar": "أنظمة كشف الحريق والإنذار — الجزء ٢٣: أجهزة إنذار الحريق — أجهزة الإنذار البصرية",
+   "name_en": "Fire detection and fire alarm systems — Part 23: Fire alarm devices — Visual alarm devices",
+   "note_ar": "متطلبات منتجات أجهزة الإنذار البصرية (الفلاشرات) المستخدمة حيث قد لا يُدرك الإنذار الصوتي. مرجع حاسبة تغطية السرينات.",
+   "note_en": "Product requirements for visual alarm devices (flashing beacons) used where audible alarms may not be perceived. Referenced by the sounder-coverage calculator.",
+   "publisher_ar": "اللجنة الأوروبية للتقييس (CEN)",
+   "publisher_en": "European Committee for Standardization (CEN)",
+   "status": "current",
+   "topics": [
+    "fire-alarm"
+   ],
+   "verification_status": "bibliographic"
+  },
+  {
+   "code": "الكود المصري لحماية المنشآت من الحريق",
+   "country": "EG",
+   "edition": "Latest edition — confirm current edition before reliance",
+   "id": "eg-fire-code",
+   "keywords_ar": [
+    "كود الحريق المصري",
+    "حماية المنشآت من الحريق",
+    "الدفاع المدني"
+   ],
+   "keywords_en": [
+    "Egyptian fire code",
+    "fire protection Egypt",
+    "HBRC fire"
+   ],
+   "name_ar": "الكود المصري لحماية المنشآت من الحريق",
+   "name_en": "Egyptian Code for Fire Protection of Buildings",
+   "note_ar": "الكود المصري الحاكم لحماية المنشآت من الحريق، ويشمل متطلبات كشف الحريق والإنذار واعتمادات الدفاع المدني. مراجع البنود هنا على مستوى الموضوعات حتى تأكيد الطبعة المرخصة الحالية.",
+   "note_en": "The governing Egyptian code for fire protection of buildings, including fire detection/alarm expectations and Civil Defense approvals. Clause references in this library are topic-level until the current licensed edition is confirmed by the engineering reviewer.",
+   "publisher_ar": "المركز القومي لبحوث الإسكان والبناء — وزارة الإسكان، مصر",
+   "publisher_en": "Housing and Building National Research Center (HBRC), Ministry of Housing — Egypt",
+   "status": "current",
+   "topics": [
+    "fire-alarm"
+   ],
+   "verification_status": "needs_licensed_verification"
+  },
+  {
+   "code": "ANSI/TIA-568",
+   "country": "INT",
+   "edition": "ANSI/TIA-568.0-E / .1-E / .2-D series",
+   "id": "tia-568",
+   "keywords_ar": [
+    "الكابلات الهيكلية",
+    "كات ٦",
+    "قناة",
+    "وصلة دائمة"
+   ],
+   "keywords_en": [
+    "structured cabling",
+    "Cat6",
+    "Cat6A",
+    "channel",
+    "permanent link"
+   ],
+   "name_ar": "معيار كابلات الاتصالات للمباني التجارية (سلسلة ANSI/TIA-568)",
+   "name_en": "Commercial Building Telecommunications Cabling Standard (ANSI/TIA-568 series)",
+   "note_ar": "متطلبات تصميم وأداء الكابلات الهيكلية: حدود أطوال القناة والوصلة الدائمة (٩٠م + ١٠م) وأداء الفئات ومقاومة التيار المستمر. مرجع حاسبة الكابلات الهيكلية.",
+   "note_en": "Structured-cabling design and transmission requirements: channel/permanent-link length limits (90 m + 10 m), category performance and DC resistance. The reference for the structured-cabling calculator.",
+   "publisher_ar": "جمعية صناعة الاتصالات (TIA)",
+   "publisher_en": "Telecommunications Industry Association (TIA)",
+   "status": "current",
+   "topics": [
+    "structured-cabling",
+    "elv"
+   ],
+   "verification_status": "bibliographic"
+  },
+  {
+   "code": "IEEE 802.3",
+   "country": "INT",
+   "edition": "IEEE 802.3-2022",
+   "id": "ieee-802-3",
+   "keywords_ar": [
+    "القدرة عبر الإيثرنت",
+    "PoE",
+    "تغذية الكاميرات"
+   ],
+   "keywords_en": [
+    "PoE",
+    "802.3af",
+    "802.3at",
+    "802.3bt",
+    "Power over Ethernet"
+   ],
+   "name_ar": "معيار IEEE للإيثرنت (شامل القدرة عبر الإيثرنت 802.3af/at/bt)",
+   "name_en": "IEEE Standard for Ethernet (including Power over Ethernet, 802.3af/at/bt)",
+   "note_ar": "معيار الإيثرنت الذي تحدد بنود PoE فيه فئات القدرة وحدود الجهد والقدرة لمعدات التغذية والأجهزة، وتستخدمه حاسبتا الكاميرات والكابلات الهيكلية.",
+   "note_en": "Ethernet standard whose PoE clauses define power classes, PSE/PD voltage and power limits used by the CCTV and structured-cabling calculators.",
+   "publisher_ar": "معهد مهندسي الكهرباء والإلكترونيات (IEEE)",
+   "publisher_en": "Institute of Electrical and Electronics Engineers (IEEE)",
+   "status": "current",
+   "topics": [
+    "elv",
+    "structured-cabling"
+   ],
+   "verification_status": "bibliographic"
+  },
+  {
+   "code": "EN 60839-11",
+   "country": "INT",
+   "edition": "EN 60839-11-1:2013 / EN 60839-11-2:2015",
+   "id": "en-60839-11",
+   "keywords_ar": [
+    "التحكم في الدخول",
+    "قارئات",
+    "متحكمات",
+    "درجات الأمان"
+   ],
+   "keywords_en": [
+    "access control",
+    "readers",
+    "controllers",
+    "security grades"
+   ],
+   "name_ar": "أنظمة الإنذار — أنظمة التحكم الإلكتروني في الدخول (EN 60839-11)",
+   "name_en": "Alarm systems — Electronic access control systems (EN 60839-11-1 / -11-2)",
+   "note_ar": "متطلبات وإرشادات تطبيق أنظمة التحكم الإلكتروني في الدخول، وتشمل درجات الأمان والبيئة ومتطلبات التغذية. مرجع حاسبة ميزانية التحكم في الدخول.",
+   "note_en": "Requirements and application guidelines for electronic access control systems, including security/environmental grades and power-supply expectations. The reference for the access-control budget calculator.",
+   "publisher_ar": "اللجنة الأوروبية للتقييس (CEN)",
+   "publisher_en": "European Committee for Standardization (CEN)",
+   "status": "current",
+   "topics": [
+    "access-control",
+    "elv"
+   ],
+   "verification_status": "bibliographic"
+  },
+  {
+   "code": "EN 62676",
+   "country": "INT",
+   "edition": "EN 62676 series (current parts)",
+   "id": "en-62676",
+   "keywords_ar": [
+    "كاميرات مراقبة",
+    "مراقبة بالفيديو",
+    "تسجيل",
+    "احتفاظ بالتسجيلات"
+   ],
+   "keywords_en": [
+    "CCTV",
+    "video surveillance",
+    "cameras",
+    "NVR",
+    "retention"
+   ],
+   "name_ar": "أنظمة المراقبة بالفيديو للتطبيقات الأمنية (سلسلة EN 62676)",
+   "name_en": "Video surveillance systems for use in security applications (EN 62676 series)",
+   "note_ar": "متطلبات أنظمة المراقبة بالفيديو: أداء الكاميرات ومتطلبات التسجيل والاحتفاظ وتصنيف الأنظمة. مرجع حاسبة ميزانية الكاميرات.",
+   "note_en": "Requirements for video surveillance systems: camera performance, recording/retention expectations and system grading. The reference for the CCTV budget calculator.",
+   "publisher_ar": "اللجنة الأوروبية للتقييس (CEN)",
+   "publisher_en": "European Committee for Standardization (CEN)",
+   "status": "current",
+   "topics": [
+    "cctv",
+    "elv"
+   ],
+   "verification_status": "bibliographic"
+  },
+  {
+   "code": "IEC 60364-6",
+   "country": "INT",
+   "edition": "2016",
+   "id": "iec-60364-6",
+   "keywords_ar": [
+    "التحقق والاختبار",
+    "فحص التركيبات",
+    "مقاومة العزل",
+    "معاوقة الحلقة",
+    "اختبار RCD"
+   ],
+   "keywords_en": [
+    "verification",
+    "testing",
+    "insulation resistance",
+    "loop impedance",
+    "RCD testing",
+    "commissioning"
+   ],
+   "name_ar": "التركيبات الكهربائية ذات الجهد المنخفض — الجزء ٦: التحقق",
+   "name_en": "Low-voltage electrical installations — Part 6: Verification",
+   "note_ar": "التحقق الأولي والدوري من التركيبات الكهربائية: الفحص البصري وسلسلة الاختبارات (الاستمرارية، مقاومة العزل، القطبية، معاوقة الحلقة، اختبار أجهزة التيار المتبقي) وإعداد التقارير والشهادات. المرجع لحاسبات الموقع والاختبارات في المرحلة السابعة.",
+   "note_en": "Initial and periodic verification of electrical installations: visual inspection and the test sequence (continuity, insulation resistance, polarity, loop impedance, RCD testing) plus reporting and certification. The reference for the Phase 7 site & testing calculators.",
+   "publisher_ar": "اللجنة الكهروتقنية الدولية (IEC)",
+   "publisher_en": "International Electrotechnical Commission (IEC)",
+   "status": "current",
+   "topics": [
+    "testing",
+    "verification"
    ],
    "verification_status": "bibliographic"
   }

@@ -100,13 +100,21 @@ class _RoutePainter extends CustomPainter {
       dashX += 10;
     }
 
-    // Luminaire markers along the top.
+    // Emergency-luminaire glyphs along the top of the route.
     final n = max(1, (routeLengthM / spacingM).ceil());
     final marker = Paint()..color = lineColor;
+    final markerStroke = Paint()
+      ..color = lineColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
     for (var i = 0; i < n; i++) {
       final x = (i + 0.5) * spacingM;
       if (x > routeLengthM) break;
-      canvas.drawCircle(Offset(px(x), topPad + 4), 3, marker);
+      final c = Offset(px(x), topPad + 5);
+      final rect = Rect.fromCenter(center: c, width: 10, height: 6);
+      canvas.drawRect(rect, Paint()..color = const Color(0xFF2E7D32));
+      canvas.drawRect(rect, markerStroke);
+      canvas.drawCircle(c + const Offset(0, 6), 1.6, marker);
     }
 
     // Profile line + soft fill.

@@ -12,11 +12,11 @@ electro-engineer/
 │                          ENGINEERING_RULES, DEVELOPMENT_ROADMAP, TABLE_VERIFICATION)
 ├── calculation_engine/    Python engine (zero runtime deps) + reference_vectors.json
 ├── knowledge_core/        Codes Library seed dataset + search (Phase 2)
-├── backend/               FastAPI backend: standards, projects, calculations, lighting (Phases 2-3)
-├── tests/                 pytest suite (186 tests)
+├── backend/               FastAPI backend: standards, projects, calculations, lighting, panels, power, fire/ELV (Phases 2-6)
+├── tests/                 pytest suite (277 tests)
 ├── mobile/                Flutter app (Riverpod, ar/en, dark/light, calculators, PDF export)
 ├── .github/workflows/     CI: Python tests + Flutter analyze/test/APK build
-└── PHASE1_REPORT.md       Phase reports: PHASE1/2/3_REPORT.md
+└── PHASE1_REPORT.md       Phase reports: PHASE1-6_REPORT.md (+ PHASE2-6_NOTES.md)
 ```
 
 ## Phase 1 scope
@@ -56,9 +56,17 @@ Or push to GitHub: `.github/workflows/build.yml` runs the Python tests, then Flu
 
 ## Engine consistency
 
-The Dart calculators mirror the Python engine formula-for-formula. Both are locked to the same hand-computed reference vectors in `calculation_engine/reference_vectors.json` (cases A–K), enforced by `tests/test_reference_vectors.py`, `mobile/test/calc_test.dart` and `mobile/test/lighting_design_test.dart`.
+The Dart calculators mirror the Python engine formula-for-formula. Both are locked to the same hand-computed reference vectors in `calculation_engine/reference_vectors.json` (cases A–AE), enforced by `tests/test_reference_vectors.py` and the Dart parity tests (`calc_test.dart`, `lighting_design_test.dart`, `power_design_test.dart`, `fire_elv_test.dart`).
 
-## Phase 2–3 scope (delivered)
+## Phase 2–6 scope (delivered)
 
 - **Phase 2 — Knowledge Core:** Codes Library (standards/clauses metadata + original summaries, AR/EN search, calculator↔clause linking), saved projects, FastAPI backend skeleton. See `PHASE2_REPORT.md`.
-- **Phase 3 — Lighting depth:** luminaire photometry database (typical seed data + custom luminaires), point-by-point lux grids with heatmaps, photometric UF (split-flux), layout assistant, emergency-lighting checks (EN 1838 guidance), lighting PDF reports, `/lighting/*` API. See `PHASE3_REPORT.md`. Licensed-table verification remains gated on reviewer sign-off (`docs/TABLE_VERIFICATION.md`).
+- **Phase 3 — Lighting depth:** luminaire photometry database (typical seed data + custom luminaires), point-by-point lux grids with heatmaps, photometric UF (split-flux), layout assistant, emergency-lighting checks (EN 1838 guidance), lighting PDF reports, `/lighting/*` API. See `PHASE3_REPORT.md`.
+- **Phase 4 — Panel design:** panel/circuit design with short-circuit, disconnection, selectivity and busbar checks, panel schedules and PDFs, `/panels/*` API. See `PHASE4_REPORT.md`.
+- **Phase 5 — Power distribution depth:** transformer, generator, UPS, power-factor correction and earthing calculators, single-line diagram generation, MCCB/ACB frames above 630 A, `/power/*` API. See `PHASE5_REPORT.md`.
+- **Phase 6 — Fire & ELV:** detector layout with plan visualisation/PDF, addressable loop design, fire-alarm battery, sounder coverage, CCTV and access-control budgets, structured-cabling/PoE checks, `/fire/*` + `/elv/*` API. See `PHASE6_REPORT.md`.
+- **Phase 7 — Site & Testing:** insulation, loop-impedance, RCD, earth-electrode and continuity test evaluators, structured test records with session summaries, IEC 60364-6 commissioning checklists and a test-certificate PDF, `/testing/*` API. See `PHASE7_REPORT.md`.
+- **Phase 8 — BOQ & Reports:** quantity takeoff from saved projects, priced BOQ with editable Egyptian seed rates, waste/contingency/VAT, cable schedule, combined report-pack PDF, CSV/XLSX export, `/boq/*` API. See `PHASE8_REPORT.md`.
+- **Phase 9 — Drawing Studio:** 2D floor-plan editor (rooms, devices, circuits), auto-layout from the lighting/fire engines, Manhattan cable routing feeding the BOQ, plan validation (coverage, lux, panel checks), SVG/DXF + A4/A3 plan PDF export, `/drawing/*` API. See `PHASE9_REPORT.md`.
+
+Licensed-table verification remains gated on reviewer sign-off (`docs/TABLE_VERIFICATION.md`).

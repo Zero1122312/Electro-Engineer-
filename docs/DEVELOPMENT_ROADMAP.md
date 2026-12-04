@@ -363,3 +363,214 @@ in `PHASE5_REPORT.md`):
 - **B — Site & Testing:** insulation/earth-loop/RCD test-record
   calculators against Phase 4 limits, commissioning checklists and
   printable test certificates.
+
+## 12. Phase 6 Status Update (2026-12-04) — Fire & ELV
+
+Proposal A delivered (blueprint module 10). Engine **1.4.0**,
+dataset `phase6-seed-1` (19 standards / 37 clauses), backend API
+0.6.0. Tests: **277 Python + 73 Dart, all passing**; analyzer 0
+errors/warnings.
+
+### 12.1 Delivered
+
+- **Engine** (`calculation_engine/fire_elv.py` + Dart mirror
+  `mobile/lib/core/calc/fire_elv.dart`, parity vectors Y–AE):
+  detector layout (EN 54-14 guidance bands, centred grid, corridor
+  rule, beam/height warnings, plan coordinates), addressable loop
+  design (capacity, isolators, quiescent/alarm currents, break-case
+  voltage drop with cable-size recommendation), fire-alarm battery
+  (24 h + 30 min × 1.25, charger sizing), sounder coverage
+  (65 dB(A)/+5 dB/75 dB(A) criteria, VAD flag), CCTV budget (PoE
+  classes, storage TB, UPS reuse), access-control budget
+  (standby/peak currents, PSU + battery), structured cabling
+  (90+10 m channel rules, PoE voltage-drop solver).
+- **Codes Library:** 9 new standards (EN 54-14/-4/-3/-23, Egyptian
+  fire code, TIA-568, IEEE 802.3, EN 60839-11, EN 62676) and 11 new
+  clauses (metadata + original summaries, all
+  `needs_licensed_verification`); calculator↔clause linking for all
+  7 new calculators.
+- **Backend:** `/fire/detector-layout|loop|battery|sounder` and
+  `/elv/cctv|access-control|structured-cabling` endpoints +
+  dispatch entries in `/calculations`.
+- **App:** Fire & ELV module activated on the dashboard; hub with 7
+  calculators; detector plan visualisation (coverage circles +
+  numbered markers) and A4 plan PDF with detector schedule;
+  save-to-project and generic PDF export via the shared ResultView;
+  AR/EN strings throughout.
+
+### 12.2 Limitations
+
+- EN 54 spacing/battery/sounder values are guidance-level typical
+  data pending Mohamed's licensed sign-off (TABLE_VERIFICATION
+  §2.20–2.25, checklist rows 32–38); professional release stays
+  gated.
+- Loop voltage drop uses a lumped far-end alarm-current model, not
+  per-device distributed simulation; manufacturer loop calculators
+  remain authoritative for final design.
+- Sounder model is open-area inverse-square with a flat room-loss
+  allowance (no door/partition acoustics); detector layout covers
+  rectangular rooms/corridors only (no voids, racks or sloped
+  ceilings); CCTV storage is decimal-TB average-bitrate; access
+  control does not model lock-cable voltage drop.
+
+### 12.3 Phase 7 proposal
+
+- **A — Site & Testing (recommended):** insulation-resistance,
+  earth-fault-loop-impedance and RCD test calculators checked
+  against Phase 4/5 limits (disconnection times, Ra×Idn ≤ 50 V),
+  commissioning checklists, and printable test certificates
+  (initial verification + periodic inspection records) reusing the
+  PDF/report infrastructure.
+- **B — BOQ & Reports (blueprint module 8):** bill-of-quantities
+  generation from saved projects/panels (cables, devices, luminaires,
+  detectors) with PDF/Excel export.
+- **C — Drawing Studio (blueprint module 9):** 2D layout editor
+  combining lighting plans, detector plans and SLDs on one canvas.
+
+## 13. Phase 7 Status Update (2026-12-04) — Site & Testing
+
+### 13.1 Delivered
+
+- **Engine 1.5.0→1.6.0** (1.6.0 includes the concurrent Elsewedy
+  Egyptian-reference integration): seven Phase 7 calculators —
+  insulation-resistance evaluation (Table 6.1 bands, temperature
+  correction), earth-fault loop impedance checking (Zs ≤ U0/Ia,
+  80 % rule, RCD 50 V/IΔn criterion), RCD trip/ramp evaluation,
+  earth-electrode fall-of-potential evaluation (62 % rule,
+  seasonal factor), R1+R2 continuity expected values with Zs
+  estimation, test-session summaries, and IEC 60364-6 commissioning
+  checklists. Reference vectors AF–AL lock Python↔Dart parity.
+- **Codes Library:** IEC 60364-6 added (20 standards / 45 clauses,
+  dataset `phase7-seed-1`); seven verification clauses + Egyptian
+  testing topic, all calculator-linked.
+- **App:** Site & Testing module activated — five evaluator
+  screens with pass/fail badges, a test-session recorder
+  (locally persisted records, session summary saveable to
+  projects), a checklist runner, and an Arabic/English test
+  certificate PDF.
+- **Backend 0.7.0:** `/testing/*` endpoints (seven calculators +
+  structured checklist items) and the seven calculators on
+  `/calculations/run`.
+
+### 13.2 Limitations
+
+- All test limits are guidance values pending licensed sign-off
+  (TABLE_VERIFICATION §2.27–2.31, rows 47–52).
+- No ring-final cross-connection (figure-8) continuity method, no
+  insulation trend/PI-DAR analysis, no RCD type F/B waveforms, no
+  electrode plateau (multi-point) analysis; records are local-only
+  (no cloud sync or multi-user sign-off workflow yet).
+- Checklist item texts are English in the engine; the app groups
+  are localised but item wording awaits Arabic translation review.
+
+### 13.3 Phase 8 proposal
+
+- **A — BOQ & Reports depth (recommended):** quantity takeoff from
+  saved projects (panel schedules → breakers/cables, lighting
+  layouts → luminaires, detector plans → devices, test sessions →
+  certificates), priced BOQ with unit rates and waste factors,
+  PDF/Excel export, and a project report pack combining SLD,
+  schedules and test certificates.
+- **B — Drawing Studio:** 2D layout editor combining lighting
+  plans, detector plans and SLDs on one canvas.
+- **C — AI Engineer:** guided assistant over the Codes Library and
+  calculators with cited clause references.
+
+## 14. Phase 8 Status Update (2026-12-04) — BOQ & Reports
+
+- **Status:** delivered (engine 1.6.0 → 1.7.0; Python 351 tests,
+  Dart 125 tests, analyze 0 errors). See `PHASE8_REPORT.md`.
+- **Delivered:** quantity takeoff from saved projects (panels →
+  enclosures/incomers/breakers/RCDs/cables with waste, lighting →
+  luminaires, fire/ELV → detectors/loops/batteries/cameras, power →
+  transformer/generator/UPS/capacitors, earthing → rods/conductor);
+  priced BOQ with a seed Egyptian rate library (editable budget
+  estimates, pattern-generated cable/breaker rates), waste,
+  contingency and optional VAT; cable schedule export; combined
+  report pack (cover, contents, calculation summaries, panel
+  schedules, cable schedule, BOQ, certificate summaries) as one
+  Arabic/English PDF; BOQ CSV export in-app and `.xlsx` via the
+  backend (`/boq/*` endpoints incl. a dependency-free XLSX writer);
+  BOQ saveable to the project.
+- **Limitations:** seed rates are typical market estimates, not
+  live prices — every rate is editable and flagged for update
+  before tender/purchase (sign-off row 53). Takeoff covers the
+  mapped calculators; unmapped results are skipped with a warning.
+  The report pack renders calculation summaries and tables, not
+  the interactive diagrams; the in-app BOQ CSV is copied to the
+  clipboard (xlsx is a backend endpoint). Accessory counts
+  (conduit, boxes, trunking) are not yet derived from layouts.
+- **Next — Phase 9 proposal (Drawing Studio):** a 2D floor-plan
+  editor combining lighting layouts, detector plans and panel
+  placement on one canvas, with device placement feeding the
+  Phase 8 takeoff (accessories and cable routes), plus plan
+  PDF/print export. Alternatives remain AI Engineer (guided
+  assistant over the Codes Library) and Project Manager depth
+  (multi-project dashboards, roles, sync).
+
+## 15. Visual Upgrade Status Update (2026-12-04) — Drawings Everywhere
+
+- **Status:** delivered (no engine change; Dart 125 tests incl. 25
+  new visual tests, analyze 0 errors / 0 warnings). See
+  `VISUALS_REPORT.md` and `VISUALS_NOTES.md`.
+- **Trigger:** Mohamed's feedback that the app must not be
+  text-only — drawings for panels, luminaires and everything.
+- **Delivered:** a vector visual language (`CustomPainter`, no new
+  dependencies, theme-aware light/dark, RTL-safe with LTR drawing
+  convention): per-type luminaire drawings on picker/detail/form/
+  room-field plus a polar I(θ) chart; a graphical panel front
+  elevation (enclosure, incomer, phase-colored busbars, DIN rows
+  of MCB/RCD/RCBO/MCCB/ACB glyphs, spare ways) on panel results
+  and editor with breaker-tap circuit detail, thumbnails in panel
+  lists; module illustrations replacing plain icons on the
+  dashboard and all hubs; a diagram or chart on **every**
+  calculator result (cable cross-section + Ib/In/Iz bars, voltage
+  profile, phase-balance bars, PF power triangle, fault decay,
+  battery discharge, earthing rod diagram, room plans, fire/ELV
+  and site-test diagrams) via a `ResultVisuals` dispatcher shared
+  by live and saved results; key diagrams embedded in the Arabic
+  PDFs (generic results, panel elevation, lighting room plan,
+  detector glyphs, SLD breaker detail). Phase 3/5/6 visuals
+  enriched in place (heatmap glyphs, SLD breaker symbol, detector
+  glyphs), not duplicated.
+- **Limitations:** B/C/D curves, battery and fault-decay curves
+  are indicative illustrations from calculated endpoints (not
+  manufacturer/measured data); PDF diagrams are simplified vs the
+  app; the Phase 8 report pack does not embed diagrams yet
+  (`pdfResultVisuals`/`pdfPanelFront` are ready to adopt). Device
+  runtime verification remains Mohamed's phone test, as before.
+- **Next:** Drawing Studio (Phase 9 proposal above) can reuse
+  `RoomPlan`, the luminaire/detector glyphs and the UI-independent
+  `PanelFrontLayout` slot model.
+
+## 16. Phase 9 — Drawing Studio (delivered 2026-12-04)
+
+- **Status:** delivered (engine 1.7.0 → 1.8.0; Python 373 tests,
+  Dart 136 tests, analyze 0 errors). See `PHASE9_REPORT.md`.
+- **Delivered:** 2D floor-plan model (rooms rect/polygon, panels,
+  circuits, six device kinds); auto-layout assist reusing the
+  Phase 3 lighting grid + Phase 6 detector bands with 0.25 m snap;
+  Manhattan cable routing (chain by distance from panel, drops +
+  riser, bends) feeding the Phase 8 takeoff/schedule (routed
+  lengths replace panel estimates for matching circuit names;
+  trunking/conduit/junction-box/socket/switch quantities close the
+  Phase 8 accessories gap); plan validation (containment, spacing,
+  detector worst-point coverage, Ib vs In, Phase 4 panel checks
+  with routed lengths, Phase 3 lux recomputation); SVG + DXF
+  (R12 subset, per-system layers) export and A4/A3 plan PDF;
+  Flutter canvas editor (pan/zoom, palette placement, drag with
+  snap, circuit assignment, validation badges, routed overlay,
+  lux heatmap); `/drawing/*` API (0.9.0). Vectors AS–AW.
+- **Limitations:** Manhattan routing is an estimate (no obstacle
+  avoidance, no shared-trunking optimisation); lux validation uses
+  the majority luminaire type per room; DXF symbols are
+  circle+text, not CAD blocks; guidance values pending Mohamed's
+  sign-off (TABLE_VERIFICATION §2.33, row 54). Device runtime
+  verification remains Mohamed's phone test.
+- **Next (Phase 10 proposal):** AI Engineer — a natural-language
+  design assistant over the engine + Codes Library: describe a
+  space/load in Arabic or English, get a proposed design (lighting
+  layout, panel, cable sizes) with every number produced by the
+  existing calculators and cited to library clauses; guided
+  Q&A over saved projects; no free-form engineering numbers
+  outside the engine.

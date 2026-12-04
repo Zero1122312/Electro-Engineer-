@@ -47,8 +47,7 @@ Future<void> exportSldPdf(
       pw.Positioned(
         left: x1 * scale,
         top: y * scale,
-        child: pw.Container(
-            width: (x2 - x1) * scale, height: w, color: color),
+        child: pw.Container(width: (x2 - x1) * scale, height: w, color: color),
       );
 
   pw.Widget vline(double x, double y1, double y2, PdfColor color,
@@ -56,8 +55,7 @@ Future<void> exportSldPdf(
       pw.Positioned(
         left: x * scale,
         top: y1 * scale,
-        child: pw.Container(
-            width: w, height: (y2 - y1) * scale, color: color),
+        child: pw.Container(width: w, height: (y2 - y1) * scale, color: color),
       );
 
   pw.Widget box(double x, double y, double w, double h, PdfColor border,
@@ -80,23 +78,28 @@ Future<void> exportSldPdf(
     final diag = sqrt(w * w + sldBreakerH * sldBreakerH);
     final angle = atan2(sldBreakerH, w);
     return pw.Stack(children: [
-      box(centerX - w / 2, centerY - sldBreakerH / 2, w, sldBreakerH,
-          color,
+      box(centerX - w / 2, centerY - sldBreakerH / 2, w, sldBreakerH, color,
           fill: PdfColors.white),
+      // DIN-device details (visual upgrade): terminals + toggle,
+      // matching the in-app SLD breaker symbol.
+      box(centerX - 3, centerY - sldBreakerH / 2 - 4, 6, 4, color,
+          fill: PdfColors.white),
+      box(centerX - 3, centerY + sldBreakerH / 2, 6, 4, color,
+          fill: PdfColors.white),
+      box(centerX - 4.5, centerY - 7, 9, 14, color, fill: PdfColors.white),
       pw.Positioned(
         left: centerX * scale - diag * scale / 2,
         top: centerY * scale - 0.6,
         child: pw.Transform.rotate(
           angle: -angle,
-          child: pw.Container(
-              width: diag * scale, height: 1.2, color: color),
+          child: pw.Container(width: diag * scale, height: 1.2, color: color),
         ),
       ),
     ]);
   }
 
-  pw.Widget centeredText(String t, double x, double y, double size,
-          PdfColor color,
+  pw.Widget centeredText(
+          String t, double x, double y, double size, PdfColor color,
           {bool bold = false}) =>
       pw.Positioned(
         left: x * scale - 75 * scale,
@@ -114,8 +117,8 @@ Future<void> exportSldPdf(
       );
 
   final diagram = pw.Stack(children: [
-    centeredText("${sld.panelName} — Single-Line Diagram", cx, 12, 15,
-        PdfColors.black,
+    centeredText(
+        "${sld.panelName} — Single-Line Diagram", cx, 12, 15, PdfColors.black,
         bold: true),
     box(cx - 110, sldSourceY, 220, sldSourceH, PdfColors.black,
         fill: PdfColor.fromHex("E8F0FE")),
@@ -153,8 +156,11 @@ Future<void> exportSldPdf(
       centeredText(f.name, f.x, sldLoadY + sldLoadH / 2, 12,
           f.ok == false ? PdfColors.red800 : PdfColors.black,
           bold: true),
-      centeredText("${f.phaseLabel} · ${f.breakerLabel}", f.x,
-          sldLoadY + sldLoadH + 14, 11,
+      centeredText(
+          "${f.phaseLabel} · ${f.breakerLabel}",
+          f.x,
+          sldLoadY + sldLoadH + 14,
+          11,
           f.ok == false ? PdfColors.red800 : PdfColors.black),
       centeredText(f.cableLabel, f.x, sldLoadY + sldLoadH + 32, 11,
           f.ok == false ? PdfColors.red800 : PdfColors.black),
@@ -178,8 +184,8 @@ Future<void> exportSldPdf(
     pw.Positioned(
       left: (sldMargin + 10) * scale,
       top: (sldHeight - 30) * scale,
-      child: txt("Electro Engineer — preliminary SLD, verify before construction",
-          8),
+      child: txt(
+          "Electro Engineer — preliminary SLD, verify before construction", 8),
     ),
   ]);
 
@@ -244,4 +250,4 @@ Future<void> exportSldPdf(
   );
 }
 
-const String engineVersionNote = "1.3.0";
+const String engineVersionNote = "1.8.0";

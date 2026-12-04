@@ -77,10 +77,16 @@ class CalcValidationException implements Exception {
   String toString() => "CalcValidationException($field): $message";
 }
 
-const String engineVersion = "1.3.0";
+const String engineVersion = "1.8.0";
 
 const Map<String, String> warningTextsEn = {
   "warn_low_pf": "Low power factor (< 0.8) — consider power-factor correction.",
+  "warn_elsewedy_a1":
+      "Elsewedy catalog anomaly A1 (p.63): the single-core Cu/PVC 10 mm2 free-air rating prints '9' — treated as 69 A (print error; disposition approved by Mohamed, 2026-12-04). This result uses the p.70 multicore table.",
+  "warn_kt_clamped":
+      "Temperature is outside the Elsewedy derating table range (15-55 C); kt clamped — verify the installation temperature.",
+  "warn_kg_clamped":
+      "Grouped circuits exceed the Elsewedy grouping table range; kg clamped to the last tabulated value.",
   "warn_vd_exceeded":
       "Voltage drop exceeds the limit even at the largest size — review the route length or limit.",
   "warn_coordination":
@@ -169,4 +175,124 @@ const Map<String, String> warningTextsEn = {
       "Some feeders failed Phase 4 checks (shown red on the SLD) — resolve before issuing for construction.",
   "warn_extended_frame":
       "Incoming device is an MCCB/ACB frame (Phase 5 extended data, typical Icu) — verify frame/trip/Icu against manufacturer data.",
+  // Phase 6 — fire & ELV
+  "warn_fire_guidance":
+      "Fire/ELV guidance values (detector areas/spacings, loop currents/capacities, battery series, sounder criteria, PoE powers, cable resistances) are typical — verify against manufacturer data and licensed EN 54-3/-4/-14/-23, EN 60839-11, EN 62676, TIA-568, IEEE 802.3 and the Egyptian fire/electrical codes.",
+  "warn_detector_height":
+      "Ceiling height exceeds the point-detector guidance limit — consider beam or aspirating detection; layout uses the top band and needs specialist design.",
+  "warn_detector_beams":
+      "Beam depth exceeds 10% of ceiling height — beam pockets can delay detection; provide detectors in each bay and verify EN 54-14 beam rules.",
+  "warn_detector_corridor_wide":
+      "Corridor wider than 2 m — extended corridor spacing does not apply; room spacing rules used.",
+  "warn_detector_coverage":
+      "Guidance limits could not all be met within the detector cap — increase the cap or review the geometry.",
+  "warn_detector_wall_close":
+      "A detector is closer than 0.5 m to a wall — reposition to keep the minimum wall clearance.",
+  "warn_loop_voltage":
+      "End-of-line voltage is below the device minimum in the single-break case — increase cable size or split the loop.",
+  "warn_loop_current":
+      "Alarm current exceeds the loop limit — move sounders to a sounder circuit or split the loop.",
+  "warn_loop_spare":
+      "Busiest loop uses over 90% of device addresses — leave spare capacity for future devices.",
+  "warn_loop_length":
+      "Loop cable exceeds 1000 m — verify cable capacitance and protocol limits with the manufacturer.",
+  "warn_loop_cable_size":
+      "Cable size is not a typical fire-loop size (1.0/1.5/2.5/4/6 mm2) — confirm availability and terminal limits.",
+  "warn_battery_strings":
+      "Battery requirement needs more than 4 parallel strings — split across panels/PSUs or reduce the standby load.",
+  "warn_charger":
+      "Charger is below the required rating (quiescent load + 80% recharge in 24 h) — increase the charger.",
+  "warn_standby_short":
+      "Standby time is below the usual 24 h EN 54-4 basis — confirm the governing fire code permits it.",
+  "warn_sounder_count":
+      "Required sound level could not be met within the sounder cap — higher-output sounders or more circuits needed.",
+  "warn_sounder_output":
+      "Required level exceeds the sounder output at 1 m after room losses — select a higher-output sounder.",
+  "warn_sounder_max":
+      "Sounder output exceeds the 120 dB(A) guidance maximum — check hearing-damage limits near the device.",
+  "warn_sounder_vad":
+      "Ambient noise >= 85 dB(A): audible alarm may not be perceived — provide visual alarm devices (EN 54-23).",
+  "warn_sounder_sleeping":
+      "Sleeping area: 75 dB(A) required at the bedhead; consider VADs for hearing-impaired occupants.",
+  "warn_poe_budget":
+      "PoE demand exceeds the switch budget — higher-budget switch or split cameras across switches.",
+  "warn_poe_spare":
+      "PoE utilisation above 80% — allow 25% spare capacity for future cameras.",
+  "warn_nvr_channels":
+      "Camera count exceeds the NVR channels — larger NVR or a second recorder needed.",
+  "warn_ups_series":
+      "UPS requirement exceeds the standard series — use the Phase 5 UPS calculator for modular selection.",
+  "warn_bitrate_low":
+      "Camera bitrate below 1 Mbps — verify recorded image quality meets the operational requirement.",
+  "warn_psu_overload":
+      "Peak current exceeds the PSU rating — select a larger PSU.",
+  "warn_psu_margin":
+      "PSU loading above 80% — allow 25% spare for inrush and future doors.",
+  "warn_fire_release":
+      "Fire interface: fail-safe locks must release on fire alarm per the fire strategy — battery backup keeps doors locked on mains failure; coordinate release logic with cause-and-effect.",
+  "warn_channel_horizontal":
+      "Horizontal link exceeds 90 m — add an intermediate distributor or relocate the outlet.",
+  "warn_channel_patch":
+      "Patch cords exceed 10 m total — shorten patch cords or the horizontal run.",
+  "warn_channel_total":
+      "Channel length exceeds 100 m — transmission performance is not guaranteed.",
+  "warn_pd_voltage":
+      "PD voltage is below the standard minimum — shorten the channel, use a higher category, raise PSE voltage, or use 4-pair powering.",
+  "warn_pd_power":
+      "PD power exceeds the PoE class limit — select a higher PoE class.",
+  "warn_poe_bundle":
+      "4-pair PoE over a long channel: bundle temperature rise can force length derating — verify per TIA TSB-184 / ISO 11801 guidance.",
+  // Phase 7 — site & testing
+  "warn_testing_guidance":
+      "Testing limits (insulation minima/test voltages, RCD trip times, the 80 % Zs rule, probe rules, continuity tolerance) are guidance values — verify against licensed IEC 60364-6, IEC 61008, IEC 61557 and the Egyptian Code.",
+  "warn_test_voltage_low":
+      "Test voltage is below the recommended DC voltage for this circuit band — retest at the correct voltage.",
+  "warn_insulation_fail":
+      "Insulation resistance below the minimum: investigate moisture, damage or connected equipment and retest before energising.",
+  "warn_insulation_margin":
+      "Reading passes but with less than 2x margin — record and monitor; insulation may be deteriorating.",
+  "warn_zs_fail":
+      "Measured Zs exceeds Zs_max: the device may not disconnect within the required time — shorten the circuit, increase the CPC size, change the curve, or provide RCD fault protection.",
+  "warn_zs_marginal":
+      "Zs passes but exceeds 80 % of Zs_max: at fault temperature the loop resistance rises, so disconnection is not assured — treat as marginal and improve.",
+  "warn_it_second_fault":
+      "IT systems: first-fault alarm philosophy — verify second-fault disconnection conditions separately.",
+  "warn_rcd_time_1x":
+      "Trip time at 1xI_dn outside limits — replace the RCD and retest.",
+  "warn_rcd_time_5x":
+      "Trip time at 5xI_dn exceeds the limit — the RCD does not provide the required fast disconnection.",
+  "warn_rcd_ramp_low":
+      "RCD trips at or below 0.5xI_dn: over-sensitive — check for standing leakage or a faulty device.",
+  "warn_rcd_ramp_high":
+      "RCD needs more than 1xI_dn to trip — it does not meet its rated residual operating current.",
+  "warn_earth_fail":
+      "Electrode resistance above target — add rods/electrodes or improve the arrangement (Phase 5 earthing calculator) and retest.",
+  "warn_earth_seasonal":
+      "No seasonal correction applied: dry or frozen soil raises Ra — retest in the driest season or apply a seasonal factor.",
+  "warn_continuity_high":
+      "Measured R1+R2 well above the expected value — check for loose/high-resistance joints, a longer route than assumed, or a smaller CPC than designed.",
+  "warn_continuity_low":
+      "Measured value well below expected — verify the route length and conductor sizes used for the expectation.",
+  "warn_zs_estimate_fail":
+      "Estimated Zs exceeds Zs_max — automatic disconnection is not assured for this circuit.",
+  "warn_session_failures":
+      "The session contains failed records — rectify and retest them before certification.",
+  // Phase 8 — BOQ & reports
+  "warn_rates_estimate":
+      "Seed unit rates are typical Egyptian market estimates for budgeting only — update every rate with current supplier/contractor prices before tender or purchase.",
+  "warn_boq_missing_rate":
+      "An item has no seed rate and is priced at 0 EGP — enter a rate for it.",
+  "warn_boq_failed_source":
+      "A source calculation has failed checks — quantities reflect the calculated selection; resolve the failed checks before ordering.",
+  "warn_boq_skipped":
+      "Some calculations have no takeoff mapping (or no panel/cable results were found) — add those quantities manually.",
+  // Phase 9 — Drawing Studio
+  "warn_drawing_assist":
+      "Drawing Studio plans are design-assist layouts, not issued-for-construction drawings — verify dimensions, positions, routed lengths and criteria against the architectural drawings and licensed codes before installation or ordering.",
+  "warn_drawing_unrouted":
+      "Some devices have no circuit assignment and were not routed — assign them to circuits before using the lengths.",
+  "warn_drawing_empty_circuit":
+      "Some circuits have no devices placed on them.",
+  "warn_drawing_circuit_loaded":
+      "A circuit load is above 80% of its breaker rating — check continuous-load and spare-capacity practice.",
 };

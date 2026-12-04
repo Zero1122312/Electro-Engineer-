@@ -6,6 +6,7 @@ import "package:pdf/widgets.dart" as pw;
 import "package:printing/printing.dart";
 import "../../core/calc/calc_result.dart";
 import "../../core/l10n/app_strings.dart";
+import "pdf_visuals.dart";
 
 /// Builds a PDF report from a [CalcResult] and opens the share/print sheet.
 /// Note: the pdf package has limited RTL shaping; Arabic strings use
@@ -66,6 +67,8 @@ Future<void> exportResultPdf(
           headerStyle: pw.TextStyle(font: fontBold, fontSize: 10),
         ),
         pw.SizedBox(height: 12),
+        pdfResultVisuals(result, s, font, fontBold, dir),
+        pw.SizedBox(height: 12),
         heading(s.t("steps")),
         ...result.steps.map((st) => body(st, ltr: true)),
         pw.SizedBox(height: 12),
@@ -83,8 +86,7 @@ Future<void> exportResultPdf(
         pw.SizedBox(height: 24),
         pw.Divider(),
         pw.Text(s.t("pdf_disclaimer"),
-            textDirection: dir,
-            style: pw.TextStyle(font: font, fontSize: 9)),
+            textDirection: dir, style: pw.TextStyle(font: font, fontSize: 9)),
         body("Electro Engineer — engine v$engineVersion", ltr: true),
       ],
     ),

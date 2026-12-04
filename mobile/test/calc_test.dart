@@ -37,6 +37,7 @@ void main() {
         groupedCircuits: 1,
         lengthM: 30,
         vdLimitPercent: 5,
+        reference: "iec_typical", // vector B is the IEC method-C hand case
       );
       expect(r.values["ib_a"]!, closeTo(25.47, 0.02));
       expect(r.values["in_a"]!, closeTo(32, 0.001));
@@ -109,6 +110,128 @@ void main() {
       expect(r.values["breaker_a"]!, closeTo(10, 0.001));
       expect(r.values["transformer_kva"]!, closeTo(25, 0.001));
       expect(r.warningKeys, contains("warn_imbalance"));
+    });
+  });
+
+  group("Elsewedy Egyptian reference (vectors AM-AO)", () {
+    test("AM) free air Cu/PVC", () {
+      final r = calculateCableSizing(
+        currentA: 100,
+        phases: 3,
+        voltageV: 400,
+        pf: 0.9,
+        material: "Cu",
+        insulation: "PVC",
+        ambientC: 40,
+        groupedCircuits: 2,
+        lengthM: 50,
+        reference: "elsewedy_eg",
+        installation: "free_air",
+      );
+      expect(r.values["kt"]!, closeTo(0.84, 0.0001));
+      expect(r.values["kg"]!, closeTo(0.88, 0.0001));
+      expect(r.values["it_a"]!, closeTo(135.2814, 0.001));
+      expect(r.values["size_mm2"]!, closeTo(50, 0.001));
+      expect(r.values["iz0_a"]!, closeTo(151, 0.001));
+      expect(r.values["iz_a"]!, closeTo(111.6192, 0.001));
+      expect(r.values["vd_v"]!, closeTo(3.9156, 0.001));
+      expect(r.values["vd_percent"]!, closeTo(0.9789, 0.001));
+      expect(r.warningKeys, isNot(contains("warn_elsewedy_pending")));
+      expect(r.references.join(" "), contains("p.70"));
+      expect(r.references.join(" "),
+          contains("approved reference (Mohamed, 2026-12-04)"));
+      expect(r.ok, isTrue);
+    });
+
+    test("AN) ground Cu/XLPE with SC upsize", () {
+      final r = calculateCableSizing(
+        currentA: 200,
+        phases: 3,
+        voltageV: 400,
+        pf: 0.85,
+        material: "Cu",
+        insulation: "XLPE",
+        ambientC: 25,
+        groupedCircuits: 3,
+        lengthM: 80,
+        shortCircuitKa: 20,
+        faultTimeS: 0.5,
+        reference: "elsewedy_eg",
+        installation: "ground",
+      );
+      expect(r.values["kt"]!, closeTo(0.96, 0.0001));
+      expect(r.values["kg"]!, closeTo(0.69, 0.0001));
+      expect(r.values["size_mm2"]!, closeTo(120, 0.001));
+      expect(r.values["iz_a"]!, closeTo(243.7632, 0.001));
+      expect(r.values["sc_min_mm2"]!, closeTo(98.666, 0.001));
+      expect(r.values["vd_percent"]!, closeTo(1.4182, 0.001));
+      expect(r.ok, isTrue);
+    });
+
+    test("AO) voltage-drop upsizing", () {
+      final r = calculateCableSizing(
+        currentA: 50,
+        phases: 3,
+        voltageV: 400,
+        pf: 0.9,
+        material: "Cu",
+        insulation: "PVC",
+        ambientC: 30,
+        groupedCircuits: 1,
+        lengthM: 200,
+        reference: "elsewedy_eg",
+        installation: "free_air",
+      );
+      expect(r.values["size_mm2"]!, closeTo(25, 0.001));
+      expect(r.values["vd_v"]!, closeTo(14.2186, 0.001));
+      expect(r.ok, isTrue);
+    });
+
+    test("default reference is Elsewedy (approved 2026-12-04)", () {
+      final r = calculateCableSizing(
+        currentA: 100,
+        phases: 3,
+        voltageV: 400,
+        pf: 0.9,
+        material: "Cu",
+        insulation: "PVC",
+        ambientC: 40,
+        groupedCircuits: 2,
+        lengthM: 50,
+      );
+      expect(r.values["size_mm2"]!, closeTo(50, 0.001)); // Elsewedy path
+      expect(r.inputs["Reference"], "elsewedy_eg");
+      expect(r.warningKeys, isNot(contains("warn_elsewedy_pending")));
+      // IEC typical remains selectable with its method-C result.
+      final rIec = calculateCableSizing(
+        currentA: 100,
+        phases: 3,
+        voltageV: 400,
+        pf: 0.9,
+        material: "Cu",
+        insulation: "PVC",
+        ambientC: 40,
+        groupedCircuits: 2,
+        lengthM: 50,
+        reference: "iec_typical",
+      );
+      expect(rIec.values["size_mm2"]!, closeTo(70, 0.001));
+    });
+
+    test("anomaly A1 warning on Cu/PVC 10 mm2 free air", () {
+      final r = calculateCableSizing(
+        currentA: 50,
+        phases: 3,
+        voltageV: 400,
+        pf: 0.9,
+        material: "Cu",
+        insulation: "PVC",
+        ambientC: 30,
+        groupedCircuits: 1,
+        lengthM: 20,
+      );
+      expect(r.values["size_mm2"]!, closeTo(10, 0.001));
+      expect(r.warningKeys, contains("warn_elsewedy_a1"));
     });
   });
 

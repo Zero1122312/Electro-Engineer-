@@ -82,7 +82,15 @@ class CalculationRequest(BaseModel):
             "|lighting_point_grid|lighting_layout|emergency_lighting"
             "|fault_level|panel_design"
             "|transformer_sizing|generator_sizing|ups_sizing"
-            "|pf_correction|earthing|sld_generation)$"
+            "|pf_correction|earthing|sld_generation"
+            "|detector_layout|fire_loop|fire_battery|sounder_coverage"
+            "|cctv_budget|access_control|structured_cabling"
+            "|insulation_test|loop_impedance_test|rcd_test"
+            "|earth_electrode_test|continuity_test|test_session"
+            "|commissioning_checklist"
+            "|quantity_takeoff|boq_pricing|cable_schedule|report_pack"
+            "|drawing_suggest_layout|drawing_route|drawing_validate"
+            "|drawing_export)$"
         )
     )
     inputs: dict[str, Any]
@@ -104,6 +112,47 @@ class PanelRequest(BaseModel):
 
 
 class PowerRequest(BaseModel):
+    inputs: dict[str, Any]
+
+
+# -- Fire & ELV (Phase 6) -------------------------------------------------
+# Permissive like PowerRequest: the engine validates and produces the
+# {field, message} errors. Inputs mirror the fire/ELV calculator kwargs.
+
+
+class FireRequest(BaseModel):
+    inputs: dict[str, Any]
+
+
+class ElvRequest(BaseModel):
+    inputs: dict[str, Any]
+
+
+# -- Site & testing (Phase 7) ----------------------------------------------
+# Permissive like FireRequest: the engine validates and produces the
+# {field, message} errors. Inputs mirror the site-testing kwargs.
+
+
+class TestingRequest(BaseModel):
+    inputs: dict[str, Any]
+
+
+# -- BOQ & reports (Phase 8) -----------------------------------------------
+# Permissive like TestingRequest: the engine validates and produces the
+# {field, message} errors. Inputs mirror the BOQ calculator kwargs.
+
+
+class BoqRequest(BaseModel):
+    inputs: dict[str, Any]
+
+
+# -- Drawing Studio (Phase 9) ----------------------------------------------
+# Permissive like BoqRequest: the engine validates the plan model and
+# produces the {field, message} errors. Inputs mirror the drawing
+# calculator kwargs (plan / room dicts + options).
+
+
+class DrawingRequest(BaseModel):
     inputs: dict[str, Any]
 
 

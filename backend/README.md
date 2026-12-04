@@ -81,6 +81,21 @@ Notes:
 | POST | `/power/earthing` | Earth-electrode resistance — rods/plate/grid (IEEE 80 Sverak), required-rods search, TT/RCD Ra ≤ 50/Idn check |
 | POST | `/power/sld` | Single-line diagram — body `{"inputs": {"panel": {...}, "circuits": [...], "source": {...}}}`; returns structured `sld_data` + rendered `sld_svg` |
 | POST | `/power/incoming-device` | Incoming MCCB/ACB frame selection (extended data above 630 A) — body `{"inputs": {"required_a": ..., "ik_ka": ...}}` |
+| POST | `/fire/detector-layout` | Point-detector grid layout (EN 54-14 guidance) — room geometry + detector type; returns rows/cols, spacings, wall distances, positions |
+| POST | `/fire/loop` | Addressable loop design — device counts, isolators, quiescent/alarm currents, end-of-line voltage check |
+| POST | `/fire/battery` | Standby battery + charger sizing (EN 54-4 style: standby + alarm Ah × aging) |
+| POST | `/fire/sounder` | Sounder coverage — required dB(A), coverage radius, sounder count, beacon flag |
+| POST | `/elv/cctv` | CCTV budget — body `{"inputs": {"cameras": [{...}], ...}}`; PoE power vs switch budget, storage TB/disks, UPS backup |
+| POST | `/elv/access-control` | Access-control budget — controllers/readers/locks currents, PSU loading, battery backup |
+| POST | `/elv/structured-cabling` | Channel length rules (90 + 10 m) + PoE PD-voltage solve over channel resistance |
+| POST | `/testing/insulation` | Insulation-resistance verdict — Table 6.1 minimum/test voltage, temperature correction, margin |
+| POST | `/testing/loop-impedance` | Measured Zs vs Zs_max (MCB Ia or RCD 50 V/IΔn), PFC, 80 % rule, disconnection time |
+| POST | `/testing/rcd` | RCD trip times at 1x/5x IΔn + ramp evaluation (general / S-type) |
+| POST | `/testing/earth-electrode` | Fall-of-potential evaluation — target or TT 50 V/IΔn, probe distances, seasonal factor |
+| POST | `/testing/continuity` | Expected R1+R2 (test + hot), measured verdict, estimated Zs vs Zs_max |
+| POST | `/testing/session` | Test-session summary from structured records — pass/fail counts and verdict |
+| POST | `/testing/checklist` | Commissioning checklist result (counts + ordered items as steps) |
+| GET | `/testing/checklist-items` | Structured commissioning checklist items (`panel_type`, `earthing_system`, `has_rcd`, `phases`) |
 
 Validation errors return HTTP 422 with the engine's
 `{"field": ..., "message": ...}` envelope (e.g. `circuits[0].length_m`).
@@ -89,11 +104,26 @@ Validation errors return HTTP 422 with the engine's
 
 ```bash
 .venv/bin/pip install -r backend/requirements-dev.txt
-.venv/bin/pytest tests/test_backend_api.py tests/test_lighting_api.py tests/test_panels_api.py tests/test_power_api.py -q
+.venv/bin/pytest tests/test_backend_api.py tests/test_lighting_api.py tests/test_panels_api.py tests/test_power_api.py tests/test_fire_elv_api.py tests/test_site_testing_api.py -q
 ```
 
 (The API tests also run as part of the root `pytest tests -q` suite and
 skip cleanly when FastAPI is not installed.)
+
+## BOQ endpoints (Phase 8)
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/boq/rates` | Seed Egyptian rate library (editable budget estimates) |
+| POST | `/boq/takeoff` | Quantity takeoff from saved calculation dicts |
+| POST | `/boq/price` | Price a BOQ (rates, contingency, VAT) |
+| POST | `/boq/cable-schedule` | Cable schedule from panel results |
+| POST | `/boq/report-pack` | Report-pack manifest (sections, TOC, summary) |
+| POST | `/boq/export/csv` | BOQ as CSV |
+| POST | `/boq/export/xlsx` | BOQ as .xlsx (dependency-free writer) |
+
+`quantity_takeoff`, `boq_pricing`, `cable_schedule` and `report_pack`
+also run via `POST /calculations/run`.
 
 ## Design notes
 
@@ -107,3 +137,17 @@ skip cleanly when FastAPI is not installed.)
   token rotation) + roles, saved-projects sync (client UUID
   idempotency, tombstones), S3 attachments, FCM notifications — see
   `docs/DEVELOPMENT_ROADMAP.md` §4.2 and `PHASE2_REPORT.md`.
+
+## Drawing endpoints (Phase 9)
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/drawing/suggest-layout` | Luminaire + detector placements for one room |
+| POST | `/drawing/route` | Manhattan routing: per-circuit lengths + BOQ takeoff items |
+| POST | `/drawing/validate` | Plan validation (coverage, lux, loading, panel checks) |
+| POST | `/drawing/export` | SVG + DXF payload (strings in values) |
+| POST | `/drawing/export/svg` | Plan as an SVG file download |
+| POST | `/drawing/export/dxf` | Plan as a DXF file download (AutoCAD, metres) |
+
+`drawing_suggest_layout`, `drawing_route`, `drawing_validate` and
+`drawing_export` also run via `POST /calculations/run`.
