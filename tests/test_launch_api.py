@@ -3,9 +3,14 @@ verification endpoint, calculation dispatch."""
 
 import logging
 
-from fastapi.testclient import TestClient
+import pytest
 
-from backend.app.main import _JsonLogFormatter, app
+pytest.importorskip("fastapi")
+pytest.importorskip("httpx")
+
+from fastapi.testclient import TestClient  # noqa: E402
+
+from backend.app.main import _JsonLogFormatter, app  # noqa: E402
 
 client = TestClient(app)
 

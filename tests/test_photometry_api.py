@@ -1,8 +1,13 @@
 """Phase 13 — photometry/UGR/daylight/DXF API tests."""
 
-from fastapi.testclient import TestClient
+import pytest
 
-from backend.app.main import app
+pytest.importorskip("fastapi")
+pytest.importorskip("httpx")
+
+from fastapi.testclient import TestClient  # noqa: E402
+
+from backend.app.main import app  # noqa: E402
 from calculation_engine.photometry import SAMPLE_IES, SAMPLE_LDT
 
 client = TestClient(app)
