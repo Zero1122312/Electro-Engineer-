@@ -14,6 +14,7 @@ import "../lighting/lighting_home_screen.dart";
 import "../panels/panels_home_screen.dart";
 import "../calculators/widgets/result_view.dart";
 import "../codes/codes_screen.dart";
+import "../launch/empty_state.dart";
 import "../projects/projects_screen.dart";
 import "../tools/tools_screen.dart";
 
@@ -79,6 +80,11 @@ String _illustrationForCalculator(String calculator) {
     "ai_answer" ||
     "ai_number_guard" =>
       "ai",
+    "pm_project_status" ||
+    "pm_document_register" ||
+    "pm_dashboard" ||
+    "pm_progress_report" =>
+      "project",
     _ => "tools",
   };
 }
@@ -212,7 +218,9 @@ class DashboardScreen extends ConsumerWidget {
                             padding: const EdgeInsets.only(top: 4),
                             child: Chip(
                               label: Text(
-                                  s.t(m.key == "mod_ai"
+                                  s.t(m.key == "mod_project"
+                                      ? "phase11_badge"
+                                      : (m.key == "mod_ai"
                                       ? "phase10_badge"
                                       : (m.key == "mod_drawing"
                                       ? "phase9_badge"
@@ -232,7 +240,7 @@ class DashboardScreen extends ConsumerWidget {
                                                               m.key ==
                                                                   "mod_project"
                                                           ? "phase2_badge"
-                                                          : "phase1_badge"))))))))),
+                                                          : "phase1_badge")))))))))),
                                   style: const TextStyle(fontSize: 10)),
                               visualDensity: VisualDensity.compact,
                               padding: EdgeInsets.zero,
@@ -250,9 +258,10 @@ class DashboardScreen extends ConsumerWidget {
           const SizedBox(height: 8),
           if (saved.isEmpty)
             Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Text(s.t("recent_empty")),
+              child: EmptyState(
+                illustrationKind: "ai",
+                title: s.t("empty_recent_title"),
+                body: s.t("empty_recent_body"),
               ),
             )
           else

@@ -6,6 +6,7 @@ import "../../core/codes/codes_repository.dart";
 import "../../core/l10n/app_strings.dart";
 import "../../core/projects/projects_provider.dart";
 import "../calculators/widgets/result_view.dart";
+import "pm_sections.dart";
 import "projects_screen.dart";
 
 /// Project detail: metadata, governing standard, saved calculations.
@@ -91,6 +92,7 @@ class ProjectDetailScreen extends ConsumerWidget {
               ),
             ),
           ),
+          PmSections(project: project),
           const SizedBox(height: 16),
           Text(s.t("project_calculations"),
               style: Theme.of(context).textTheme.titleLarge),

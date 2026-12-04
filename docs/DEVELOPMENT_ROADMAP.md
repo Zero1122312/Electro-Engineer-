@@ -617,3 +617,41 @@ errors/warnings.
   Phase 7 test sessions/certificates, document register (report
   packs, plans, certificates), and a multi-project dashboard
   (status, BOQ totals, open failed checks, upcoming milestones).
+
+## 18. Phase 11 — Project Manager depth (delivered)
+
+- **Status:** delivered (engine 1.9.0 → 1.10.0, API 0.10.0 → 0.11.0;
+  Python 434 tests, Dart 180 tests, analyze 0 errors). See
+  `PHASE11_REPORT.md`.
+- **Delivered:** project model upgrade (tasks with status/weight/
+  due dates/linked results, milestones, per-system site-progress
+  entries, pending sign-off rows — persisted in the existing
+  project store, backward-compatible JSON); progress computation
+  (weighted task %, latest-per-system site %, overall mean),
+  schedule health (on-track/at-risk/overdue/no-schedule from
+  milestone dates + task state), open-issues rollup (failed
+  calculations, overdue/blocked tasks, pending sign-offs; failed
+  circuits/records as detail); auto-collected versioned document
+  register (report packs, BOQs, plans, certificates, design
+  packages); multi-project dashboard (progress rings, health
+  chips, BOQ/demand totals, alerts, next milestone); Arabic/
+  English progress-report PDF (summary, milestone timeline, task
+  table, site bars + series, register, issues); backend
+  `/projects/*` PM extensions (tasks/milestones/site-progress
+  CRUD, sign-offs, status, register, progress report, dashboard
+  summary) + `pm_*` calculators on `/calculations/run`. Vectors
+  BB–BE.
+- **Limitations:** PM guidance defaults (50 % in-progress, 14-day
+  at-risk window, 80 % threshold, equal task/site weighting)
+  pending Mohamed's sign-off (TABLE_VERIFICATION §2.35, row 56);
+  site percentages are self-reported entries; task↔result links
+  are recorded but do not auto-complete tasks; no assignees,
+  comments or notifications yet. Device runtime verification
+  remains Mohamed's phone test.
+- **Next (Phase 12 proposal):** Launch — release signing and
+  store readiness (Play listing assets AR/EN, screenshots from
+  the visuals library, privacy/data-safety declarations),
+  onboarding (first-run tour, sample project), the licensed-table
+  verification gate checklist (TABLE_VERIFICATION rows 1–56
+  burn-down with Mohamed), crash-reporting hooks, and the
+  PostgreSQL/drift persistence migration path.

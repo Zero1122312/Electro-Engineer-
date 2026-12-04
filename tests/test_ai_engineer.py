@@ -45,8 +45,8 @@ def project(package):
 # -- parser -----------------------------------------------------------------
 
 def test_engine_version():
-    assert ENGINE_VERSION == "1.10.0"
-    assert parse_brief_text(text="office 6x4").engine_version == "1.10.0"
+    assert ENGINE_VERSION == "1.11.0"
+    assert parse_brief_text(text="office 6x4").engine_version == "1.11.0"
 
 
 def test_parse_arabic_sample():

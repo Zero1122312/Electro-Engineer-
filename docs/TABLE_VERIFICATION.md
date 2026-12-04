@@ -533,6 +533,28 @@ releases are preliminary/educational only (Roadmap §7).
   feeder minimum against company practice before adopting AI
   packages as issued designs.
 
+### 2.35 Project Manager guidance defaults (Phase 11)
+
+- **Current source:** management rollup rules embedded in the PM
+  calculators (all stated in result assumptions, `warn_pm_guidance`
+  in the app): task status completion done 100 % / in-progress
+  50 % / todo and blocked 0 %, weighted by per-task weights
+  (default 1); site progress = latest dated entry per system
+  (lighting, power, fire, earthing), averaged over systems with
+  data; overall progress = equal-weight mean of the task and site
+  components; milestone at-risk window 14 days with an 80 %
+  completion threshold; health precedence overdue > at-risk >
+  on-track; open issues = failed calculations + overdue tasks +
+  blocked tasks + pending sign-off rows (failed circuits/records
+  counted as detail only). BOQ totals and demand are copied from
+  stored results, never recomputed.
+- **Verify against:** Mohamed's project-management practice —
+  whether in-progress should count 50 %, whether task and site
+  progress should weigh equally, the at-risk window/threshold,
+  and whether blocked tasks should count as open issues. Site
+  percentages remain self-reported entries: verify on site before
+  external reporting.
+
 ## 3. What "verified" changes in the product
 
 - Per-table: replace typical values with licensed values, keep the
@@ -603,6 +625,7 @@ releases are preliminary/educational only (Roadmap §7).
 | 53 | BOQ seed rate library + pattern formulas + waste/contingency/VAT defaults vs current market quotations (§2.32) | | | | |
 | 54 | Drawing Studio guidance: coverage radius, socket load, route height, conduit classes, default Ik (§2.33) | | | | |
 | 55 | AI Engineer pipeline defaults: socket 200 W/demand 0.5, grouping limits, spare 1.25, feeder min 4 mm², parser pf/demand + hp defaults, SC bases (§2.34) | | | | |
+| 56 | Project Manager guidance: 50 % in-progress convention, task weights, 14-day at-risk window, 80 % milestone threshold, equal task/site weighting, open-issues composition (§2.35) | | | | |
 
 **Sign-off:** ______________________  **Date:** ____________
 

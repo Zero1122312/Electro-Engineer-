@@ -601,4 +601,53 @@ backend `/ai/chat` applies the guard to every LLM reply and falls
 back to the rule-based answer without a key, on LLM error, or when
 the guard leaves nothing usable.
 
+## 14. Project Manager (Phase 11)
+
+### 14.1 Progress computation (`pm_project_status`)
+
+Task progress is the weighted mean of status completion (done
+100 %, in-progress 50 %, todo/blocked 0 %; per-task weights, default
+1). Site progress takes, per system (lighting, power, fire,
+earthing), the latest dated entry and averages the systems that
+have data. Overall progress is the mean of the available
+components (task %, site %); with neither, overall is 0 and
+`warn_pm_no_progress` is raised. Absent BOQ/demand values are
+reported as -1 sentinels (copied from the latest stored
+`boq_pricing` / `load_schedule` results when present).
+
+### 14.2 Schedule health and open issues
+
+Milestone status: complete (>= 100 %), overdue (date before
+`today` and < 100 %), at-risk (due within 14 days and < 80 %),
+else on-track. Project health: overdue when any milestone is
+overdue; at-risk when any milestone is at-risk, any task is
+overdue (due date before `today`, not done) or blocked; on-track
+otherwise; no-schedule with no tasks and no milestones. Open
+issues = failed calculations + overdue tasks + blocked tasks +
+pending sign-off rows; failed circuits and failed test records
+are detail counts (they already sit inside failed calculations).
+`today` is an explicit input so results are reproducible.
+
+### 14.3 Document register (`pm_document_register`)
+
+Stored results auto-collect into kinds — report_pack, boq, plan
+(drawing_*), certificate (site-testing calculators),
+design_package (ai_design_package), calculation (everything else)
+— plus caller-supplied documents (e.g. Drawing Studio plans).
+Repeated (kind, title) pairs are versioned chronologically; the
+newest is flagged current.
+
+### 14.4 Dashboard and progress report
+
+`pm_dashboard` runs the §14.1–14.2 rollup per project and totals
+BOQ (EGP), demand (kW), open issues and average progress.
+`pm_progress_report` emits the report manifest (cover, summary,
+milestone timeline, task table, site-progress series, document
+register, open issues) that the app renders to an Arabic/English
+PDF with progress bars; a plain-text rendering serves the API.
+
+Management guidance defaults (50 % in-progress, 14-day window,
+80 % threshold, equal task/site weighting) are pending Mohamed's
+sign-off (TABLE_VERIFICATION §2.35, row 56).
+
 **Standing disclaimer (appears in-app and in PDFs):** Electro Engineer Phase 1 provides preliminary calculations based on standard engineering formulas and typical tabulated values. Verify all results against the licensed current editions of the applicable standards and project specifications, and obtain specialist review before construction or professional release.

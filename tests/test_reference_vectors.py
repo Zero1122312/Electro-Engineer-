@@ -54,6 +54,7 @@ from calculation_engine import (
     document_register,
     progress_report,
     project_status,
+    verification_status,
 )
 
 CALCULATORS = {
@@ -100,6 +101,7 @@ CALCULATORS = {
     "pm_document_register": document_register,
     "pm_dashboard": dashboard_summary,
     "pm_progress_report": progress_report,
+    "verification_status": verification_status,
 }
 
 VECTORS_PATH = os.path.join(

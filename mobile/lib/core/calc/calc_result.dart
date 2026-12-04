@@ -77,7 +77,7 @@ class CalcValidationException implements Exception {
   String toString() => "CalcValidationException($field): $message";
 }
 
-const String engineVersion = "1.10.0";
+const String engineVersion = "1.11.0";
 
 const Map<String, String> warningTextsEn = {
   "warn_low_pf": "Low power factor (< 0.8) — consider power-factor correction.",
@@ -323,4 +323,9 @@ const Map<String, String> warningTextsEn = {
       "Stored calculations contain failed checks — resolve them before construction or ordering.",
   "warn_pm_signoffs":
       "Pending sign-off rows affect this project — linked results stay guidance until approved.",
+  // Phase 12 — verification gate
+  "warn_verification_blocking":
+      "Release-blocking sign-off rows (1-10) are still open — linked results stay preliminary until checked against licensed codes.",
+  "warn_verification_open":
+      "Some sign-off rows are open — see Verification status for what still awaits the responsible engineer's review.",
 };

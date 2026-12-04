@@ -2564,10 +2564,42 @@
     "document_count": 4,
     "ok": false
    }
+  },
+  {
+   "id": "BF_verification_status_all",
+   "calculator": "verification_status",
+   "inputs": {},
+   "expected": {
+    "total_rows": 56,
+    "signed_rows": 8,
+    "open_rows": 48,
+    "blocking_open": 10,
+    "high_open": 16,
+    "signed_pct": 14.285714285714286,
+    "release_gate_open": 0,
+    "ok": false
+   }
+  },
+  {
+   "id": "BG_verification_status_cables",
+   "calculator": "verification_status",
+   "inputs": {
+    "module": "cables"
+   },
+   "expected": {
+    "total_rows": 10,
+    "signed_rows": 0,
+    "open_rows": 10,
+    "blocking_open": 10,
+    "high_open": 0,
+    "signed_pct": 0.0,
+    "release_gate_open": 0,
+    "ok": false
+   }
   }
  ],
  "description": "Shared reference test vectors for the Electro Engineer calculation engine. Expected values were hand-computed from the specification formulas (independent of the engine implementation). The Dart mirror must reproduce them within the stated relative tolerance.",
- "engine_version": "1.10.0",
+ "engine_version": "1.11.0",
  "tolerance": {
   "relative": 0.001
  }

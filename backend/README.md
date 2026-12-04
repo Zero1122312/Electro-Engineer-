@@ -179,3 +179,25 @@ number absent from the tool outputs is stripped, and if nothing
 usable remains — or no key is configured, or the LLM call fails —
 the deterministic answer is returned (`mode: "rule_based"` vs
 `"llm"`). The API key never reaches the mobile app.
+
+## Project Manager endpoints (Phase 11)
+
+| Method | Path | Description |
+|---|---|---|
+| GET/POST | `/projects/{id}/tasks` | List / add tasks (status, due date, weight, linked results) |
+| PUT/DELETE | `/projects/{id}/tasks/{task_id}` | Update / delete a task |
+| GET/POST | `/projects/{id}/milestones` | List / add milestones (date, % complete) |
+| PUT/DELETE | `/projects/{id}/milestones/{milestone_id}` | Update / delete a milestone |
+| GET/POST | `/projects/{id}/site-progress` | List / add per-system site-progress entries |
+| PUT/DELETE | `/projects/{id}/site-progress/{entry_id}` | Update / delete an entry |
+| GET/PUT | `/projects/{id}/signoffs` | Pending TABLE_VERIFICATION rows for the project |
+| GET | `/projects/{id}/status?today=` | Progress, schedule health, open-issues rollup |
+| GET | `/projects/{id}/register` | Auto-collected versioned document register |
+| GET | `/projects/{id}/progress-report?today=&format=json\|text` | Progress-report manifest or plain text |
+| GET | `/projects/dashboard/summary?today=` | Multi-project dashboard (BOQ/demand totals, health) |
+
+`pm_project_status`, `pm_document_register`, `pm_dashboard` and
+`pm_progress_report` also run via `POST /calculations/run`. PM items
+are validated by the engine validators (422 with `{field, message}`
+on bad status/date/percent) and stored as engine-shaped JSON in
+`project_pm_items`; deleting a project cascades its PM data.

@@ -1,7 +1,10 @@
 name: electro_engineer
-description: "Electro Engineer - electrical engineering assistant for Egypt and Saudi Arabia (Phase 1)."
+description: "Electro Engineer - electrical engineering assistant for Egypt and Saudi Arabia."
 publish_to: 'none'
-version: 1.10.0+7
+# Launch versioning (Phase 12): app semver starts at 1.0.0; the
+# build number (+N) increments per store upload. The calculation
+# engine version (1.11.0) is independent and shown in About/PDFs.
+version: 1.10.0+8
 
 environment:
   sdk: ^3.5.0
