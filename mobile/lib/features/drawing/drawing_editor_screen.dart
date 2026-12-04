@@ -334,7 +334,7 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.minus ||
-        key == LogicalKeyboardKey.subtract) {
+        key == LogicalKeyboardKey.numpadSubtract) {
       _zoomBy(0.8);
       return KeyEventResult.handled;
     }
