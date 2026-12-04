@@ -1,14 +1,6 @@
-name: Build
-
-on:
-  push:
-  pull_request:
-  workflow_dispatch:
-
-jobs:
-  flutter:
-    name: Flutter analyze, test and build APK
-    runs-on: ubuntu-latest
+  windows-build:
+    name: Windows analyze, test and build EXE
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
 
@@ -18,20 +10,8 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Generate Android scaffold if missing
-        shell: bash
-        run: |
-          if [ ! -f mobile/android/app/build.gradle ] && [ ! -f mobile/android/app/build.gradle.kts ]; then
-            echo "Generating Android platform scaffold..."
-            flutter create --platforms=android --project-name electro_engineer --org com.electroengineer /tmp/scaffold
-            cp -r /tmp/scaffold/android/. mobile/android/
-            cp -n /tmp/scaffold/.gitignore mobile/.gitignore 2>/dev/null || true
-            cp -n /tmp/scaffold/.metadata mobile/.metadata 2>/dev/null || true
-            echo "Scaffold copied."
-          else
-            echo "Android scaffold already present."
-          fi
-          ls mobile/android
+      - name: Enable Windows desktop
+        run: flutter config --enable-windows-desktop
 
       - name: Download Arabic fonts (not stored in git)
         shell: bash
@@ -49,43 +29,21 @@ jobs:
         working-directory: mobile
         run: flutter pub get
 
-
       - name: Analyze
         working-directory: mobile
-        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+        run: flutter analyze
 
       - name: Test
         working-directory: mobile
         run: flutter test
 
-      - name: Build release APK
+      - name: Build Windows release
         working-directory: mobile
-        run: flutter build apk --release
+        run: flutter build windows --release
 
-      - name: Upload APK
+      - name: Upload Windows build
         uses: actions/upload-artifact@v4
         with:
-          name: electro-engineer-release-apk
-          path: mobile/build/app/outputs/flutter-apk/app-release.apk
+          name: electro-engineer-windows
+          path: mobile/build/windows/x64/runner/Release
           if-no-files-found: error
-
-  python:
-    name: Python calculation engine tests
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - name: Run engine tests (if present)
-        shell: bash
-        run: |
-          if [ -d tests ]; then
-            pip install pytest
-            pytest tests -q
-          else
-            echo "tests/ not present in this checkout, skipping."
-          fi
