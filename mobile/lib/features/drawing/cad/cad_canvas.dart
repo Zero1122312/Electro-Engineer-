@@ -29,20 +29,77 @@ import "cad_tools.dart";
   );
 }
 
+/// Absolute zoom limits for the CAD canvas.
+const double cadMaxZoom = 8.0;
+
+/// True 2D scale of a canvas transform. Matrix4.getMaxScaleOnAxis()
+/// must NOT be used here: it includes the Z axis (scale 1.0 in every
+/// 2D transform), so it reports 1.0 for any zoom below 1 — which
+/// defeated the zoom-out clamp and let the workspace shrink away
+/// to nothing on the phone.
+double cadScaleOf(Matrix4 m) {
+  final s = m.storage;
+  return sqrt(s[0] * s[0] + s[1] * s[1]);
+}
+
+/// Smallest zoom allowed for [scene] in [viewport]: 75% of the
+/// fit-to-viewport scale, floored at 0.05 and capped at 0.3, so
+/// large plans can always be fitted and zoomed out a little beyond.
+double cadMinScaleFor(CadScene scene, Size viewport) {
+  final (sw, sh) = scene.sceneSize;
+  if (sw <= 0 || sh <= 0 || viewport.width <= 0 || viewport.height <= 0) {
+    return 0.3;
+  }
+  final fit = min(viewport.width / sw, viewport.height / sh);
+  return (fit * 0.75).clamp(0.05, 0.3);
+}
+
+/// Clamp [m]'s translation so the workspace always overlaps the
+/// viewport by at least [minVisible] px on each axis — the plan can
+/// be panned partly off-screen but never disappears completely.
+/// When the scaled workspace is smaller than the overlap window it
+/// is centered on that axis instead.
+Matrix4 cadClampMatrix(Matrix4 m, CadScene scene, Size viewport,
+    {double minVisible = 72}) {
+  final (sw, sh) = scene.sceneSize;
+  final k = cadScaleOf(m);
+  if (k <= 0 ||
+      sw <= 0 ||
+      sh <= 0 ||
+      viewport.width <= 0 ||
+      viewport.height <= 0) {
+    return m;
+  }
+  final t = m.getTranslation();
+  double clampAxis(double tx, double content, double view) {
+    final lo = minVisible - content;
+    final hi = view - minVisible;
+    if (lo > hi) return (view - content) / 2;
+    return tx.clamp(lo, hi);
+  }
+
+  final tx = clampAxis(t.x, sw * k, viewport.width);
+  final ty = clampAxis(t.y, sh * k, viewport.height);
+  if (tx == t.x && ty == t.y) return m;
+  return m.clone()..setTranslationRaw(tx, ty, 0);
+}
+
 /// Fit the whole scene into [viewport] (zoom-fit button / first show).
 void cadZoomFit(
     TransformationController controller, CadScene scene, Size viewport) {
   final (sw, sh) = scene.sceneSize;
   if (sw <= 0 || sh <= 0 || viewport.width <= 0 || viewport.height <= 0) return;
-  final scale = min(viewport.width / sw, viewport.height / sh).clamp(0.3, 8.0);
+  final scale =
+      min(viewport.width / sw, viewport.height / sh).clamp(0.05, cadMaxZoom);
   final tx = (viewport.width - sw * scale) / 2;
   final ty = (viewport.height - sh * scale) / 2;
-  controller.value = Matrix4.identity()
+  final m = Matrix4.identity()
     ..translateByDouble(tx, ty, 0, 1)
     ..scaleByDouble(scale, scale, 1, 1);
+  controller.value = cadClampMatrix(m, scene, viewport);
 }
 
-class CadCanvas extends StatelessWidget {
+class CadCanvas extends StatefulWidget {
   final CadState state;
   final CadScene scene;
   final TransformationController controller;
@@ -62,7 +119,10 @@ class CadCanvas extends StatelessWidget {
   final AppStrings strings;
   final void Function(Offset planPt) onTapPlan;
   final void Function(Offset planPt) onDragStartPlan;
-  final void Function(Offset planPt) onDragUpdatePlan;
+
+  /// [viewportDelta] is the focal-point movement in viewport pixels
+  /// since the previous update (used for exact 1:1 panning).
+  final void Function(Offset planPt, Offset viewportDelta) onDragUpdatePlan;
   final void Function() onDragEndPlan;
   final void Function(Offset planPt)? onHoverPlan;
   final Widget? overlay;
@@ -94,171 +154,233 @@ class CadCanvas extends StatelessWidget {
     this.overlay,
   });
 
-  /// Gesture positions arrive in scene coordinates (the gesture
-  /// detector lives inside the InteractiveViewer child).
+  @override
+  State<CadCanvas> createState() => _CadCanvasState();
+}
+
+class _CadCanvasState extends State<CadCanvas> {
+  // Gesture tracking lives in State (not build locals) so a rebuild
+  // mid-gesture cannot reset it — resetting the last focal point /
+  // scale mid-pinch made the workspace jump off-screen.
+  Offset _lastViewportFocal = Offset.zero;
+  double _lastScale = 1.0;
+  int _lastPointerCount = 0;
+  bool _dragging = false;
+  Size _viewport = Size.zero;
+
   Offset _toPlan(Offset scenePt) {
-    final (x, y) = scene.toPlanXY(scenePt.dx, scenePt.dy);
+    final (x, y) = widget.scene.toPlanXY(scenePt.dx, scenePt.dy);
     return Offset(x, y);
+  }
+
+  Offset _planAtViewport(Offset viewportPt) =>
+      _toPlan(widget.controller.toScene(viewportPt));
+
+  /// Zoom by [scaleDelta] keeping the scene point under [fOld] glued
+  /// to [fNew] (both viewport coordinates), with scale clamped to
+  /// [cadMinScaleFor]..[cadMaxZoom] and the result pan-clamped so
+  /// the workspace can never leave the screen.
+  void _applyZoom(Offset fNew, Offset fOld, double scaleDelta) {
+    if (scaleDelta <= 0 || !scaleDelta.isFinite) return;
+    final current = cadScaleOf(widget.controller.value);
+    if (current <= 0) return;
+    final minScale = cadMinScaleFor(widget.scene, _viewport);
+    final target = (current * scaleDelta).clamp(minScale, cadMaxZoom);
+    final kd = target / current;
+    final m = Matrix4.identity()
+      ..translateByDouble(fNew.dx, fNew.dy, 0, 1)
+      ..scaleByDouble(kd, kd, 1, 1)
+      ..translateByDouble(-fOld.dx, -fOld.dy, 0, 1);
+    widget.controller.value =
+        cadClampMatrix(m * widget.controller.value, widget.scene, _viewport);
+  }
+
+  void _onInteractionStart(ScaleStartDetails d) {
+    _lastViewportFocal = d.localFocalPoint;
+    _lastScale = 1.0;
+    _lastPointerCount = d.pointerCount;
+    _dragging = d.pointerCount == 1;
+    if (_dragging) widget.onDragStartPlan(_planAtViewport(d.localFocalPoint));
+  }
+
+  void _onInteractionUpdate(ScaleUpdateDetails d) {
+    final fNew = d.localFocalPoint;
+    final fOld = _lastViewportFocal;
+    if (d.pointerCount == 1) {
+      // Single-finger drag (object move / box select / pan, decided
+      // by the editor). A pointer-count change restarts tracking.
+      if (!_dragging) {
+        _dragging = true;
+        widget.onDragStartPlan(_planAtViewport(fNew));
+      }
+      _lastViewportFocal = fNew;
+      _lastScale = d.scale;
+      _lastPointerCount = 1;
+      widget.onDragUpdatePlan(_planAtViewport(fNew), fNew - fOld);
+      return;
+    }
+    // Pinch zoom (pointerCount >= 2) or pointer-signal zoom/pan
+    // (pointerCount == 0: mouse wheel / trackpad via InteractiveViewer).
+    if (_dragging) {
+      _dragging = false;
+      widget.onDragEndPlan();
+    }
+    final double scaleDelta;
+    if (_lastPointerCount != d.pointerCount) {
+      // Recognizer reconfigured (finger added/removed): details.scale
+      // restarted, so treat this event as pure focal movement.
+      scaleDelta = 1.0;
+    } else {
+      scaleDelta = _lastScale == 0 ? 1.0 : d.scale / _lastScale;
+    }
+    _lastScale = d.scale;
+    _lastViewportFocal = fNew;
+    _lastPointerCount = d.pointerCount;
+    _applyZoom(fNew, fOld, scaleDelta);
+  }
+
+  void _onInteractionEnd(ScaleEndDetails d) {
+    if (_dragging) {
+      _dragging = false;
+      widget.onDragEndPlan();
+    }
+    _lastPointerCount = 0;
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final (sw, sh) = scene.sceneSize;
-    var lastViewportFocal = Offset.zero;
-    var lastScale = 1.0;
-    var dragging = false;
+    final (sw, sh) = widget.scene.sceneSize;
 
-    return Stack(
-      children: [
-        Positioned.fill(
-          child: InteractiveViewer(
-            transformationController: controller,
-            panEnabled: false,
-            scaleEnabled: false,
-            minScale: 0.3,
-            maxScale: 8,
-            child: MouseRegion(
-              onHover: (e) => onHoverPlan?.call(_toPlan(e.localPosition)),
-              child: GestureDetector(
-                key: const Key("cad_canvas_gestures"),
-                behavior: HitTestBehavior.opaque,
-                onTapUp: (d) => onTapPlan(_toPlan(d.localPosition)),
-                onScaleStart: (d) {
-                  lastViewportFocal =
-                      MatrixUtils.transformPoint(controller.value, d.localFocalPoint);
-                  lastScale = 1.0;
-                  dragging = d.pointerCount == 1;
-                  if (dragging) onDragStartPlan(_toPlan(d.localFocalPoint));
-                },
-                onScaleUpdate: (d) {
-                  if (d.pointerCount >= 2) {
-                    if (dragging) {
-                      dragging = false;
-                      onDragEndPlan();
-                    }
-                    final scaleDelta = d.scale / lastScale;
-                    lastScale = d.scale;
-                    final viewportFocal = MatrixUtils.transformPoint(
-                        controller.value, d.localFocalPoint);
-                    final focalDelta = viewportFocal - lastViewportFocal;
-                    lastViewportFocal = viewportFocal;
-                    final current = controller.value.getMaxScaleOnAxis();
-                    final clamped =
-                        (current * scaleDelta).clamp(0.3, 8.0) / current;
-                    final m = Matrix4.identity()
-                      ..translateByDouble(viewportFocal.dx + focalDelta.dx,
-                          viewportFocal.dy + focalDelta.dy, 0, 1)
-                      ..scaleByDouble(clamped, clamped, 1, 1)
-                      ..translateByDouble(
-                          -viewportFocal.dx, -viewportFocal.dy, 0, 1);
-                    controller.value = m * controller.value;
-                  } else if (dragging) {
-                    onDragUpdatePlan(_toPlan(d.localFocalPoint));
-                  }
-                },
-                onScaleEnd: (_) {
-                  if (dragging) {
-                    dragging = false;
-                    onDragEndPlan();
-                  }
-                },
-                child: CustomPaint(
-                  key: const Key("cad_canvas_paint"),
-                  size: Size(sw, sh),
-                  painter: CadPainter(
-                    state: state,
-                    scene: scene,
-                    selection: selection,
-                    snap: snap,
-                    wallPoints: wallPoints,
-                    wallCursor: wallCursor,
-                    dimStart: dimStart,
-                    dimCursor: dimCursor,
-                    dragBox: dragBox,
-                    roomRect: roomRect,
-                    heatmap: heatmap,
-                    isolux: isolux,
-                    printFrame: printFrame,
-                    route: route,
-                    gridM: gridM,
-                    textColor: theme.colorScheme.onSurface,
-                    gridColor: theme.dividerColor,
-                    accentColor: theme.colorScheme.primary,
-                    roomFill: theme.colorScheme.surfaceContainerLow,
-                    isDark: theme.brightness == Brightness.dark,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        _viewport = Size(constraints.maxWidth, constraints.maxHeight);
+        return Stack(
+          children: [
+            Positioned.fill(
+              child: MouseRegion(
+                onHover: (e) =>
+                    widget.onHoverPlan?.call(_planAtViewport(e.localPosition)),
+                child: InteractiveViewer(
+                  transformationController: widget.controller,
+                  // Alignment.topLeft + constrained:false make the
+                  // controller matrix map scene -> viewport directly.
+                  // The default center alignment silently offset every
+                  // zoom by center*(1-scale), sliding the workspace
+                  // off-screen as the scale grew.
+                  alignment: Alignment.topLeft,
+                  constrained: false,
+                  boundaryMargin: const EdgeInsets.all(double.infinity),
+                  panEnabled: false,
+                  scaleEnabled: false,
+                  minScale: cadMinScaleFor(widget.scene, _viewport),
+                  maxScale: cadMaxZoom,
+                  onInteractionStart: _onInteractionStart,
+                  onInteractionUpdate: _onInteractionUpdate,
+                  onInteractionEnd: _onInteractionEnd,
+                  child: GestureDetector(
+                    key: const Key("cad_canvas_gestures"),
+                    behavior: HitTestBehavior.opaque,
+                    onTapUp: (d) => widget.onTapPlan(_toPlan(d.localPosition)),
+                    child: CustomPaint(
+                      key: const Key("cad_canvas_paint"),
+                      size: Size(sw, sh),
+                      painter: CadPainter(
+                        state: widget.state,
+                        scene: widget.scene,
+                        selection: widget.selection,
+                        snap: widget.snap,
+                        wallPoints: widget.wallPoints,
+                        wallCursor: widget.wallCursor,
+                        dimStart: widget.dimStart,
+                        dimCursor: widget.dimCursor,
+                        dragBox: widget.dragBox,
+                        roomRect: widget.roomRect,
+                        heatmap: widget.heatmap,
+                        isolux: widget.isolux,
+                        printFrame: widget.printFrame,
+                        route: widget.route,
+                        gridM: widget.gridM,
+                        textColor: theme.colorScheme.onSurface,
+                        gridColor: theme.dividerColor,
+                        accentColor: theme.colorScheme.primary,
+                        roomFill: theme.colorScheme.surfaceContainerLow,
+                        isDark: theme.brightness == Brightness.dark,
+                      ),
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-        ),
-        // Rulers (synced to the transform).
-        Positioned(
-          top: 0,
-          left: 22,
-          right: 0,
-          height: 22,
-          child: AnimatedBuilder(
-            animation: controller,
-            builder: (context, child) => CustomPaint(
-              painter: _RulerPainter(
-                controller: controller,
-                scene: scene,
-                horizontal: true,
-                color: theme.colorScheme.onSurface,
-                background: theme.colorScheme.surfaceContainerHighest,
+            // Rulers (synced to the transform).
+            Positioned(
+              top: 0,
+              left: 22,
+              right: 0,
+              height: 22,
+              child: AnimatedBuilder(
+                animation: widget.controller,
+                builder: (context, child) => CustomPaint(
+                  painter: _RulerPainter(
+                    controller: widget.controller,
+                    scene: widget.scene,
+                    horizontal: true,
+                    color: theme.colorScheme.onSurface,
+                    background: theme.colorScheme.surfaceContainerHighest,
+                  ),
+                ),
               ),
             ),
-          ),
-        ),
-        Positioned(
-          top: 22,
-          left: 0,
-          bottom: 0,
-          width: 22,
-          child: AnimatedBuilder(
-            animation: controller,
-            builder: (context, child) => CustomPaint(
-              painter: _RulerPainter(
-                controller: controller,
-                scene: scene,
-                horizontal: false,
-                color: theme.colorScheme.onSurface,
-                background: theme.colorScheme.surfaceContainerHighest,
+            Positioned(
+              top: 22,
+              left: 0,
+              bottom: 0,
+              width: 22,
+              child: AnimatedBuilder(
+                animation: widget.controller,
+                builder: (context, child) => CustomPaint(
+                  painter: _RulerPainter(
+                    controller: widget.controller,
+                    scene: widget.scene,
+                    horizontal: false,
+                    color: theme.colorScheme.onSurface,
+                    background: theme.colorScheme.surfaceContainerHighest,
+                  ),
+                ),
               ),
             ),
-          ),
-        ),
-        // North arrow.
-        Positioned(
-          top: 30,
-          right: 10,
-          child: _NorthArrow(
-            label: strings.t("cad_north"),
-            color: theme.colorScheme.onSurface,
-          ),
-        ),
-        // Scale bar.
-        Positioned(
-          bottom: 8,
-          right: 10,
-          child: AnimatedBuilder(
-            animation: controller,
-            builder: (context, child) => _ScaleBar(
-              pxPerM: CadScene.scale * controller.value.getMaxScaleOnAxis(),
-              color: theme.colorScheme.onSurface,
+            // North arrow.
+            Positioned(
+              top: 30,
+              right: 10,
+              child: _NorthArrow(
+                label: widget.strings.t("cad_north"),
+                color: theme.colorScheme.onSurface,
+              ),
             ),
-          ),
-        ),
-        if (overlay != null)
-          Positioned(
-            bottom: 10,
-            left: 30,
-            right: 90,
-            child: Align(alignment: Alignment.center, child: overlay!),
-          ),
-      ],
+            // Scale bar.
+            Positioned(
+              bottom: 8,
+              right: 10,
+              child: AnimatedBuilder(
+                animation: widget.controller,
+                builder: (context, child) => _ScaleBar(
+                  pxPerM: CadScene.scale * cadScaleOf(widget.controller.value),
+                  color: theme.colorScheme.onSurface,
+                ),
+              ),
+            ),
+            if (widget.overlay != null)
+              Positioned(
+                bottom: 10,
+                left: 30,
+                right: 90,
+                child:
+                    Align(alignment: Alignment.center, child: widget.overlay!),
+              ),
+          ],
+        );
+      },
     );
   }
 }
@@ -350,7 +472,7 @@ class _RulerPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     canvas.drawRect(Offset.zero & size, Paint()..color = background);
     final m = controller.value;
-    final scale = m.getMaxScaleOnAxis();
+    final scale = cadScaleOf(m);
     final tx = m.getTranslation().x;
     final ty = m.getTranslation().y;
     final pxPerM = CadScene.scale * scale;
@@ -370,7 +492,8 @@ class _RulerPainter extends CustomPainter {
         final vx = sceneX * scale + tx;
         if (vx < -20 || vx > size.width + 20) continue;
         final isLabel = (v / step) == (v / step).roundToDouble();
-        canvas.drawLine(Offset(vx, size.height), Offset(vx, isLabel ? 8 : 15), tick);
+        canvas.drawLine(
+            Offset(vx, size.height), Offset(vx, isLabel ? 8 : 15), tick);
         if (isLabel) {
           _text(canvas, "${v.toInt()}", Offset(vx, 5), 8);
         }
@@ -383,7 +506,8 @@ class _RulerPainter extends CustomPainter {
         final vy = sceneY * scale + ty;
         if (vy < -20 || vy > size.height + 20) continue;
         final isLabel = (v / step) == (v / step).roundToDouble();
-        canvas.drawLine(Offset(size.width, vy), Offset(isLabel ? 8 : 15, vy), tick);
+        canvas.drawLine(
+            Offset(size.width, vy), Offset(isLabel ? 8 : 15, vy), tick);
         if (isLabel) {
           _text(canvas, "${v.toInt()}", Offset(6, vy), 8);
         }
@@ -393,11 +517,12 @@ class _RulerPainter extends CustomPainter {
 
   void _text(Canvas canvas, String text, Offset center, double size) {
     final painter = TextPainter(
-      text: TextSpan(text: text, style: TextStyle(color: color, fontSize: size)),
+      text:
+          TextSpan(text: text, style: TextStyle(color: color, fontSize: size)),
       textDirection: TextDirection.ltr,
     )..layout();
-    painter.paint(
-        canvas, Offset(center.dx - painter.width / 2, center.dy - painter.height / 2));
+    painter.paint(canvas,
+        Offset(center.dx - painter.width / 2, center.dy - painter.height / 2));
   }
 
   @override
@@ -636,10 +761,12 @@ class CadPainter extends CustomPainter {
           hinge.$1 + inward.$1 * o.widthM,
           hinge.$2 + inward.$2 * o.widthM,
         );
-        canvas.drawLine(_s(hinge.$1, hinge.$2), _s(leafEnd.$1, leafEnd.$2), paint);
+        canvas.drawLine(
+            _s(hinge.$1, hinge.$2), _s(leafEnd.$1, leafEnd.$2), paint);
         final hingeScene = _s(hinge.$1, hinge.$2);
         final r = o.widthM * CadScene.scale;
-        final leafAngle = atan2(-(leafEnd.$2 - hinge.$2), leafEnd.$1 - hinge.$1);
+        final leafAngle =
+            atan2(-(leafEnd.$2 - hinge.$2), leafEnd.$1 - hinge.$1);
         final closedPoint = extra.hinge == "end" ? start : end;
         final closedAngle =
             atan2(-(closedPoint.$2 - hinge.$2), closedPoint.$1 - hinge.$1);
@@ -675,10 +802,14 @@ class CadPainter extends CustomPainter {
       if (len <= 0) continue;
       final nx = -dy / len * w.thicknessM / 2;
       final ny = dx / len * w.thicknessM / 2;
-      canvas.drawLine(_s(w.x1 + nx, w.y1 + ny), _s(w.x2 + nx, w.y2 + ny), paint);
-      canvas.drawLine(_s(w.x1 - nx, w.y1 - ny), _s(w.x2 - nx, w.y2 - ny), paint);
-      canvas.drawLine(_s(w.x1 + nx, w.y1 + ny), _s(w.x1 - nx, w.y1 - ny), paint);
-      canvas.drawLine(_s(w.x2 + nx, w.y2 + ny), _s(w.x2 - nx, w.y2 - ny), paint);
+      canvas.drawLine(
+          _s(w.x1 + nx, w.y1 + ny), _s(w.x2 + nx, w.y2 + ny), paint);
+      canvas.drawLine(
+          _s(w.x1 - nx, w.y1 - ny), _s(w.x2 - nx, w.y2 - ny), paint);
+      canvas.drawLine(
+          _s(w.x1 + nx, w.y1 + ny), _s(w.x1 - nx, w.y1 - ny), paint);
+      canvas.drawLine(
+          _s(w.x2 + nx, w.y2 + ny), _s(w.x2 - nx, w.y2 - ny), paint);
     }
   }
 
@@ -688,8 +819,12 @@ class CadPainter extends CustomPainter {
         .map((e) => Map<String, dynamic>.from(e as Map))
         .toList();
     final palette = [
-      Colors.blue, Colors.red, Colors.green, Colors.purple,
-      Colors.orange, Colors.teal,
+      Colors.blue,
+      Colors.red,
+      Colors.green,
+      Colors.purple,
+      Colors.orange,
+      Colors.teal,
     ];
     for (var ci = 0; ci < circuits.length; ci++) {
       final paint = Paint()
@@ -697,8 +832,10 @@ class CadPainter extends CustomPainter {
         ..strokeWidth = 2.2;
       for (final seg in (circuits[ci]["segments"] as List? ?? [])) {
         final m = Map<String, dynamic>.from(seg as Map);
-        final a = _s((m["from_x"] as num).toDouble(), (m["from_y"] as num).toDouble());
-        final b = _s((m["to_x"] as num).toDouble(), (m["to_y"] as num).toDouble());
+        final a = _s(
+            (m["from_x"] as num).toDouble(), (m["from_y"] as num).toDouble());
+        final b =
+            _s((m["to_x"] as num).toDouble(), (m["to_y"] as num).toDouble());
         final elbow = Offset(b.dx, a.dy);
         canvas.drawLine(a, elbow, paint);
         canvas.drawLine(elbow, b, paint);
@@ -807,12 +944,9 @@ class CadPainter extends CustomPainter {
       canvas.restore();
       final circuitName =
           d.circuitId != null ? circuits[d.circuitId]?.name : null;
-      _drawText(
-          canvas,
-          circuitName == null ? d.id : "${d.id} · $circuitName",
+      _drawText(canvas, circuitName == null ? d.id : "${d.id} · $circuitName",
           c + const Offset(14, -5),
-          size: 10,
-          alignLeft: true);
+          size: 10, alignLeft: true);
     }
   }
 
@@ -825,7 +959,8 @@ class CadPainter extends CustomPainter {
     if (wallPoints.isNotEmpty) {
       final pts = [...wallPoints, if (wallCursor != null) wallCursor!];
       for (var i = 0; i + 1 < pts.length; i++) {
-        canvas.drawLine(_s(pts[i].$1, pts[i].$2), _s(pts[i + 1].$1, pts[i + 1].$2), paint);
+        canvas.drawLine(
+            _s(pts[i].$1, pts[i].$2), _s(pts[i + 1].$1, pts[i + 1].$2), paint);
       }
       for (final p in wallPoints) {
         canvas.drawCircle(_s(p.$1, p.$2), 4, Paint()..color = accentColor);
@@ -833,8 +968,8 @@ class CadPainter extends CustomPainter {
     }
     // Dimension preview.
     if (dimStart != null && dimCursor != null) {
-      canvas.drawLine(
-          _s(dimStart!.$1, dimStart!.$2), _s(dimCursor!.$1, dimCursor!.$2), paint);
+      canvas.drawLine(_s(dimStart!.$1, dimStart!.$2),
+          _s(dimCursor!.$1, dimCursor!.$2), paint);
       canvas.drawCircle(
           _s(dimStart!.$1, dimStart!.$2), 4, Paint()..color = accentColor);
     }
@@ -850,7 +985,8 @@ class CadPainter extends CustomPainter {
     if (dragBox != null) {
       final r = dragBox!;
       final rect = Rect.fromPoints(_s(r.$1, r.$4), _s(r.$3, r.$2));
-      canvas.drawRect(rect, Paint()..color = accentColor.withValues(alpha: 0.12));
+      canvas.drawRect(
+          rect, Paint()..color = accentColor.withValues(alpha: 0.12));
       canvas.drawRect(rect, paint);
     }
   }
@@ -892,10 +1028,10 @@ class CadPainter extends CustomPainter {
       // Scale handle (labels have no scale field — geometry kinds only).
       if (kind != "label") {
         final sc = _s(handles.scale.$1, handles.scale.$2);
-        canvas.drawRect(
-            Rect.fromCenter(center: sc, width: 11, height: 11),
+        canvas.drawRect(Rect.fromCenter(center: sc, width: 11, height: 11),
             Paint()..color = Colors.white);
-        canvas.drawRect(Rect.fromCenter(center: sc, width: 11, height: 11), boxPaint);
+        canvas.drawRect(
+            Rect.fromCenter(center: sc, width: 11, height: 11), boxPaint);
       }
     }
   }
@@ -910,7 +1046,8 @@ class CadPainter extends CustomPainter {
       ..strokeWidth = 2;
     switch (s.snapType) {
       case "endpoint":
-        canvas.drawRect(Rect.fromCenter(center: c, width: 13, height: 13), paint);
+        canvas.drawRect(
+            Rect.fromCenter(center: c, width: 13, height: 13), paint);
       case "midpoint":
         final path = Path()
           ..moveTo(c.dx, c.dy - 8)
@@ -958,7 +1095,8 @@ class CadPainter extends CustomPainter {
   Color _heat(double t) {
     final tt = t.clamp(0.0, 1.0);
     if (tt < 0.33) return Color.lerp(Colors.blue, Colors.green, tt / 0.33)!;
-    if (tt < 0.66) return Color.lerp(Colors.green, Colors.yellow, (tt - 0.33) / 0.33)!;
+    if (tt < 0.66)
+      return Color.lerp(Colors.green, Colors.yellow, (tt - 0.33) / 0.33)!;
     return Color.lerp(Colors.yellow, Colors.red, (tt - 0.66) / 0.34)!;
   }
 

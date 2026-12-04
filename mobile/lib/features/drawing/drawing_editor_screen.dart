@@ -3,7 +3,24 @@ import "dart:convert";
 import "dart:math";
 
 import "package:material_ui/material_ui.dart";
-import "package:flutter/services.dart" show Clipboard, ClipboardData;
+import "package:flutter/gestures.dart"
+    show
+        PointerCancelEvent,
+        PointerDownEvent,
+        PointerEvent,
+        PointerMoveEvent,
+        PointerUpEvent,
+        kMiddleMouseButton,
+        kSecondaryButton;
+import "package:flutter/services.dart"
+    show
+        Clipboard,
+        ClipboardData,
+        HardwareKeyboard,
+        KeyDownEvent,
+        KeyEvent,
+        KeyRepeatEvent,
+        LogicalKeyboardKey;
 import "package:flutter_riverpod/flutter_riverpod.dart";
 
 import "../../core/calc/calc_result.dart";
@@ -14,6 +31,7 @@ import "../../core/lighting/luminaire_models.dart";
 import "../../core/lighting/luminaire_repository.dart";
 import "../../core/lighting/luminaire_seed.dart";
 import "../../core/projects/projects_provider.dart";
+import "../../core/ui/responsive.dart";
 import "../calculators/widgets/result_view.dart";
 import "../lighting/photometry_import_screen.dart";
 import "../lighting/widgets/room3d_view.dart";
@@ -44,6 +62,9 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
   late CadState _st;
   final _transform = TransformationController();
   final _undo = UndoStack();
+  final _editorFocusNode = FocusNode(debugLabel: "cad_editor");
+  int? _mousePanPointer;
+  Offset? _mousePanLast;
   CadTool _tool = CadTool.placeLuminaire;
   Set<String> _selection = {};
   String _activeLayer = "lighting";
@@ -91,6 +112,7 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
   void dispose() {
     _liveTimer?.cancel();
     _transform.dispose();
+    _editorFocusNode.dispose();
     super.dispose();
   }
 
@@ -201,9 +223,8 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
     if (prev == null) return;
     setState(() {
       _st = CadState.fromJson(jsonDecode(prev) as Map<String, dynamic>);
-      _selection = _selection
-          .where((k) => objectCenter(_st, k) != null)
-          .toSet();
+      _selection =
+          _selection.where((k) => objectCenter(_st, k) != null).toSet();
       _validation = null;
       _route = null;
     });
@@ -216,14 +237,279 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
     if (next == null) return;
     setState(() {
       _st = CadState.fromJson(jsonDecode(next) as Map<String, dynamic>);
-      _selection = _selection
-          .where((k) => objectCenter(_st, k) != null)
-          .toSet();
+      _selection =
+          _selection.where((k) => objectCenter(_st, k) != null).toSet();
       _validation = null;
       _route = null;
     });
     _persist();
     _scheduleLive();
+  }
+
+  // ---------------------------------------------------------------------
+  // Desktop: keyboard shortcuts, mouse pan, zoom helpers
+  // ---------------------------------------------------------------------
+
+  bool get _textFieldFocused {
+    final ctx = FocusManager.instance.primaryFocus?.context;
+    if (ctx == null) return false;
+    if (ctx.widget is EditableText) return true;
+    var found = false;
+    ctx.visitAncestorElements((e) {
+      if (e.widget is EditableText) found = true;
+      return !found;
+    });
+    return found;
+  }
+
+  KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
+    }
+    // Never steal keys from text entry (inspector fields, dialogs).
+    if (_textFieldFocused) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    final hw = HardwareKeyboard.instance;
+    final ctrl = hw.isControlPressed || hw.isMetaPressed;
+    final shift = hw.isShiftPressed;
+    final isRepeat = event is KeyRepeatEvent;
+    if (ctrl) {
+      if (hw.isAltPressed || isRepeat) return KeyEventResult.ignored;
+      if (key == LogicalKeyboardKey.keyZ) {
+        if (shift) {
+          _doRedo();
+        } else {
+          _doUndo();
+        }
+        return KeyEventResult.handled;
+      }
+      if (key == LogicalKeyboardKey.keyY) {
+        _doRedo();
+        return KeyEventResult.handled;
+      }
+      if (key == LogicalKeyboardKey.keyS) {
+        _saveToProject(ref.read(stringsProvider));
+        return KeyEventResult.handled;
+      }
+      if (key == LogicalKeyboardKey.keyD) {
+        _duplicateSelection();
+        return KeyEventResult.handled;
+      }
+      return KeyEventResult.ignored;
+    }
+    if (hw.isAltPressed) return KeyEventResult.ignored;
+    if (key == LogicalKeyboardKey.delete ||
+        key == LogicalKeyboardKey.backspace) {
+      if (isRepeat || _selection.isEmpty) return KeyEventResult.ignored;
+      _deleteSelection();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.escape) {
+      _cancelToolOrSelection();
+      return KeyEventResult.handled;
+    }
+    final step = shift ? 1.0 : _gridM;
+    if (key == LogicalKeyboardKey.arrowLeft) {
+      if (_selection.isEmpty) return KeyEventResult.ignored;
+      _nudgeSelection(-step, 0);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowRight) {
+      if (_selection.isEmpty) return KeyEventResult.ignored;
+      _nudgeSelection(step, 0);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowUp) {
+      if (_selection.isEmpty) return KeyEventResult.ignored;
+      _nudgeSelection(0, step);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowDown) {
+      if (_selection.isEmpty) return KeyEventResult.ignored;
+      _nudgeSelection(0, -step);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.equal || key == LogicalKeyboardKey.add) {
+      _zoomBy(1.25);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.minus ||
+        key == LogicalKeyboardKey.subtract) {
+      _zoomBy(0.8);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.keyF) {
+      if (isRepeat) return KeyEventResult.ignored;
+      _zoomFit();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  void _deleteSelection() {
+    if (_selection.isEmpty) return;
+    _mutate(() {
+      for (final key in _selection.toList()) {
+        _deleteObject(_st, key);
+      }
+      _selection = {};
+    });
+  }
+
+  void _duplicateSelection() {
+    if (_selection.isEmpty) return;
+    _mutate(() {
+      final copies = <String>{};
+      for (final key in _selection) {
+        final copy = _duplicateObject(_st, key);
+        if (copy != null) copies.add(copy);
+      }
+      _selection = copies;
+    });
+  }
+
+  void _nudgeSelection(double dx, double dy) {
+    if (_selection.isEmpty) return;
+    _mutate(() {
+      for (final key in _selection) {
+        _moveObject(_st, key, dx, dy);
+      }
+      // Keep device room assignment in sync, like drag-end does.
+      _st.plan = _st.plan.copyWith(devices: [
+        for (final d in _st.plan.devices)
+          () {
+            final room = _roomAt(d.x, d.y);
+            return room == null || room.id == d.roomId
+                ? d
+                : d.copyWith(roomId: room.id);
+          }()
+      ]);
+    });
+  }
+
+  void _cancelToolOrSelection() {
+    _setTool(CadTool.select);
+    setState(() {
+      _selection = {};
+      _dragBox = null;
+      _roomRect = null;
+      _hintOverride = null;
+    });
+  }
+
+  void _zoomFit() {
+    final size = _canvasSize;
+    if (size != null) cadZoomFit(_transform, cadSceneFor(_st), size);
+  }
+
+  /// Zoom by [factor] around the viewport center, using the same
+  /// public clamp helpers as the canvas (its transform math is
+  /// untouched).
+  void _zoomBy(double factor) {
+    final size = _canvasSize;
+    if (size == null || size.isEmpty) return;
+    final scene = cadSceneFor(_st);
+    final current = cadScaleOf(_transform.value);
+    if (current <= 0) return;
+    final target =
+        (current * factor).clamp(cadMinScaleFor(scene, size), cadMaxZoom);
+    final kd = target / current;
+    final center = Offset(size.width / 2, size.height / 2);
+    final m = Matrix4.identity()
+      ..translateByDouble(center.dx, center.dy, 0, 1)
+      ..scaleByDouble(kd, kd, 1, 1)
+      ..translateByDouble(-center.dx, -center.dy, 0, 1);
+    _transform.value = cadClampMatrix(m * _transform.value, scene, size);
+  }
+
+  void _onMousePanDown(PointerDownEvent e) {
+    if ((e.buttons & (kSecondaryButton | kMiddleMouseButton)) == 0) return;
+    _mousePanPointer = e.pointer;
+    _mousePanLast = e.localPosition;
+  }
+
+  void _onMousePanMove(PointerMoveEvent e) {
+    if (_mousePanPointer != e.pointer) return;
+    if ((e.buttons & (kSecondaryButton | kMiddleMouseButton)) == 0) {
+      _mousePanPointer = null;
+      _mousePanLast = null;
+      return;
+    }
+    final last = _mousePanLast;
+    if (last == null) return;
+    final delta = e.localPosition - last;
+    _mousePanLast = e.localPosition;
+    if (delta == Offset.zero) return;
+    _transform.value = cadClampMatrix(
+      Matrix4.translationValues(delta.dx, delta.dy, 0) * _transform.value,
+      cadSceneFor(_st),
+      _canvasSize ?? Size.zero,
+    );
+  }
+
+  void _onMousePanEnd(PointerEvent e) {
+    if (_mousePanPointer == e.pointer) {
+      _mousePanPointer = null;
+      _mousePanLast = null;
+    }
+  }
+
+  Future<void> _showShortcutsDialog(AppStrings s) async {
+    const rows = <(String, String)>[
+      ("Ctrl+Z", "cad_sc_undo"),
+      ("Ctrl+Y / Ctrl+Shift+Z", "cad_sc_redo"),
+      ("Ctrl+S", "cad_sc_save"),
+      ("Delete / Backspace", "cad_sc_delete"),
+      ("Ctrl+D", "cad_sc_duplicate"),
+      ("← ↑ ↓ →", "cad_sc_nudge"),
+      ("Shift + ← ↑ ↓ →", "cad_sc_nudge_fast"),
+      ("Esc", "cad_sc_escape"),
+      ("+ / −", "cad_sc_zoom"),
+      ("F", "cad_sc_fit"),
+      ("Right / Middle drag", "cad_sc_pan"),
+      ("Mouse wheel / Ctrl+wheel", "cad_sc_wheel"),
+    ];
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(s.t("cad_shortcuts_title")),
+        content: SizedBox(
+          width: 440,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final (keys, descKey) in rows)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(
+                          width: 170,
+                          child: Text(keys,
+                              textDirection: TextDirection.ltr,
+                              style: Theme.of(ctx)
+                                  .textTheme
+                                  .bodyMedium
+                                  ?.copyWith(fontWeight: FontWeight.w600)),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(child: Text(s.t(descKey))),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(s.t("close"))),
+        ],
+      ),
+    );
   }
 
   // ---------------------------------------------------------------------
@@ -470,16 +756,14 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
             if (d.id == id) d.copyWith(x: 2 * axisX - d.x) else d
         ]);
         final xf = st.xformOfDevice(id);
-        st.deviceXform[id] =
-            (rotationDeg: -xf.rotationDeg, scale: xf.scale);
+        st.deviceXform[id] = (rotationDeg: -xf.rotationDeg, scale: xf.scale);
       case "panel":
         st.plan = st.plan.copyWith(panels: [
           for (final p in st.plan.panels)
             if (p.id == id) p.copyWith(x: 2 * axisX - p.x) else p
         ]);
         final xf = st.xformOfPanel(id);
-        st.panelXform[id] =
-            (rotationDeg: -xf.rotationDeg, scale: xf.scale);
+        st.panelXform[id] = (rotationDeg: -xf.rotationDeg, scale: xf.scale);
       case "label":
         st.labels = [
           for (final l in st.labels)
@@ -708,6 +992,7 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
   }
 
   void _onTapPlan(Offset p) {
+    _editorFocusNode.requestFocus();
     final s = ref.read(stringsProvider);
     final snap = _snapAt(p);
     setState(() {
@@ -971,7 +1256,8 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
         id: _nextId(prefix),
         kind: kind,
         roomId: room.id,
-        circuitId: _st.plan.circuits.isEmpty ? null : _st.plan.circuits.first.id,
+        circuitId:
+            _st.plan.circuits.isEmpty ? null : _st.plan.circuits.first.id,
         x: x,
         y: y,
         luminaireId: kind == "luminaire" ? _luminaireId : null,
@@ -1016,15 +1302,14 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
       initialRoomId: room?.id,
     );
     if (spec == null || !mounted) return;
-    final target =
-        _st.plan.rooms.where((r) => r.id == spec.roomId).firstOrNull;
+    final target = _st.plan.rooms.where((r) => r.id == spec.roomId).firstOrNull;
     if (target == null) return;
-    final startX =
-        max(target.x + 0.25, target.x + (target.lengthM - (spec.cols - 1) * spec.dxM) / 2);
-    final startY =
-        max(target.y + 0.25, target.y + (target.widthM - (spec.rows - 1) * spec.dyM) / 2);
-    final positions =
-        cadArrayPositions(startX, startY, spec.rows, spec.cols, spec.dxM, spec.dyM);
+    final startX = max(target.x + 0.25,
+        target.x + (target.lengthM - (spec.cols - 1) * spec.dxM) / 2);
+    final startY = max(target.y + 0.25,
+        target.y + (target.widthM - (spec.rows - 1) * spec.dyM) / 2);
+    final positions = cadArrayPositions(
+        startX, startY, spec.rows, spec.cols, spec.dxM, spec.dyM);
     _mutate(() {
       final created = <PlanDevice>[];
       for (final (x, y) in positions) {
@@ -1032,8 +1317,7 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
         final sy = snapToGrid(y, _gridM);
         created.add(_makeDevice("luminaire", target, sx, sy));
       }
-      _st.plan =
-          _st.plan.copyWith(devices: [..._st.plan.devices, ...created]);
+      _st.plan = _st.plan.copyWith(devices: [..._st.plan.devices, ...created]);
       _selection = {for (final d in created) selDevice(d.id)};
     });
   }
@@ -1113,6 +1397,7 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
   // ---------------------------------------------------------------------
 
   void _onDragStart(Offset p) {
+    _editorFocusNode.requestFocus();
     _updateCoords(p);
     _preDragSnapshot = _st.snapshot();
     _dragBase = CadState.fromJson(
@@ -1167,7 +1452,7 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
     }
   }
 
-  void _onDragUpdate(Offset p) {
+  void _onDragUpdate(Offset p, Offset viewportDelta) {
     _updateCoords(p);
     final snap = _snapAt(p);
     if (_tool == CadTool.wall) {
@@ -1199,11 +1484,14 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
           );
         });
       case "pan":
-        final zoom = _transform.value.getMaxScaleOnAxis();
-        final dxPx = (p.dx - start.dx) * CadScene.scale * zoom;
-        final dyPx = -(p.dy - start.dy) * CadScene.scale * zoom;
-        _transform.value =
-            Matrix4.translationValues(dxPx, dyPx, 0) * _transform.value;
+        // Pan 1:1 with the finger in viewport pixels, clamped so
+        // the workspace can never be pushed completely off-screen.
+        _transform.value = cadClampMatrix(
+          Matrix4.translationValues(viewportDelta.dx, viewportDelta.dy, 0) *
+              _transform.value,
+          cadSceneFor(_st),
+          _canvasSize ?? Size.zero,
+        );
         _dragStartPlan = p;
       case "move":
         final base = _dragBase;
@@ -1243,8 +1531,7 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
         final key = _selection.first;
         final center = objectCenter(base, key);
         if (center == null) return;
-        final dist =
-            sqrt(pow(p.dx - center.$1, 2) + pow(p.dy - center.$2, 2));
+        final dist = sqrt(pow(p.dx - center.$1, 2) + pow(p.dy - center.$2, 2));
         final factor = (dist / _dragStartDist).clamp(0.2, 5.0).toDouble();
         final next = CadState.fromJson(
             jsonDecode(base.snapshot()) as Map<String, dynamic>);
@@ -1262,7 +1549,10 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
       void consider(String key) {
         final c = objectCenter(_st, key);
         if (c == null) return;
-        if (c.$1 >= box.$1 && c.$1 <= box.$3 && c.$2 >= box.$2 && c.$2 <= box.$4) {
+        if (c.$1 >= box.$1 &&
+            c.$1 <= box.$3 &&
+            c.$2 >= box.$2 &&
+            c.$2 <= box.$4) {
           if (_st.isVisible(effectiveLayerOfSel(_st, key)) &&
               !_st.isLocked(effectiveLayerOfSel(_st, key))) {
             picked.add(key);
@@ -1337,11 +1627,16 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
 
   Future<void> _addRoomDialog(AppStrings s,
       {(double, double, double, double)? prefill}) async {
-    final nameC = TextEditingController(text: "Room ${_st.plan.rooms.length + 1}");
+    final nameC =
+        TextEditingController(text: "Room ${_st.plan.rooms.length + 1}");
     final lenC = TextEditingController(
-        text: prefill == null ? "6" : (prefill.$3 - prefill.$1).toStringAsFixed(2));
+        text: prefill == null
+            ? "6"
+            : (prefill.$3 - prefill.$1).toStringAsFixed(2));
     final widC = TextEditingController(
-        text: prefill == null ? "4" : (prefill.$4 - prefill.$2).toStringAsFixed(2));
+        text: prefill == null
+            ? "4"
+            : (prefill.$4 - prefill.$2).toStringAsFixed(2));
     final ceilC = TextEditingController(text: "3.0");
     final targetC = TextEditingController(text: "500");
     var useType = "office";
@@ -1475,8 +1770,7 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
         title: Text(s.t("drawing_add_panel")),
         content: TextField(
             controller: nameC,
-            decoration:
-                InputDecoration(labelText: s.t("drawing_panel_name"))),
+            decoration: InputDecoration(labelText: s.t("drawing_panel_name"))),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
@@ -1503,8 +1797,8 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
 
   Future<void> _addCircuitDialog(AppStrings s) async {
     if (_st.plan.panels.isEmpty) return;
-    final nameC = TextEditingController(
-        text: "Circuit ${_st.plan.circuits.length + 1}");
+    final nameC =
+        TextEditingController(text: "Circuit ${_st.plan.circuits.length + 1}");
     final breakerC = TextEditingController(text: "16");
     var panelId = _st.plan.panels.first.id;
     final ok = await showDialog<bool>(
@@ -1517,8 +1811,8 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
             children: [
               TextField(
                   controller: nameC,
-                  decoration: InputDecoration(
-                      labelText: s.t("drawing_circuit_name"))),
+                  decoration:
+                      InputDecoration(labelText: s.t("drawing_circuit_name"))),
               TextField(
                   controller: breakerC,
                   keyboardType: TextInputType.number,
@@ -1599,8 +1893,8 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
               ),
               DropdownButtonFormField<String>(
                 initialValue: detectorType,
-                decoration: InputDecoration(
-                    labelText: s.t("drawing_detector_type")),
+                decoration:
+                    InputDecoration(labelText: s.t("drawing_detector_type")),
                 items: [
                   DropdownMenuItem(
                       value: "smoke", child: Text(s.t("drawing_smoke"))),
@@ -1639,8 +1933,9 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
                   id: _nextId(d.kind == "luminaire" ? "L" : "D"),
                   kind: d.kind,
                   roomId: d.roomId,
-                  circuitId:
-                      _st.plan.circuits.isEmpty ? null : _st.plan.circuits.first.id,
+                  circuitId: _st.plan.circuits.isEmpty
+                      ? null
+                      : _st.plan.circuits.first.id,
                   x: d.x,
                   y: d.y,
                   luminaireId: d.luminaireId,
@@ -1697,8 +1992,7 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
                 children: [
                   TextField(
                     controller: filenameC,
-                    decoration:
-                        InputDecoration(labelText: s.t("dxf_filename")),
+                    decoration: InputDecoration(labelText: s.t("dxf_filename")),
                     textDirection: TextDirection.ltr,
                   ),
                   const SizedBox(height: 8),
@@ -1720,8 +2014,7 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
                       style: Theme.of(ctx).textTheme.titleSmall),
                   RadioGroup<String>(
                     groupValue: scaleMode,
-                    onChanged: (v) =>
-                        setLocal(() => scaleMode = v ?? "header"),
+                    onChanged: (v) => setLocal(() => scaleMode = v ?? "header"),
                     child: Column(
                       children: [
                         RadioListTile<String>(
@@ -1762,8 +2055,8 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
                       padding: const EdgeInsets.only(top: 8),
                       child: Text(
                         dialogError!,
-                        style: TextStyle(
-                            color: Theme.of(ctx).colorScheme.error),
+                        style:
+                            TextStyle(color: Theme.of(ctx).colorScheme.error),
                       ),
                     ),
                 ],
@@ -1772,8 +2065,7 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
           ),
           actions: [
             TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: Text(s.t("close"))),
+                onPressed: () => Navigator.pop(ctx), child: Text(s.t("close"))),
             FilledButton(
               key: const Key("dxf_import_btn"),
               onPressed: () {
@@ -1824,12 +2116,11 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
     final result = imported;
     if (result == null || !mounted) return;
     final bgRaw = result.details["background"];
-    final background =
-        bgRaw is Map ? Map<String, dynamic>.from(bgRaw) : null;
+    final background = bgRaw is Map ? Map<String, dynamic>.from(bgRaw) : null;
     if (background != null) {
       _mutate(() {
-        _st.plan = _st.plan
-            .copyWith(background: PlanBackground.fromJson(background));
+        _st.plan =
+            _st.plan.copyWith(background: PlanBackground.fromJson(background));
       });
     }
     // Phase 14 CAD reconstruction (walls / dimensions) when present.
@@ -2014,8 +2305,8 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
       final notifier = ref.read(projectsProvider.notifier);
       await notifier.addCalculation(
           projectId, "${_st.plan.name} — ${s.t("drawing_route")}", route);
-      await notifier.addCalculation(
-          projectId, "${_st.plan.name} — ${s.t("drawing_validate")}", validation);
+      await notifier.addCalculation(projectId,
+          "${_st.plan.name} — ${s.t("drawing_validate")}", validation);
       if (!mounted) return;
       setState(() {
         _route = route;
@@ -2034,7 +2325,10 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
             validation: _validation, route: _route, heatmap: _heatmap);
       case "pdfA3":
         await sharePlanPdf(_st.plan, s,
-            validation: _validation, route: _route, a3: true, heatmap: _heatmap);
+            validation: _validation,
+            route: _route,
+            a3: true,
+            heatmap: _heatmap);
       case "dxf":
         await Clipboard.setData(ClipboardData(text: planToDxf(_st.plan)));
         _snack(s.t("drawing_copied"));
@@ -2107,7 +2401,9 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
         CadTool.label => "labels",
         CadTool.placeLuminaire || CadTool.array => "lighting",
         CadTool.placeDetector || CadTool.placeSounder => "fire",
-        CadTool.placeSocket || CadTool.placeSwitch || CadTool.placePanel =>
+        CadTool.placeSocket ||
+        CadTool.placeSwitch ||
+        CadTool.placePanel =>
           "power",
         CadTool.placeCamera => "elv",
         _ => _activeLayer,
@@ -2191,8 +2487,7 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
       luminaires: ref.watch(allLuminairesProvider),
       onDeviceChanged: (device, xf) => _mutate(() {
         final room = _roomAt(device.x, device.y);
-        final fixed =
-            room == null ? device : device.copyWith(roomId: room.id);
+        final fixed = room == null ? device : device.copyWith(roomId: room.id);
         _st.plan = _st.plan.copyWith(devices: [
           for (final d in _st.plan.devices)
             if (d.id == device.id) fixed else d
@@ -2232,8 +2527,8 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
         ];
       }),
       onDeviceLuminaire: (device, lum) => _mutate(() {
-        final patched = PlanDevice.fromJson(
-            {...device.toJson(), "luminaire_id": lum.id});
+        final patched =
+            PlanDevice.fromJson({...device.toJson(), "luminaire_id": lum.id});
         final withData = _withLuminaireData(patched, lum);
         _st.plan = _st.plan.copyWith(devices: [
           for (final d in _st.plan.devices)
@@ -2268,7 +2563,12 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
           decoration: BoxDecoration(
             border: Border.all(color: theme.dividerColor),
           ),
-          child: CadCanvas(
+          child: Listener(
+            onPointerDown: _onMousePanDown,
+            onPointerMove: _onMousePanMove,
+            onPointerUp: _onMousePanEnd,
+            onPointerCancel: _onMousePanEnd,
+            child: CadCanvas(
             state: _st,
             scene: scene,
             controller: _transform,
@@ -2312,6 +2612,7 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
                     ],
                   )
                 : null,
+            ),
           ),
         );
       },
@@ -2320,8 +2621,7 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
     final centerColumn = Column(
       children: [
         Expanded(child: canvas),
-        CadLiveCalcStrip(
-            strings: s, live: _live, roomName: _activeRoom?.name),
+        CadLiveCalcStrip(strings: s, live: _live, roomName: _activeRoom?.name),
         if (_validation != null || _route != null)
           Container(
             constraints: const BoxConstraints(maxHeight: 240),
@@ -2398,10 +2698,20 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
       ],
     );
 
-    return Scaffold(
+    return Focus(
+      focusNode: _editorFocusNode,
+      autofocus: true,
+      onKeyEvent: _handleKeyEvent,
+      child: Scaffold(
       appBar: AppBar(
         title: Text(_st.plan.name),
         actions: [
+          IconButton(
+            key: const Key("cad_shortcuts_btn"),
+            icon: const Icon(Icons.keyboard_outlined),
+            tooltip: s.t("cad_shortcuts"),
+            onPressed: () => _showShortcutsDialog(s),
+          ),
           IconButton(
             icon: const Icon(Icons.picture_as_pdf),
             tooltip: s.t("drawing_export_pdf"),
@@ -2450,10 +2760,7 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
             onToggleIsolux: () => setState(() => _isolux = !_isolux),
             onTogglePrintFrame: () =>
                 setState(() => _printFrame = !_printFrame),
-            onZoomFit: () {
-              final size = _canvasSize;
-              if (size != null) cadZoomFit(_transform, scene, size);
-            },
+            onZoomFit: _zoomFit,
             onOpen3d: () => _open3d(s),
           ),
           if (_tool == CadTool.placeLuminaire)
@@ -2513,11 +2820,12 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
             child: LayoutBuilder(
               builder: (ctx, constraints) {
                 final width = constraints.maxWidth;
-                if (width >= 900) {
+                if (Responsive.isWideWidth(width)) {
                   return Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       SizedBox(
+                        key: const Key("cad_left_pane"),
                         width: 250,
                         child: Container(
                           decoration: BoxDecoration(
@@ -2529,6 +2837,7 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
                       ),
                       Expanded(child: centerColumn),
                       SizedBox(
+                        key: const Key("cad_inspector_pane"),
                         width: 280,
                         child: Container(
                           decoration: BoxDecoration(
@@ -2541,7 +2850,7 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
                     ],
                   );
                 }
-                if (width >= 600) {
+                if (Responsive.isMediumWidth(width)) {
                   return Stack(
                     children: [
                       Positioned.fill(child: centerColumn),
@@ -2652,7 +2961,7 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
               snap: _snap,
               snapEnabled: _snapEnabled,
               gridM: _gridM,
-              zoomScale: _transform.value.getMaxScaleOnAxis(),
+              zoomScale: cadScaleOf(_transform.value),
               activeLayerId: _activeLayer,
               objectCount: _st.objectCount,
               hintKey: _hintKey,
@@ -2660,6 +2969,7 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
             ),
           ),
         ],
+      ),
       ),
     );
   }

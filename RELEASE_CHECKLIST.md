@@ -1,4 +1,4 @@
-# Release Checklist — Electro Engineer 1.1.0
+# Release Checklist — Electro Engineer 1.1.1
 
 Phase 12 launch prep; versions refreshed at Phase 14 (Drawing
 Studio Pro). Everything code-side is done; the steps
@@ -7,7 +7,7 @@ store account, licensed-table sign-offs). Work top to bottom.
 
 ## 0. Version scheme (documented, Phase 12)
 
-- **App version** (`mobile/pubspec.yaml`): `1.1.0+2` — semver
+- **App version** (`mobile/pubspec.yaml`): `1.1.1+3` — semver
   `MAJOR.MINOR.PATCH` + build number. Bump PATCH for fixes,
   MINOR for features; increment `+N` on every store upload.
 - **Engine version** (`calculation_engine/result.py`
