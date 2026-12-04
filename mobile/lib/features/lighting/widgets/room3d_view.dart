@@ -16,11 +16,102 @@ class Room3DQuad {
   final Color color;
   final double depth;
 
+  /// Face tag: "" for false-colour cells/bands, "floor", "ceiling" or
+  /// "wall:<name>" for realistic-mode faces (Phase 14).
+  final String kind;
+
   const Room3DQuad({
     required this.points,
     required this.color,
     required this.depth,
+    this.kind = "",
   });
+}
+
+/// Rendering mode of the 3D room view (Phase 14).
+enum Room3DMode {
+  /// False-colour lux cells/bands on the shared [luxColor] scale.
+  falseColour,
+
+  /// Solid materials shaded by face mean illuminance (Lambert-style
+  /// approximation, see [shadingFactor3d]) with luminaire glow sprites.
+  realistic,
+}
+
+/// Section cut height in metres for the section view (Phase 14).
+const double room3dSectionHeightM = 1.2;
+
+/// Realistic-mode material base colours (Phase 14): warm-grey floor,
+/// warm off-white walls, light-grey ceiling.
+const Color room3dFloorBase = Color(0xFFA79B8A);
+const Color room3dWallBase = Color(0xFFF3EEE3);
+const Color room3dCeilingBase = Color(0xFFD9D9D9);
+
+/// Lambert-style brightness factor for a face mean illuminance:
+/// 0 lx -> 0.25, 1000 lx (and above) -> 1.0, linear between.
+double shadingFactor3d(double lux) {
+  if (!lux.isFinite || lux <= 0) return 0.25;
+  return 0.25 + 0.75 * (lux / 1000).clamp(0.0, 1.0).toDouble();
+}
+
+/// [base] darkened by [shadingFactor3d] of [lux] (Phase 14).
+Color shadedColor3d(Color base, double lux) =>
+    Color.lerp(const Color(0xFF0D0D0D), base, shadingFactor3d(lux))!;
+
+/// Mean of a lux grid; 0 for an empty grid.
+double meanLux3d(List<List<double>> grid) {
+  var sum = 0.0;
+  var count = 0;
+  for (final row in grid) {
+    for (final v in row) {
+      if (v.isFinite) {
+        sum += v;
+        count++;
+      }
+    }
+  }
+  return count == 0 ? 0 : sum / count;
+}
+
+/// Mean vertical illuminance of a [wallLuxGrid3d] grid; [fallback] when
+/// the grid is missing or empty.
+double wallMeanLux3d(
+  List<List<(double, double, double)>>? grid, {
+  double fallback = 0,
+}) {
+  if (grid == null || grid.isEmpty) return fallback;
+  var sum = 0.0;
+  var count = 0;
+  for (final row in grid) {
+    for (final cell in row) {
+      if (cell.$3.isFinite) {
+        sum += cell.$3;
+        count++;
+      }
+    }
+  }
+  return count == 0 ? fallback : sum / count;
+}
+
+/// Glow sprite radius in px for a luminaire flux, clamped 6..28 px.
+double glowRadiusPx3d(double lumens) {
+  if (!lumens.isFinite || lumens <= 0) return 6;
+  return (lumens / 200).clamp(6.0, 28.0).toDouble();
+}
+
+/// Glow tint for a correlated colour temperature: warm amber at
+/// 2700 K grading to cool blue-white at 6500 K.
+Color cctTint3d(double cctK) {
+  if (!cctK.isFinite || cctK <= 0) return const Color(0xFFFFE0B2);
+  final t = ((cctK - 2700) / (6500 - 2700)).clamp(0.0, 1.0).toDouble();
+  return Color.lerp(const Color(0xFFFFA726), const Color(0xFF90CAF9), t)!;
+}
+
+/// Wall height actually drawn: the section view clips walls at
+/// [room3dSectionHeightM].
+double effectiveWallHeight3d(double wallHeightM, bool section) {
+  final h = wallHeightM.isFinite ? max(wallHeightM, 0.0) : 0.0;
+  return section ? min(h, room3dSectionHeightM) : h;
 }
 
 /// Project a room point to view coordinates (metres, y down on screen)
@@ -117,8 +208,7 @@ List<List<(double, double, double)>> wallLuxGrid3d({
     [for (final i in idxX) outcome.gridX[i]],
     [for (final j in idxY) outcome.gridY[j]],
     [
-      for (final j in idxY)
-        [for (final i in idxX) outcome.grid[j][i]]
+      for (final j in idxY) [for (final i in idxX) outcome.grid[j][i]]
     ],
   );
 }
@@ -136,10 +226,34 @@ List<List<(double, double, double)>> wallLuxGrid3d({
   return (mn, mx);
 }
 
+double _quadDepth3d(
+  List<(double, double, double)> pts, {
+  required double lengthM,
+  required double widthM,
+  required double ceilingM,
+  required double azimuthDeg,
+  required double elevationDeg,
+}) {
+  var sum = 0.0;
+  for (final (x, y, z) in pts) {
+    sum += projectRoom3d(x, y, z,
+            lengthM: lengthM,
+            widthM: widthM,
+            ceilingM: ceilingM,
+            azimuthDeg: azimuthDeg,
+            elevationDeg: elevationDeg)
+        .$3;
+  }
+  return sum / pts.length;
+}
+
 /// Build the depth-sorted quads (far first) of the 3D room: floor
 /// false-colour cells at the workplane plus vertical-illuminance bands
 /// on the two visible walls. Shared by the in-app painter and the PDF
 /// export so both render the same geometry.
+///
+/// [wallHeightM] (Phase 14) truncates the wall bands at that height;
+/// null keeps the full ceiling height (PDF behaviour unchanged).
 List<Room3DQuad> buildRoom3DQuads({
   required LightingOutcome outcome,
   required Map<String, List<List<(double, double, double)>>> wallGrids,
@@ -149,25 +263,24 @@ List<Room3DQuad> buildRoom3DQuads({
   required double elevationDeg,
   required double minLux,
   required double maxLux,
+  double? wallHeightM,
 }) {
   final length = outcome.lengthM;
   final width = outcome.widthM;
   final margin = outcome.wallMarginM;
+  final wallH = wallHeightM == null
+      ? ceilingM
+      : wallHeightM.clamp(0.0, ceilingM).toDouble();
   final quads = <Room3DQuad>[];
 
-  double depthOf(List<(double, double, double)> pts) {
-    var sum = 0.0;
-    for (final (x, y, z) in pts) {
-      sum += projectRoom3d(x, y, z,
-              lengthM: length,
-              widthM: width,
-              ceilingM: ceilingM,
-              azimuthDeg: azimuthDeg,
-              elevationDeg: elevationDeg)
-          .$3;
-    }
-    return sum / pts.length;
-  }
+  double depthOf(List<(double, double, double)> pts) => _quadDepth3d(
+        pts,
+        lengthM: length,
+        widthM: width,
+        ceilingM: ceilingM,
+        azimuthDeg: azimuthDeg,
+        elevationDeg: elevationDeg,
+      );
 
   // Floor (workplane) cells.
   final (xs, ys, values) = downsampleGrid3d(outcome);
@@ -197,17 +310,17 @@ List<Room3DQuad> buildRoom3DQuads({
     }
   }
 
-  // Visible wall bands.
+  // Visible wall bands, truncated at the wall height (Phase 14).
   for (final wall in visibleWalls3d(azimuthDeg)) {
     final grid = wallGrids[wall];
     if (grid == null || grid.isEmpty) continue;
     final nH = grid.length;
     final nA = grid.first.length;
-    final alongSpan =
-        (wall == "north" || wall == "south") ? length : width;
+    final alongSpan = (wall == "north" || wall == "south") ? length : width;
     for (var j = 0; j < nH; j++) {
       final z0 = j * ceilingM / nH;
-      final z1 = (j + 1) * ceilingM / nH;
+      if (z0 >= wallH - 1e-9) break;
+      final z1 = min((j + 1) * ceilingM / nH, wallH);
       for (var i = 0; i < nA; i++) {
         final a0 = i * alongSpan / nA;
         final a1 = (i + 1) * alongSpan / nA;
@@ -251,12 +364,112 @@ List<Room3DQuad> buildRoom3DQuads({
   return quads;
 }
 
-/// Interactive isometric 3D false-colour room view (Phase 13).
+/// Build the depth-sorted realistic-mode faces (far first, Phase 14):
+/// one solid floor quad shaded by the outcome grid mean, one solid
+/// quad per visible wall shaded by that wall's mean vertical
+/// illuminance (truncated at the effective wall height), and a
+/// translucent light-grey ceiling plane at [ceilingM] — translucent
+/// because the camera orbits above the room, so an opaque ceiling
+/// would hide the interior it roofs.
+List<Room3DQuad> buildRealisticRoom3DQuads({
+  required LightingOutcome outcome,
+  required Map<String, List<List<(double, double, double)>>> wallGrids,
+  required double ceilingM,
+  required double azimuthDeg,
+  required double elevationDeg,
+  double? wallHeightM,
+  bool section = false,
+}) {
+  final length = outcome.lengthM;
+  final width = outcome.widthM;
+  final floorMean = meanLux3d(outcome.grid);
+  final wallH = effectiveWallHeight3d(wallHeightM ?? ceilingM, section)
+      .clamp(0.0, ceilingM)
+      .toDouble();
+  final quads = <Room3DQuad>[];
+
+  double depthOf(List<(double, double, double)> pts) => _quadDepth3d(
+        pts,
+        lengthM: length,
+        widthM: width,
+        ceilingM: ceilingM,
+        azimuthDeg: azimuthDeg,
+        elevationDeg: elevationDeg,
+      );
+
+  void addQuad(List<(double, double, double)> pts, Color color, String kind) {
+    quads.add(
+        Room3DQuad(points: pts, color: color, depth: depthOf(pts), kind: kind));
+  }
+
+  // Floor (z = 0), shaded by the workplane grid mean.
+  addQuad(
+    [(0, 0, 0), (length, 0, 0), (length, width, 0), (0, width, 0)],
+    shadedColor3d(room3dFloorBase, floorMean),
+    "floor",
+  );
+
+  // Visible walls, each shaded by its own mean vertical illuminance.
+  if (wallH > 0) {
+    for (final wall in visibleWalls3d(azimuthDeg)) {
+      final mean = wallMeanLux3d(wallGrids[wall], fallback: floorMean);
+      final pts = switch (wall) {
+        "north" => <(double, double, double)>[
+            (0, width, 0),
+            (length, width, 0),
+            (length, width, wallH),
+            (0, width, wallH),
+          ],
+        "south" => <(double, double, double)>[
+            (length, 0, 0),
+            (0, 0, 0),
+            (0, 0, wallH),
+            (length, 0, wallH),
+          ],
+        "east" => <(double, double, double)>[
+            (length, width, 0),
+            (length, 0, 0),
+            (length, 0, wallH),
+            (length, width, wallH),
+          ],
+        _ => <(double, double, double)>[
+            (0, 0, 0),
+            (0, width, 0),
+            (0, width, wallH),
+            (0, 0, wallH),
+          ],
+      };
+      addQuad(pts, shadedColor3d(room3dWallBase, mean), "wall:$wall");
+    }
+  }
+
+  // Ceiling plane (translucent, see doc comment).
+  addQuad(
+    [
+      (0, 0, ceilingM),
+      (length, 0, ceilingM),
+      (length, width, ceilingM),
+      (0, width, ceilingM),
+    ],
+    room3dCeilingBase.withValues(alpha: 0.22),
+    "ceiling",
+  );
+
+  quads.sort((a, b) => b.depth.compareTo(a.depth));
+  return quads;
+}
+
+/// Interactive 3D room view: false-colour (Phase 13) and realistic
+/// shaded mode with orbit controls (Phase 14).
 ///
-/// Drag rotates azimuth/elevation (elevation clamped 15..75 deg),
-/// pinch/scroll zooms. The floor grid is capped at 40x40 cells; the
-/// two back walls show coarse vertical-illuminance bands from
-/// [wallIlluminanceDirect]; luminaires are marked at the ceiling.
+/// Drag orbits azimuth/elevation (elevation clamped 5..85 deg), pinch
+/// zooms, two-finger drag pans. Viewpoint buttons jump to Top / Front
+/// / Corner. The wall-height slider truncates the walls in both
+/// modes; the section toggle clips them at 1.2 m with a section edge
+/// line. The floor grid is capped at 40x40 cells; the two back walls
+/// use coarse vertical-illuminance data from [wallIlluminanceDirect];
+/// luminaires sit at the ceiling (markers in false-colour mode, glow
+/// sprites in realistic mode).
 class Room3DView extends StatefulWidget {
   final LightingOutcome outcome;
   final Luminaire luminaire;
@@ -267,6 +480,14 @@ class Room3DView extends StatefulWidget {
   final double initialAzimuth;
   final double initialElevation;
   final double height;
+
+  /// Mode shown first; the toggle switches it at runtime (Phase 14).
+  final Room3DMode initialMode;
+
+  /// Show the mode toggle, viewpoint buttons, wall-height slider and
+  /// section switch (Phase 14). Gestures and reset stay available
+  /// either way.
+  final bool showControls;
 
   const Room3DView({
     super.key,
@@ -279,6 +500,8 @@ class Room3DView extends StatefulWidget {
     this.initialAzimuth = 35,
     this.initialElevation = 35,
     this.height = 340,
+    this.initialMode = Room3DMode.falseColour,
+    this.showControls = true,
   });
 
   @override
@@ -288,6 +511,10 @@ class Room3DView extends StatefulWidget {
 class _Room3DViewState extends State<Room3DView> {
   late double _azimuth;
   late double _elevation;
+  late Room3DMode _mode;
+  late double _wallHeight;
+  bool _section = false;
+  Offset _pan = Offset.zero;
   double _zoom = 1;
   double _baseZoom = 1;
   Map<String, List<List<(double, double, double)>>> _wallGrids = const {};
@@ -297,13 +524,20 @@ class _Room3DViewState extends State<Room3DView> {
   void initState() {
     super.initState();
     _azimuth = widget.initialAzimuth;
-    _elevation = widget.initialElevation.clamp(15, 75).toDouble();
+    _elevation = widget.initialElevation.clamp(5, 85).toDouble();
+    _mode = widget.initialMode;
+    _wallHeight = widget.ceilingM;
     _refreshWalls();
   }
 
   @override
   void didUpdateWidget(Room3DView old) {
     super.didUpdateWidget(old);
+    if (old.ceilingM != widget.ceilingM) {
+      _wallHeight = _wallHeight
+          .clamp(min(0.4, widget.ceilingM), widget.ceilingM)
+          .toDouble();
+    }
     _refreshWalls();
   }
 
@@ -329,8 +563,14 @@ class _Room3DViewState extends State<Room3DView> {
 
   void _reset() => setState(() {
         _azimuth = widget.initialAzimuth;
-        _elevation = widget.initialElevation.clamp(15, 75).toDouble();
+        _elevation = widget.initialElevation.clamp(5, 85).toDouble();
         _zoom = 1;
+        _pan = Offset.zero;
+      });
+
+  void _viewpoint(double azimuth, double elevation) => setState(() {
+        _azimuth = azimuth;
+        _elevation = elevation.clamp(5, 85).toDouble();
       });
 
   @override
@@ -339,6 +579,8 @@ class _Room3DViewState extends State<Room3DView> {
     final theme = Theme.of(context);
     final palette = VisualPalette.of(context);
     final (mn, mx) = gridMinMax3d(widget.outcome.grid);
+    final sliderMax = max(widget.ceilingM, 0.41);
+    final sliderValue = _wallHeight.clamp(0.4, sliderMax).toDouble();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -357,18 +599,119 @@ class _Room3DViewState extends State<Room3DView> {
             ),
           ],
         ),
+        // Slider/Switch need a Material ancestor; host screens may be
+        // built with material_ui, whose Material does not satisfy
+        // flutter/material lookups, so provide one here.
+        if (widget.showControls)
+          Material(
+            type: MaterialType.transparency,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SegmentedButton<Room3DMode>(
+                  key: const Key("room3d_mode_toggle"),
+                  showSelectedIcon: false,
+                  segments: [
+                    ButtonSegment(
+                      value: Room3DMode.falseColour,
+                      label: Text(
+                        s.t("view3d_false_colour"),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    ButtonSegment(
+                      value: Room3DMode.realistic,
+                      label: Text(
+                        s.t("view3d_realistic"),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                  selected: {_mode},
+                  onSelectionChanged: (sel) =>
+                      setState(() => _mode = sel.first),
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    OutlinedButton(
+                      key: const Key("room3d_view_top"),
+                      onPressed: () => _viewpoint(0, 85),
+                      child: Text(s.t("view3d_top")),
+                    ),
+                    OutlinedButton(
+                      key: const Key("room3d_view_front"),
+                      onPressed: () => _viewpoint(0, 8),
+                      child: Text(s.t("view3d_front")),
+                    ),
+                    OutlinedButton(
+                      key: const Key("room3d_view_corner"),
+                      onPressed: () => _viewpoint(45, 35),
+                      child: Text(s.t("view3d_corner")),
+                    ),
+                  ],
+                ),
+                Row(
+                  children: [
+                    Text(s.t("view3d_wall_height"),
+                        style: theme.textTheme.bodySmall),
+                    Expanded(
+                      child: Slider(
+                        key: const Key("room3d_wall_slider"),
+                        min: 0.4,
+                        max: sliderMax,
+                        value: sliderValue,
+                        onChanged: (v) => setState(() => _wallHeight = v),
+                      ),
+                    ),
+                    SizedBox(
+                      width: 52,
+                      child: Text(
+                        "${_wallHeight.toStringAsFixed(1)} m",
+                        style: theme.textTheme.bodySmall,
+                        textAlign: TextAlign.end,
+                      ),
+                    ),
+                  ],
+                ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(s.t("view3d_section"),
+                          style: theme.textTheme.bodySmall),
+                    ),
+                    Switch(
+                      key: const Key("room3d_section_switch"),
+                      value: _section,
+                      onChanged: (v) => setState(() => _section = v),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
         RepaintBoundary(
           child: GestureDetector(
             onScaleStart: (_) => _baseZoom = _zoom,
             onScaleUpdate: (details) {
               setState(() {
-                _azimuth = (_azimuth + details.focalPointDelta.dx * 0.45) % 360;
-                _elevation =
-                    (_elevation - details.focalPointDelta.dy * 0.35)
-                        .clamp(15, 75)
-                        .toDouble();
-                if (details.scale != 1.0) {
-                  _zoom = (_baseZoom * details.scale).clamp(0.5, 3.0).toDouble();
+                if (details.pointerCount >= 2) {
+                  // Two fingers: pan the focal point, pinch zooms.
+                  _pan += details.focalPointDelta;
+                  if (details.scale != 1.0) {
+                    _zoom =
+                        (_baseZoom * details.scale).clamp(0.5, 3.0).toDouble();
+                  }
+                } else {
+                  _azimuth =
+                      (_azimuth + details.focalPointDelta.dx * 0.45) % 360;
+                  _elevation = (_elevation - details.focalPointDelta.dy * 0.35)
+                      .clamp(5, 85)
+                      .toDouble();
                 }
               });
             },
@@ -377,8 +720,10 @@ class _Room3DViewState extends State<Room3DView> {
               child: SizedBox(
                 height: widget.height,
                 child: CustomPaint(
-                  painter: _Room3DPainter(
+                  key: const Key("room3d_canvas"),
+                  painter: Room3DPainter(
                     outcome: widget.outcome,
+                    luminaire: widget.luminaire,
                     wallGrids: _wallGrids,
                     ceilingM: widget.ceilingM,
                     workplaneM: widget.workplaneM,
@@ -388,6 +733,10 @@ class _Room3DViewState extends State<Room3DView> {
                     minLux: mn,
                     maxLux: mx,
                     palette: palette,
+                    mode: _mode,
+                    wallHeightM: _wallHeight,
+                    section: _section,
+                    pan: _pan,
                   ),
                   size: Size.infinite,
                 ),
@@ -396,40 +745,71 @@ class _Room3DViewState extends State<Room3DView> {
           ),
         ),
         const SizedBox(height: 6),
-        Row(
-          children: [
-            Text("${mn.toStringAsFixed(0)} lx",
-                style: theme.textTheme.bodySmall),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Container(
-                height: 10,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(5),
-                  gradient: LinearGradient(
-                    colors: [
-                      for (var i = 0; i <= 10; i++)
-                        luxColor(mn + (mx - mn) * i / 10, mn, mx)
-                    ],
+        if (_mode == Room3DMode.falseColour) ...[
+          Row(
+            children: [
+              Text("${mn.toStringAsFixed(0)} lx",
+                  style: theme.textTheme.bodySmall),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Container(
+                  height: 10,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(5),
+                    gradient: LinearGradient(
+                      colors: [
+                        for (var i = 0; i <= 10; i++)
+                          luxColor(mn + (mx - mn) * i / 10, mn, mx)
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
-            const SizedBox(width: 6),
-            Text("${mx.toStringAsFixed(0)} lx",
-                style: theme.textTheme.bodySmall),
-          ],
-        ),
-        const SizedBox(height: 4),
-        Text(s.t("room3d_walls_note"), style: theme.textTheme.bodySmall),
-        Text(s.t("room3d_workplane_note"), style: theme.textTheme.bodySmall),
+              const SizedBox(width: 6),
+              Text("${mx.toStringAsFixed(0)} lx",
+                  style: theme.textTheme.bodySmall),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(s.t("room3d_walls_note"), style: theme.textTheme.bodySmall),
+          Text(s.t("room3d_workplane_note"), style: theme.textTheme.bodySmall),
+        ] else ...[
+          Row(
+            children: [
+              Text("0 lx", style: theme.textTheme.bodySmall),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Container(
+                  height: 10,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(5),
+                    gradient: LinearGradient(
+                      colors: [
+                        shadedColor3d(room3dFloorBase, 0),
+                        shadedColor3d(room3dFloorBase, 1000),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text("1000 lx", style: theme.textTheme.bodySmall),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(s.t("view3d_orbit_hint"), style: theme.textTheme.bodySmall),
+        ],
       ],
     );
   }
 }
 
-class _Room3DPainter extends CustomPainter {
+/// Painter for [Room3DView]: false-colour cells/bands or realistic
+/// shaded faces with glow sprites (Phase 14). Public so tests can
+/// assert the parameters that reach the canvas.
+class Room3DPainter extends CustomPainter {
   final LightingOutcome outcome;
+  final Luminaire luminaire;
   final Map<String, List<List<(double, double, double)>>> wallGrids;
   final double ceilingM;
   final double workplaneM;
@@ -439,10 +819,19 @@ class _Room3DPainter extends CustomPainter {
   final double minLux;
   final double maxLux;
   final VisualPalette palette;
+  final Room3DMode mode;
+
+  /// Wall truncation height in metres; null = full ceiling height.
+  final double? wallHeightM;
+  final bool section;
+
+  /// Two-finger pan offset applied to the projection origin.
+  final Offset pan;
   final VisualTextPainter _text = VisualTextPainter();
 
-  _Room3DPainter({
+  Room3DPainter({
     required this.outcome,
+    required this.luminaire,
     required this.wallGrids,
     required this.ceilingM,
     required this.workplaneM,
@@ -452,29 +841,37 @@ class _Room3DPainter extends CustomPainter {
     required this.minLux,
     required this.maxLux,
     required this.palette,
+    this.mode = Room3DMode.falseColour,
+    this.wallHeightM,
+    this.section = false,
+    this.pan = Offset.zero,
   });
 
-  @override
-  void paint(Canvas canvas, Size size) {
+  /// Wall height after the section clip, clamped to the ceiling.
+  double get effectiveWallHeightM =>
+      effectiveWallHeight3d(wallHeightM ?? ceilingM, section)
+          .clamp(0.0, ceilingM)
+          .toDouble();
+
+  (double, double, double) _proj(double x, double y, double z) =>
+      projectRoom3d(x, y, z,
+          lengthM: outcome.lengthM,
+          widthM: outcome.widthM,
+          ceilingM: ceilingM,
+          azimuthDeg: azimuth,
+          elevationDeg: elevation);
+
+  /// Fit transform for [size]: px-per-metre scale and the screen
+  /// origin of the projected room centre, pan included.
+  (double, Offset) fitFor(Size size) {
     final length = outcome.lengthM;
     final width = outcome.widthM;
-    if (length <= 0 || width <= 0 || ceilingM <= 0) return;
-
-    (double, double, double) proj(double x, double y, double z) =>
-        projectRoom3d(x, y, z,
-            lengthM: length,
-            widthM: width,
-            ceilingM: ceilingM,
-            azimuthDeg: azimuth,
-            elevationDeg: elevation);
-
-    // Fit: project the 8 room corners.
     var minX = double.infinity, maxX = double.negativeInfinity;
     var minY = double.infinity, maxY = double.negativeInfinity;
     for (final x in [0.0, length]) {
       for (final y in [0.0, width]) {
         for (final z in [0.0, ceilingM]) {
-          final (sx, sy, _) = proj(x, y, z);
+          final (sx, sy, _) = _proj(x, y, z);
           minX = min(minX, sx);
           maxX = max(maxX, sx);
           minY = min(minY, sy);
@@ -485,11 +882,28 @@ class _Room3DPainter extends CustomPainter {
     final spanX = max(maxX - minX, 0.01);
     final spanY = max(maxY - minY, 0.01);
     final scale = min(size.width / spanX, size.height / spanY) * 0.9 * zoom;
-    final cx = size.width / 2 - (minX + maxX) / 2 * scale;
-    final cy = size.height / 2 - (minY + maxY) / 2 * scale;
+    final cx = size.width / 2 - (minX + maxX) / 2 * scale + pan.dx;
+    final cy = size.height / 2 - (minY + maxY) / 2 * scale + pan.dy;
+    return (scale, Offset(cx, cy));
+  }
+
+  /// Screen position of a room point under [fitFor] (test hook).
+  Offset projectPoint(Size size, double x, double y, double z) {
+    final (scale, origin) = fitFor(size);
+    final (sx, sy, _) = _proj(x, y, z);
+    return Offset(origin.dx + sx * scale, origin.dy + sy * scale);
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final length = outcome.lengthM;
+    final width = outcome.widthM;
+    if (length <= 0 || width <= 0 || ceilingM <= 0) return;
+
+    final (scale, origin) = fitFor(size);
     Offset at(double x, double y, double z) {
-      final (sx, sy, _) = proj(x, y, z);
-      return Offset(cx + sx * scale, cy + sy * scale);
+      final (sx, sy, _) = _proj(x, y, z);
+      return Offset(origin.dx + sx * scale, origin.dy + sy * scale);
     }
 
     Path pathOf(List<(double, double, double)> pts) {
@@ -506,71 +920,36 @@ class _Room3DPainter extends CustomPainter {
       return path;
     }
 
-    // Floor base (z=0) under the workplane cells.
-    final basePath = pathOf([
-      (0, 0, 0),
-      (length, 0, 0),
-      (length, width, 0),
-      (0, width, 0),
-    ]);
-    canvas.drawPath(
-        basePath, Paint()..color = palette.surfaceMuted.withValues(alpha: 0.5));
-
-    // False-colour quads + luminaire markers, far first.
-    final quads = buildRoom3DQuads(
-      outcome: outcome,
-      wallGrids: wallGrids,
-      ceilingM: ceilingM,
-      workplaneM: workplaneM,
-      azimuthDeg: azimuth,
-      elevationDeg: elevation,
-      minLux: minLux,
-      maxLux: maxLux,
-    );
-    final markerDepths = <(double, Offset, Offset)>[
-      for (final (x, y) in outcome.positions)
-        (proj(x, y, ceilingM).$3, at(x, y, ceilingM), at(x, y, workplaneM))
-    ]..sort((a, b) => b.$1.compareTo(a.$1));
-
     final fill = Paint()..style = PaintingStyle.fill;
     final edge = Paint()
       ..color = palette.outline.withValues(alpha: 0.25)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 0.5;
-    var mi = 0;
-    void drawMarker((double, Offset, Offset) m) {
-      canvas.drawLine(
-        m.$2,
-        m.$3,
-        Paint()
-          ..color = palette.outline.withValues(alpha: 0.35)
-          ..strokeWidth = 1,
-      );
-      canvas.drawCircle(m.$2, 6, Paint()..color = Colors.white);
-      canvas.drawCircle(
-        m.$2,
-        6,
-        Paint()
-          ..color = Colors.black87
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.4,
-      );
-      canvas.drawCircle(m.$2, 2.2, Paint()..color = palette.lightGlow);
+
+    if (mode == Room3DMode.falseColour) {
+      _paintFalseColour(canvas, at, pathOf, fill, edge);
+    } else {
+      _paintRealistic(canvas, at, pathOf, fill, edge);
     }
 
-    for (final quad in quads) {
-      while (mi < markerDepths.length && markerDepths[mi].$1 >= quad.depth) {
-        drawMarker(markerDepths[mi]);
-        mi++;
+    // Section edge line along the cut (both modes, Phase 14).
+    if (section) {
+      final h = effectiveWallHeightM;
+      final cut = Paint()
+        ..color = palette.primary
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.2;
+      for (final wall in visibleWalls3d(azimuth)) {
+        final (a, b) = switch (wall) {
+          "north" => (at(0, width, h), at(length, width, h)),
+          "south" => (at(0, 0, h), at(length, 0, h)),
+          "east" => (at(length, 0, h), at(length, width, h)),
+          _ => (at(0, 0, h), at(0, width, h)),
+        };
+        canvas.drawLine(a, b, cut);
+        canvas.drawCircle(a, 2, fill..color = palette.primary);
+        canvas.drawCircle(b, 2, fill);
       }
-      final path = pathOf(quad.points);
-      fill.color = quad.color;
-      canvas.drawPath(path, fill);
-      canvas.drawPath(path, edge);
-    }
-    while (mi < markerDepths.length) {
-      drawMarker(markerDepths[mi]);
-      mi++;
     }
 
     // Room edges: verticals + ceiling outline + floor outline.
@@ -590,7 +969,8 @@ class _Room3DPainter extends CustomPainter {
     for (var i = 0; i < 4; i++) {
       final a = corners[i];
       final b = corners[(i + 1) % 4];
-      canvas.drawLine(at(a.$1, a.$2, ceilingM), at(b.$1, b.$2, ceilingM), frame);
+      canvas.drawLine(
+          at(a.$1, a.$2, ceilingM), at(b.$1, b.$2, ceilingM), frame);
       canvas.drawLine(at(a.$1, a.$2, 0), at(b.$1, b.$2, 0), frame);
     }
 
@@ -603,17 +983,15 @@ class _Room3DPainter extends CustomPainter {
     }
 
     double edgeDepth(double x1, double y1, double x2, double y2, double z) =>
-        (proj(x1, y1, z).$3 + proj(x2, y2, z).$3) / 2;
+        (_proj(x1, y1, z).$3 + _proj(x2, y2, z).$3) / 2;
     final southD = edgeDepth(0, 0, length, 0, 0);
     final northD = edgeDepth(0, width, length, width, 0);
     final westD = edgeDepth(0, 0, 0, width, 0);
     final eastD = edgeDepth(length, 0, length, width, 0);
-    final lenMid = southD <= northD
-        ? at(length / 2, 0, 0)
-        : at(length / 2, width, 0);
-    final widMid = westD <= eastD
-        ? at(0, width / 2, 0)
-        : at(length, width / 2, 0);
+    final lenMid =
+        southD <= northD ? at(length / 2, 0, 0) : at(length / 2, width, 0);
+    final widMid =
+        westD <= eastD ? at(0, width / 2, 0) : at(length, width / 2, 0);
     _text.draw(
       canvas,
       "${length.toStringAsFixed(1)} m",
@@ -636,7 +1014,7 @@ class _Room3DPainter extends CustomPainter {
     var bestCorner = corners.first;
     var bestDepth = double.infinity;
     for (final (x, y) in corners) {
-      final d = proj(x, y, 0).$3;
+      final d = _proj(x, y, 0).$3;
       if (d < bestDepth) {
         bestDepth = d;
         bestCorner = (x, y);
@@ -653,9 +1031,167 @@ class _Room3DPainter extends CustomPainter {
     );
   }
 
+  /// Phase 13 false-colour rendering (unchanged at default settings).
+  void _paintFalseColour(
+    Canvas canvas,
+    Offset Function(double, double, double) at,
+    Path Function(List<(double, double, double)>) pathOf,
+    Paint fill,
+    Paint edge,
+  ) {
+    final length = outcome.lengthM;
+    final width = outcome.widthM;
+
+    // Floor base (z=0) under the workplane cells.
+    final basePath = pathOf([
+      (0, 0, 0),
+      (length, 0, 0),
+      (length, width, 0),
+      (0, width, 0),
+    ]);
+    canvas.drawPath(
+        basePath, Paint()..color = palette.surfaceMuted.withValues(alpha: 0.5));
+
+    // False-colour quads + luminaire markers, far first.
+    final quads = buildRoom3DQuads(
+      outcome: outcome,
+      wallGrids: wallGrids,
+      ceilingM: ceilingM,
+      workplaneM: workplaneM,
+      azimuthDeg: azimuth,
+      elevationDeg: elevation,
+      minLux: minLux,
+      maxLux: maxLux,
+      wallHeightM: effectiveWallHeightM,
+    );
+    final markerDepths = <(double, Offset, Offset)>[
+      for (final (x, y) in outcome.positions)
+        (_proj(x, y, ceilingM).$3, at(x, y, ceilingM), at(x, y, workplaneM))
+    ]..sort((a, b) => b.$1.compareTo(a.$1));
+
+    final dropLine = Paint()
+      ..color = palette.outline.withValues(alpha: 0.35)
+      ..strokeWidth = 1;
+    final markerFill = Paint()..color = Colors.white;
+    final markerStroke = Paint()
+      ..color = Colors.black87
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.4;
+    final markerDot = Paint()..color = palette.lightGlow;
+    var mi = 0;
+    void drawMarker((double, Offset, Offset) m) {
+      canvas.drawLine(m.$2, m.$3, dropLine);
+      canvas.drawCircle(m.$2, 6, markerFill);
+      canvas.drawCircle(m.$2, 6, markerStroke);
+      canvas.drawCircle(m.$2, 2.2, markerDot);
+    }
+
+    for (final quad in quads) {
+      while (mi < markerDepths.length && markerDepths[mi].$1 >= quad.depth) {
+        drawMarker(markerDepths[mi]);
+        mi++;
+      }
+      final path = pathOf(quad.points);
+      fill.color = quad.color;
+      canvas.drawPath(path, fill);
+      canvas.drawPath(path, edge);
+    }
+    while (mi < markerDepths.length) {
+      drawMarker(markerDepths[mi]);
+      mi++;
+    }
+  }
+
+  /// Phase 14 realistic rendering: shaded solid faces, faint workplane
+  /// grid, luminaire glow sprites. Paint objects are created once per
+  /// paint pass and reused across faces/sprites.
+  void _paintRealistic(
+    Canvas canvas,
+    Offset Function(double, double, double) at,
+    Path Function(List<(double, double, double)>) pathOf,
+    Paint fill,
+    Paint edge,
+  ) {
+    final length = outcome.lengthM;
+    final width = outcome.widthM;
+
+    final quads = buildRealisticRoom3DQuads(
+      outcome: outcome,
+      wallGrids: wallGrids,
+      ceilingM: ceilingM,
+      azimuthDeg: azimuth,
+      elevationDeg: elevation,
+      wallHeightM: wallHeightM,
+      section: section,
+    );
+    for (final quad in quads) {
+      final path = pathOf(quad.points);
+      fill.color = quad.color;
+      canvas.drawPath(path, fill);
+      if (quad.kind != "ceiling") canvas.drawPath(path, edge);
+    }
+
+    // Subtle workplane grid lines at the workplane height.
+    final (xs, ys, _) = downsampleGrid3d(outcome);
+    final gridPaint = Paint()
+      ..color = palette.outline.withValues(alpha: 0.18)
+      ..strokeWidth = 0.7;
+    for (final x in xs) {
+      canvas.drawLine(
+          at(x, 0, workplaneM), at(x, width, workplaneM), gridPaint);
+    }
+    for (final y in ys) {
+      canvas.drawLine(
+          at(0, y, workplaneM), at(length, y, workplaneM), gridPaint);
+    }
+    final wpEdge = Paint()
+      ..color = palette.outline.withValues(alpha: 0.35)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    canvas.drawPath(
+      pathOf([
+        (0, 0, workplaneM),
+        (length, 0, workplaneM),
+        (length, width, workplaneM),
+        (0, width, workplaneM),
+      ]),
+      wpEdge,
+    );
+
+    // Luminaire glow sprites at the ceiling, far first.
+    final tint = cctTint3d(luminaire.cctK);
+    final radius = glowRadiusPx3d(luminaire.lumens);
+    final glowPaint = Paint()..style = PaintingStyle.fill;
+    final bodyFill = Paint()..color = Colors.white;
+    final bodyStroke = Paint()
+      ..color = Colors.black87
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2;
+    final bodyDot = Paint()..color = tint;
+    final dropLine = Paint()
+      ..color = palette.outline.withValues(alpha: 0.2)
+      ..strokeWidth = 1;
+    final sprites = <(double, Offset, Offset)>[
+      for (final (x, y) in outcome.positions)
+        (_proj(x, y, ceilingM).$3, at(x, y, ceilingM), at(x, y, workplaneM))
+    ]..sort((a, b) => b.$1.compareTo(a.$1));
+    for (final sprite in sprites) {
+      final center = sprite.$2;
+      canvas.drawLine(center, sprite.$3, dropLine);
+      glowPaint.shader = RadialGradient(
+        colors: [tint.withValues(alpha: 0.85), tint.withValues(alpha: 0)],
+      ).createShader(Rect.fromCircle(center: center, radius: radius));
+      canvas.drawCircle(center, radius, glowPaint);
+      canvas.drawCircle(center, 3.2, bodyFill);
+      canvas.drawCircle(center, 3.2, bodyStroke);
+      canvas.drawCircle(center, 1.4, bodyDot);
+    }
+  }
+
   @override
-  bool shouldRepaint(_Room3DPainter old) =>
+  bool shouldRepaint(Room3DPainter old) =>
       old.outcome != outcome ||
+      old.luminaire != luminaire ||
       old.wallGrids != wallGrids ||
       old.ceilingM != ceilingM ||
       old.workplaneM != workplaneM ||
@@ -664,5 +1200,9 @@ class _Room3DPainter extends CustomPainter {
       old.zoom != zoom ||
       old.minLux != minLux ||
       old.maxLux != maxLux ||
-      old.palette != palette;
+      old.palette != palette ||
+      old.mode != mode ||
+      old.wallHeightM != wallHeightM ||
+      old.section != section ||
+      old.pan != pan;
 }

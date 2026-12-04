@@ -17,10 +17,16 @@ from fastapi.responses import PlainTextResponse
 
 from calculation_engine import (
     ValidationError,
+    drawing_close_walls,
+    drawing_dimension_value,
     drawing_dxf_import,
     drawing_export,
+    drawing_layer_objects,
+    drawing_room_walls,
     drawing_route_cables,
+    drawing_snap_point,
     drawing_suggest_layout,
+    drawing_transform,
     drawing_validate_plan,
     plan_to_dxf,
     plan_to_svg,
@@ -60,6 +66,42 @@ def drawing_route(payload: DrawingRequest) -> dict[str, Any]:
 def drawing_validate(payload: DrawingRequest) -> dict[str, Any]:
     """Plan validation: coverage, lux, circuit loading, panel checks."""
     return _run(drawing_validate_plan, payload.inputs)
+
+
+@router.post("/snap")
+def drawing_snap(payload: DrawingRequest) -> dict[str, Any]:
+    """Snap a point to CAD geometry (endpoint/midpoint/center/grid)."""
+    return _run(drawing_snap_point, payload.inputs)
+
+
+@router.post("/dimension")
+def drawing_dimension(payload: DrawingRequest) -> dict[str, Any]:
+    """Measured value + display text of one dimension."""
+    return _run(drawing_dimension_value, payload.inputs)
+
+
+@router.post("/close-walls")
+def drawing_close(payload: DrawingRequest) -> dict[str, Any]:
+    """Wall-loop closure test (closed outline, area, perimeter)."""
+    return _run(drawing_close_walls, payload.inputs)
+
+
+@router.post("/room-walls")
+def drawing_walls(payload: DrawingRequest) -> dict[str, Any]:
+    """Generate one wall per room polygon edge."""
+    return _run(drawing_room_walls, payload.inputs)
+
+
+@router.post("/layer-objects")
+def drawing_layer(payload: DrawingRequest) -> dict[str, Any]:
+    """Objects on one plan layer (effective-layer mapping)."""
+    return _run(drawing_layer_objects, payload.inputs)
+
+
+@router.post("/transform")
+def drawing_transform_endpoint(payload: DrawingRequest) -> dict[str, Any]:
+    """CAD point transform: rotate / mirror / rectangular array."""
+    return _run(drawing_transform, payload.inputs)
 
 
 @router.post("/import-dxf")

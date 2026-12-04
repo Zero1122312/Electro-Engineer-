@@ -1,7 +1,8 @@
-/// Drawing Studio mirror (Phase 9) — Dart counterpart of
-/// calculation_engine/drawing.py. Plan model, Manhattan routing,
-/// validation rules and SVG/DXF generation are kept identical so the
-/// shared reference vectors (cases AS-AW in
+/// Drawing Studio mirror (Phase 9, extended by Phase 14 Drawing
+/// Studio Pro) — Dart counterpart of calculation_engine/drawing.py.
+/// Plan model, Manhattan routing, validation rules, CAD calculators
+/// (snap/dimension/walls/layers/transforms) and SVG/DXF generation
+/// are kept identical so the shared reference vectors (cases AS-BZ in
 /// calculation_engine/reference_vectors.json) reproduce in both
 /// engines.
 ///
@@ -32,8 +33,13 @@ const List<String> deviceKinds = [
   "camera",
 ];
 const List<String> dxfLayers = [
+  "A-WALL",
+  "A-DOOR",
+  "A-WINDOW",
   "A-ROOM",
-  "E-LIGHT",
+  "A-DIMS",
+  "A-LABEL",
+  "E-LITE",
   "E-FIRE",
   "E-POWER",
   "E-ELV",
@@ -41,7 +47,7 @@ const List<String> dxfLayers = [
   "E-TEXT",
 ];
 const Map<String, String> kindLayer = {
-  "luminaire": "E-LIGHT",
+  "luminaire": "E-LITE",
   "detector": "E-FIRE",
   "sounder": "E-FIRE",
   "socket": "E-POWER",
@@ -87,8 +93,7 @@ const Map<String, double> _deviceLoadsW = {
 
 double _round2(double x) => (x * 100 + 1e-7).round() / 100;
 double _round3(double x) => (x * 1000 + 1e-7).round() / 1000;
-String _fmt(double v) =>
-    v == v.roundToDouble() ? "${v.toInt()}" : "$v";
+String _fmt(double v) => v == v.roundToDouble() ? "${v.toInt()}" : "$v";
 
 /// Snap a coordinate to the nearest grid multiple (round half up).
 double snapToGrid(double value, double gridM) {
@@ -105,23 +110,51 @@ class PlanOpening {
   final double offsetM;
   final double widthM;
   final String kind;
+
+  /// Door hinge side along the opening span (Phase 14): "start" or "end".
+  final String hinge;
+
+  /// Door swing angle in degrees, 0..180 (Phase 14).
+  final double swingDeg;
   const PlanOpening({
     this.wall = "south",
     this.offsetM = 0,
     this.widthM = 0.9,
     this.kind = "door",
+    this.hinge = "start",
+    this.swingDeg = 90,
   });
+  PlanOpening copyWith({
+    String? wall,
+    double? offsetM,
+    double? widthM,
+    String? kind,
+    String? hinge,
+    double? swingDeg,
+  }) =>
+      PlanOpening(
+        wall: wall ?? this.wall,
+        offsetM: offsetM ?? this.offsetM,
+        widthM: widthM ?? this.widthM,
+        kind: kind ?? this.kind,
+        hinge: hinge ?? this.hinge,
+        swingDeg: swingDeg ?? this.swingDeg,
+      );
   Map<String, dynamic> toJson() => {
         "wall": wall,
         "offset_m": offsetM,
         "width_m": widthM,
         "kind": kind,
+        "hinge": hinge,
+        "swing_deg": swingDeg,
       };
   factory PlanOpening.fromJson(Map<String, dynamic> j) => PlanOpening(
         wall: "${j["wall"] ?? "south"}",
         offsetM: (j["offset_m"] as num?)?.toDouble() ?? 0,
         widthM: (j["width_m"] as num?)?.toDouble() ?? 0.9,
         kind: "${j["kind"] ?? "door"}",
+        hinge: "${j["hinge"] ?? "start"}",
+        swingDeg: (j["swing_deg"] as num?)?.toDouble() ?? 90,
       );
 }
 
@@ -141,6 +174,9 @@ class PlanRoom {
   final List<(double, double)>? polygon;
   final List<PlanOpening> openings;
 
+  /// Wall thickness for derived walls / window lines (Phase 14).
+  final double wallThicknessM;
+
   const PlanRoom({
     required this.id,
     required this.name,
@@ -156,6 +192,7 @@ class PlanRoom {
     this.wallMarginM = 0.5,
     this.polygon,
     this.openings = const [],
+    this.wallThicknessM = 0.2,
   });
 
   List<(double, double)> get points =>
@@ -180,8 +217,13 @@ class PlanRoom {
     double? lengthM,
     double? widthM,
     double? ceilingHeightM,
+    double? workingPlaneHeightM,
     String? useType,
     double? targetLux,
+    double? u0Target,
+    double? wallMarginM,
+    List<PlanOpening>? openings,
+    double? wallThicknessM,
   }) =>
       PlanRoom(
         id: id,
@@ -191,13 +233,14 @@ class PlanRoom {
         lengthM: lengthM ?? this.lengthM,
         widthM: widthM ?? this.widthM,
         ceilingHeightM: ceilingHeightM ?? this.ceilingHeightM,
-        workingPlaneHeightM: workingPlaneHeightM,
+        workingPlaneHeightM: workingPlaneHeightM ?? this.workingPlaneHeightM,
         useType: useType ?? this.useType,
         targetLux: targetLux ?? this.targetLux,
-        u0Target: u0Target,
-        wallMarginM: wallMarginM,
+        u0Target: u0Target ?? this.u0Target,
+        wallMarginM: wallMarginM ?? this.wallMarginM,
         polygon: polygon,
-        openings: openings,
+        openings: openings ?? this.openings,
+        wallThicknessM: wallThicknessM ?? this.wallThicknessM,
       );
 
   Map<String, dynamic> toJson() => {
@@ -214,8 +257,11 @@ class PlanRoom {
         "u0_target": u0Target,
         "wall_margin_m": wallMarginM,
         if (polygon != null)
-          "polygon": [for (final p in polygon!) [p.$1, p.$2]],
+          "polygon": [
+            for (final p in polygon!) [p.$1, p.$2]
+          ],
         "openings": openings.map((o) => o.toJson()).toList(),
+        "wall_thickness_m": wallThicknessM,
       };
 
   factory PlanRoom.fromJson(Map<String, dynamic> j) {
@@ -253,8 +299,7 @@ class PlanRoom {
       workingPlaneHeightM:
           (j["working_plane_height_m"] as num?)?.toDouble() ?? 0.75,
       useType: useType,
-      targetLux:
-          (j["target_lux"] as num?)?.toDouble() ?? space?.targetLux,
+      targetLux: (j["target_lux"] as num?)?.toDouble() ?? space?.targetLux,
       u0Target: (j["u0_target"] as num?)?.toDouble() ?? space?.u0Target ?? 0.6,
       wallMarginM: (j["wall_margin_m"] as num?)?.toDouble() ?? 0.5,
       polygon: poly,
@@ -262,6 +307,7 @@ class PlanRoom {
         for (final o in (j["openings"] as List? ?? const []))
           PlanOpening.fromJson(Map<String, dynamic>.from(o as Map))
       ],
+      wallThicknessM: (j["wall_thickness_m"] as num?)?.toDouble() ?? 0.2,
     );
   }
 }
@@ -274,6 +320,12 @@ class PlanPanel {
   final double mountingHeightM;
   final double ikKa;
   final int phases;
+
+  /// Symbol rotation in degrees, CCW positive (Phase 14).
+  final double rotationDeg;
+
+  /// Symbol scale factor, positive (Phase 14).
+  final double scale;
   const PlanPanel({
     required this.id,
     required this.name,
@@ -282,15 +334,29 @@ class PlanPanel {
     this.mountingHeightM = defaultPanelHeightM,
     this.ikKa = defaultPanelIkKa,
     this.phases = 3,
+    this.rotationDeg = 0,
+    this.scale = 1.0,
   });
-  PlanPanel copyWith({double? x, double? y, String? name}) => PlanPanel(
+  PlanPanel copyWith({
+    double? x,
+    double? y,
+    String? name,
+    double? mountingHeightM,
+    double? ikKa,
+    int? phases,
+    double? rotationDeg,
+    double? scale,
+  }) =>
+      PlanPanel(
         id: id,
         name: name ?? this.name,
         x: x ?? this.x,
         y: y ?? this.y,
-        mountingHeightM: mountingHeightM,
-        ikKa: ikKa,
-        phases: phases,
+        mountingHeightM: mountingHeightM ?? this.mountingHeightM,
+        ikKa: ikKa ?? this.ikKa,
+        phases: phases ?? this.phases,
+        rotationDeg: rotationDeg ?? this.rotationDeg,
+        scale: scale ?? this.scale,
       );
   Map<String, dynamic> toJson() => {
         "id": id,
@@ -300,6 +366,8 @@ class PlanPanel {
         "mounting_height_m": mountingHeightM,
         "ik_ka": ikKa,
         "phases": phases,
+        "rotation_deg": rotationDeg,
+        "scale": scale,
       };
   factory PlanPanel.fromJson(Map<String, dynamic> j) => PlanPanel(
         id: "${j["id"] ?? ""}",
@@ -310,6 +378,8 @@ class PlanPanel {
             (j["mounting_height_m"] as num?)?.toDouble() ?? defaultPanelHeightM,
         ikKa: (j["ik_ka"] as num?)?.toDouble() ?? defaultPanelIkKa,
         phases: (j["phases"] as num?)?.toInt() ?? 3,
+        rotationDeg: (j["rotation_deg"] as num?)?.toDouble() ?? 0,
+        scale: (j["scale"] as num?)?.toDouble() ?? 1.0,
       );
 }
 
@@ -381,6 +451,12 @@ class PlanDevice {
   /// Inline luminaire payload (Phase 13): full luminaire JSON incl.
   /// manufacturer photometry, normalised via [Luminaire.fromJson].
   final Luminaire? luminaire;
+
+  /// Symbol rotation in degrees, CCW positive (Phase 14).
+  final double rotationDeg;
+
+  /// Symbol scale factor, positive (Phase 14).
+  final double scale;
   const PlanDevice({
     required this.id,
     required this.kind,
@@ -394,13 +470,21 @@ class PlanDevice {
     this.luminaireId,
     this.detectorType,
     this.luminaire,
+    this.rotationDeg = 0,
+    this.scale = 1.0,
   });
   PlanDevice copyWith(
           {double? x,
           double? y,
           String? circuitId,
           String? roomId,
-          Luminaire? luminaire}) =>
+          Luminaire? luminaire,
+          double? loadW,
+          double? pf,
+          double? mountingHeightM,
+          String? detectorType,
+          double? rotationDeg,
+          double? scale}) =>
       PlanDevice(
         id: id,
         kind: kind,
@@ -408,12 +492,14 @@ class PlanDevice {
         circuitId: circuitId ?? this.circuitId,
         x: x ?? this.x,
         y: y ?? this.y,
-        loadW: loadW,
-        pf: pf,
-        mountingHeightM: mountingHeightM,
+        loadW: loadW ?? this.loadW,
+        pf: pf ?? this.pf,
+        mountingHeightM: mountingHeightM ?? this.mountingHeightM,
         luminaireId: luminaire?.id ?? luminaireId,
-        detectorType: detectorType,
+        detectorType: detectorType ?? this.detectorType,
         luminaire: luminaire ?? this.luminaire,
+        rotationDeg: rotationDeg ?? this.rotationDeg,
+        scale: scale ?? this.scale,
       );
   Map<String, dynamic> toJson() => {
         "id": id,
@@ -425,8 +511,9 @@ class PlanDevice {
         "load_w": loadW,
         "pf": pf,
         "mounting_height_m": mountingHeightM,
-        if (kind == "luminaire")
-          "luminaire_id": luminaire?.id ?? luminaireId,
+        "rotation_deg": rotationDeg,
+        "scale": scale,
+        if (kind == "luminaire") "luminaire_id": luminaire?.id ?? luminaireId,
         if (kind == "luminaire" && luminaire != null)
           "luminaire": luminaire!.toJson(),
         if (kind == "detector") "detector_type": detectorType,
@@ -453,6 +540,8 @@ class PlanDevice {
       luminaireId: luminaireId,
       detectorType: j["detector_type"] as String?,
       luminaire: inline,
+      rotationDeg: (j["rotation_deg"] as num?)?.toDouble() ?? 0,
+      scale: (j["scale"] as num?)?.toDouble() ?? 1.0,
     );
   }
 }
@@ -499,17 +588,17 @@ class PlanBackground {
       if (seg is Map) {
         segments.add(PlanBackgroundSegment(
           x1: (seg["x1"] as num?)?.toDouble() ??
-              (throw CalcValidationException(
-                  "plan.background.segments[$i][0]", "err_required", "x1 is required")),
+              (throw CalcValidationException("plan.background.segments[$i][0]",
+                  "err_required", "x1 is required")),
           y1: (seg["y1"] as num?)?.toDouble() ??
-              (throw CalcValidationException(
-                  "plan.background.segments[$i][1]", "err_required", "y1 is required")),
+              (throw CalcValidationException("plan.background.segments[$i][1]",
+                  "err_required", "y1 is required")),
           x2: (seg["x2"] as num?)?.toDouble() ??
-              (throw CalcValidationException(
-                  "plan.background.segments[$i][2]", "err_required", "x2 is required")),
+              (throw CalcValidationException("plan.background.segments[$i][2]",
+                  "err_required", "x2 is required")),
           y2: (seg["y2"] as num?)?.toDouble() ??
-              (throw CalcValidationException(
-                  "plan.background.segments[$i][3]", "err_required", "y2 is required")),
+              (throw CalcValidationException("plan.background.segments[$i][3]",
+                  "err_required", "y2 is required")),
           layer: "${seg["layer"] ?? "A-BACK"}",
         ));
       } else if (seg is List && seg.length >= 4) {
@@ -533,6 +622,259 @@ class PlanBackground {
   }
 }
 
+/// One CAD layer (Phase 14). [color] is a `#rrggbb` hex string.
+class PlanLayer {
+  final String id;
+  final String name;
+  final String color;
+  final bool visible;
+  final bool locked;
+  const PlanLayer({
+    required this.id,
+    required this.name,
+    required this.color,
+    this.visible = true,
+    this.locked = false,
+  });
+  PlanLayer copyWith({
+    String? name,
+    String? color,
+    bool? visible,
+    bool? locked,
+  }) =>
+      PlanLayer(
+        id: id,
+        name: name ?? this.name,
+        color: color ?? this.color,
+        visible: visible ?? this.visible,
+        locked: locked ?? this.locked,
+      );
+  Map<String, dynamic> toJson() => {
+        "id": id,
+        "name": name,
+        "color": color,
+        "visible": visible,
+        "locked": locked,
+      };
+  factory PlanLayer.fromJson(Map<String, dynamic> j) => PlanLayer(
+        id: "${j["id"] ?? ""}",
+        name: "${j["name"] ?? j["id"] ?? ""}",
+        color: "${j["color"] ?? "#212121"}",
+        visible: j["visible"] as bool? ?? true,
+        locked: j["locked"] as bool? ?? false,
+      );
+}
+
+/// Default CAD layers injected when a plan carries no `layers` (Phase 14).
+const List<PlanLayer> defaultLayers = [
+  PlanLayer(id: "walls", name: "Walls", color: "#212121"),
+  PlanLayer(id: "openings", name: "Openings", color: "#6d4c00"),
+  PlanLayer(id: "lighting", name: "Lighting", color: "#f2b705"),
+  PlanLayer(id: "fire", name: "Fire", color: "#d64541"),
+  PlanLayer(id: "power", name: "Power", color: "#2471a3"),
+  PlanLayer(id: "elv", name: "ELV", color: "#148f77"),
+  PlanLayer(id: "dimensions", name: "Dimensions", color: "#00838f"),
+  PlanLayer(id: "labels", name: "Labels", color: "#4a148c"),
+  PlanLayer(id: "circuits", name: "Circuits", color: "#7d3c98"),
+  PlanLayer(id: "background", name: "Background", color: "#b0b7bd"),
+];
+
+/// One explicit wall segment, centreline + thickness (Phase 14).
+class PlanWall {
+  final String id;
+  final double x1;
+  final double y1;
+  final double x2;
+  final double y2;
+  final double thicknessM;
+  final double heightM;
+  final String layer;
+  final String? roomId;
+  const PlanWall({
+    required this.id,
+    required this.x1,
+    required this.y1,
+    required this.x2,
+    required this.y2,
+    this.thicknessM = 0.2,
+    this.heightM = 3.0,
+    this.layer = "walls",
+    this.roomId,
+  });
+
+  double get lengthM => sqrt(pow(x2 - x1, 2) + pow(y2 - y1, 2));
+
+  PlanWall copyWith({
+    double? x1,
+    double? y1,
+    double? x2,
+    double? y2,
+    double? thicknessM,
+    double? heightM,
+    String? layer,
+    String? roomId,
+  }) =>
+      PlanWall(
+        id: id,
+        x1: x1 ?? this.x1,
+        y1: y1 ?? this.y1,
+        x2: x2 ?? this.x2,
+        y2: y2 ?? this.y2,
+        thicknessM: thicknessM ?? this.thicknessM,
+        heightM: heightM ?? this.heightM,
+        layer: layer ?? this.layer,
+        roomId: roomId ?? this.roomId,
+      );
+  Map<String, dynamic> toJson() => {
+        "id": id,
+        "x1": x1,
+        "y1": y1,
+        "x2": x2,
+        "y2": y2,
+        "thickness_m": thicknessM,
+        "height_m": heightM,
+        "layer": layer,
+        "room_id": roomId,
+      };
+  factory PlanWall.fromJson(Map<String, dynamic> j) => PlanWall(
+        id: "${j["id"] ?? ""}",
+        x1: (j["x1"] as num?)?.toDouble() ?? 0,
+        y1: (j["y1"] as num?)?.toDouble() ?? 0,
+        x2: (j["x2"] as num?)?.toDouble() ?? 0,
+        y2: (j["y2"] as num?)?.toDouble() ?? 0,
+        thicknessM: (j["thickness_m"] as num?)?.toDouble() ?? 0.2,
+        heightM: (j["height_m"] as num?)?.toDouble() ?? 3.0,
+        layer: "${j["layer"] ?? "walls"}",
+        roomId: j["room_id"] as String?,
+      );
+}
+
+/// One dimension annotation (Phase 14): aligned (true distance) or
+/// linear (projected on [axis]).
+class PlanDimension {
+  final String id;
+  final String kind;
+  final String axis;
+  final double x1;
+  final double y1;
+  final double x2;
+  final double y2;
+  final double offsetM;
+  final String layer;
+  const PlanDimension({
+    required this.id,
+    this.kind = "aligned",
+    this.axis = "x",
+    required this.x1,
+    required this.y1,
+    required this.x2,
+    required this.y2,
+    this.offsetM = 0.5,
+    this.layer = "dimensions",
+  });
+  PlanDimension copyWith({
+    String? kind,
+    String? axis,
+    double? x1,
+    double? y1,
+    double? x2,
+    double? y2,
+    double? offsetM,
+    String? layer,
+  }) =>
+      PlanDimension(
+        id: id,
+        kind: kind ?? this.kind,
+        axis: axis ?? this.axis,
+        x1: x1 ?? this.x1,
+        y1: y1 ?? this.y1,
+        x2: x2 ?? this.x2,
+        y2: y2 ?? this.y2,
+        offsetM: offsetM ?? this.offsetM,
+        layer: layer ?? this.layer,
+      );
+  Map<String, dynamic> toJson() => {
+        "id": id,
+        "kind": kind,
+        "axis": axis,
+        "x1": x1,
+        "y1": y1,
+        "x2": x2,
+        "y2": y2,
+        "offset_m": offsetM,
+        "layer": layer,
+      };
+  factory PlanDimension.fromJson(Map<String, dynamic> j) => PlanDimension(
+        id: "${j["id"] ?? ""}",
+        kind: "${j["kind"] ?? "aligned"}",
+        axis: "${j["axis"] ?? "x"}",
+        x1: (j["x1"] as num?)?.toDouble() ?? 0,
+        y1: (j["y1"] as num?)?.toDouble() ?? 0,
+        x2: (j["x2"] as num?)?.toDouble() ?? 0,
+        y2: (j["y2"] as num?)?.toDouble() ?? 0,
+        offsetM: (j["offset_m"] as num?)?.toDouble() ?? 0.5,
+        layer: "${j["layer"] ?? "dimensions"}",
+      );
+}
+
+/// One free-text label on the plan (Phase 14).
+class PlanLabel {
+  final String id;
+  final double x;
+  final double y;
+  final String text;
+  final double rotationDeg;
+  final String layer;
+  const PlanLabel({
+    required this.id,
+    required this.x,
+    required this.y,
+    required this.text,
+    this.rotationDeg = 0,
+    this.layer = "labels",
+  });
+  PlanLabel copyWith({
+    double? x,
+    double? y,
+    String? text,
+    double? rotationDeg,
+    String? layer,
+  }) =>
+      PlanLabel(
+        id: id,
+        x: x ?? this.x,
+        y: y ?? this.y,
+        text: text ?? this.text,
+        rotationDeg: rotationDeg ?? this.rotationDeg,
+        layer: layer ?? this.layer,
+      );
+  Map<String, dynamic> toJson() => {
+        "id": id,
+        "x": x,
+        "y": y,
+        "text": text,
+        "rotation_deg": rotationDeg,
+        "layer": layer,
+      };
+  factory PlanLabel.fromJson(Map<String, dynamic> j) => PlanLabel(
+        id: "${j["id"] ?? ""}",
+        x: (j["x"] as num?)?.toDouble() ?? 0,
+        y: (j["y"] as num?)?.toDouble() ?? 0,
+        text: "${j["text"] ?? ""}",
+        rotationDeg: (j["rotation_deg"] as num?)?.toDouble() ?? 0,
+        layer: "${j["layer"] ?? "labels"}",
+      );
+}
+
+/// Effective CAD layer id for a device kind (Phase 14 object_layer map).
+String deviceLayerId(String kind) => switch (kind) {
+      "luminaire" => "lighting",
+      "detector" || "sounder" => "fire",
+      "socket" || "switch" => "power",
+      "camera" => "elv",
+      _ => "power",
+    };
+
 class FloorPlan {
   final String name;
   final List<PlanRoom> rooms;
@@ -542,6 +884,19 @@ class FloorPlan {
 
   /// Optional DXF tracing background (Phase 13).
   final PlanBackground? background;
+
+  /// CAD layers (Phase 14); defaults to [defaultLayers].
+  final List<PlanLayer> layers;
+
+  /// Explicit wall segments (Phase 14); when empty, walls are derived
+  /// from room polygons for export.
+  final List<PlanWall> walls;
+
+  /// Dimension annotations (Phase 14).
+  final List<PlanDimension> dimensions;
+
+  /// Free-text labels (Phase 14).
+  final List<PlanLabel> labels;
   const FloorPlan({
     required this.name,
     required this.rooms,
@@ -549,6 +904,10 @@ class FloorPlan {
     this.circuits = const [],
     this.devices = const [],
     this.background,
+    this.layers = defaultLayers,
+    this.walls = const [],
+    this.dimensions = const [],
+    this.labels = const [],
   });
   FloorPlan copyWith({
     String? name,
@@ -557,6 +916,10 @@ class FloorPlan {
     List<PlanCircuit>? circuits,
     List<PlanDevice>? devices,
     Object? background = _unset,
+    List<PlanLayer>? layers,
+    List<PlanWall>? walls,
+    List<PlanDimension>? dimensions,
+    List<PlanLabel>? labels,
   }) =>
       FloorPlan(
         name: name ?? this.name,
@@ -567,6 +930,10 @@ class FloorPlan {
         background: identical(background, _unset)
             ? this.background
             : background as PlanBackground?,
+        layers: layers ?? this.layers,
+        walls: walls ?? this.walls,
+        dimensions: dimensions ?? this.dimensions,
+        labels: labels ?? this.labels,
       );
   static const Object _unset = Object();
   Map<String, dynamic> toJson() => {
@@ -576,6 +943,10 @@ class FloorPlan {
         "circuits": circuits.map((c) => c.toJson()).toList(),
         "devices": devices.map((d) => d.toJson()).toList(),
         if (background != null) "background": background!.toJson(),
+        "layers": layers.map((l) => l.toJson()).toList(),
+        "walls": walls.map((w) => w.toJson()).toList(),
+        "dimensions": dimensions.map((d) => d.toJson()).toList(),
+        "labels": labels.map((l) => l.toJson()).toList(),
       };
   factory FloorPlan.fromJson(Map<String, dynamic> j) => FloorPlan(
         name: "${j["name"] ?? "Floor plan"}",
@@ -599,6 +970,24 @@ class FloorPlan {
             ? PlanBackground.fromJson(
                 Map<String, dynamic>.from(j["background"] as Map))
             : null,
+        layers: j["layers"] is List
+            ? [
+                for (final l in (j["layers"] as List))
+                  PlanLayer.fromJson(Map<String, dynamic>.from(l as Map))
+              ]
+            : defaultLayers,
+        walls: [
+          for (final w in (j["walls"] as List? ?? const []))
+            PlanWall.fromJson(Map<String, dynamic>.from(w as Map))
+        ],
+        dimensions: [
+          for (final d in (j["dimensions"] as List? ?? const []))
+            PlanDimension.fromJson(Map<String, dynamic>.from(d as Map))
+        ],
+        labels: [
+          for (final l in (j["labels"] as List? ?? const []))
+            PlanLabel.fromJson(Map<String, dynamic>.from(l as Map))
+        ],
       );
 }
 
@@ -606,7 +995,7 @@ class FloorPlan {
 // Validation helpers
 // ---------------------------------------------------------------------------
 
-void _fail(String field, String message) =>
+Never _fail(String field, String message) =>
     throw CalcValidationException(field, "err_range", message);
 
 FloorPlan validatePlan(FloorPlan plan) {
@@ -622,24 +1011,42 @@ FloorPlan validatePlan(FloorPlan plan) {
     if (r.workingPlaneHeightM >= r.ceilingHeightM) {
       _fail("working_plane_height_m", "Workplane must be below the ceiling");
     }
-    if (r.useType != "custom" &&
-        !spaceTypes.any((s) => s.id == r.useType)) {
+    if (r.useType != "custom" && !spaceTypes.any((s) => s.id == r.useType)) {
       _fail("use_type", "Unknown use type ${r.useType}");
     }
-    if (r.wallMarginM < 0 ||
-        r.wallMarginM >= min(r.lengthM, r.widthM) / 2) {
+    if (r.wallMarginM < 0 || r.wallMarginM >= min(r.lengthM, r.widthM) / 2) {
       _fail("wall_margin_m", "Wall margin out of range");
+    }
+    if (r.wallThicknessM <= 0) {
+      _fail("wall_thickness_m", "Wall thickness must be > 0");
+    }
+    for (final op in r.openings) {
+      if (!const ["north", "south", "east", "west"].contains(op.wall)) {
+        _fail("plan.rooms.${r.id}.openings.wall",
+            "Opening wall must be north, south, east or west");
+      }
+      if (op.offsetM < 0) _fail("offset_m", "Opening offset must be >= 0");
+      if (op.widthM <= 0) _fail("width_m", "Opening width must be > 0");
+      if (op.hinge != "start" && op.hinge != "end") {
+        _fail("hinge", "Opening hinge must be start or end");
+      }
+      if (op.swingDeg < 0 || op.swingDeg > 180) {
+        _fail("swing_deg", "Opening swing must be 0..180");
+      }
     }
   }
   final panelIds = <String>{};
   for (final p in plan.panels) {
     if (!panelIds.add(p.id)) _fail("plan.panels", "Panel ids must be unique");
     if (p.ikKa <= 0) _fail("ik_ka", "Ik must be > 0");
-    if (p.phases != 1 && p.phases != 3) _fail("phases", "Phases must be 1 or 3");
+    if (p.phases != 1 && p.phases != 3)
+      _fail("phases", "Phases must be 1 or 3");
+    if (p.scale <= 0) _fail("plan.panels.${p.id}.scale", "Scale must be > 0");
   }
   final circuitIds = <String>{};
   for (final c in plan.circuits) {
-    if (!circuitIds.add(c.id)) _fail("plan.circuits", "Circuit ids must be unique");
+    if (!circuitIds.add(c.id))
+      _fail("plan.circuits", "Circuit ids must be unique");
     if (!panelIds.contains(c.panelId)) {
       _fail("plan.circuits.panel_id", "Unknown panel ${c.panelId}");
     }
@@ -648,7 +1055,8 @@ FloorPlan validatePlan(FloorPlan plan) {
   }
   final deviceIds = <String>{};
   for (final d in plan.devices) {
-    if (!deviceIds.add(d.id)) _fail("plan.devices", "Device ids must be unique");
+    if (!deviceIds.add(d.id))
+      _fail("plan.devices", "Device ids must be unique");
     if (!deviceKinds.contains(d.kind)) _fail("kind", "Unknown kind ${d.kind}");
     if (!roomIds.contains(d.roomId)) {
       _fail("plan.devices.room_id", "Unknown room ${d.roomId}");
@@ -662,6 +1070,57 @@ FloorPlan validatePlan(FloorPlan plan) {
     }
     if (d.luminaire != null && d.luminaire!.id.trim().isEmpty) {
       _fail("plan.devices.luminaire.id", "Inline luminaire id is required");
+    }
+    if (d.scale <= 0) _fail("plan.devices.${d.id}.scale", "Scale must be > 0");
+  }
+  final layerColor = RegExp(r"^#[0-9a-fA-F]{6}$");
+  final layerIds = <String>{};
+  for (final l in plan.layers) {
+    if (l.id.trim().isEmpty) _fail("plan.layers.id", "Layer id is required");
+    if (!layerIds.add(l.id)) _fail("plan.layers", "Layer ids must be unique");
+    if (!layerColor.hasMatch(l.color)) {
+      _fail("plan.layers.${l.id}.color", "Layer color must match #rrggbb");
+    }
+  }
+  final wallIds = <String>{};
+  for (final w in plan.walls) {
+    if (w.id.trim().isEmpty) _fail("plan.walls.id", "Wall id is required");
+    if (!wallIds.add(w.id)) _fail("plan.walls", "Wall ids must be unique");
+    if (w.lengthM <= 0) {
+      _fail("plan.walls.${w.id}", "Wall length must be > 0");
+    }
+    if (w.thicknessM <= 0) {
+      _fail("plan.walls.${w.id}.thickness_m", "Wall thickness must be > 0");
+    }
+    if (w.heightM <= 0) {
+      _fail("plan.walls.${w.id}.height_m", "Wall height must be > 0");
+    }
+    if (w.roomId != null && !roomIds.contains(w.roomId)) {
+      _fail("plan.walls.${w.id}.room_id", "Unknown room ${w.roomId}");
+    }
+  }
+  final dimensionIds = <String>{};
+  for (final d in plan.dimensions) {
+    if (d.id.trim().isEmpty) {
+      _fail("plan.dimensions.id", "Dimension id is required");
+    }
+    if (!dimensionIds.add(d.id)) {
+      _fail("plan.dimensions", "Dimension ids must be unique");
+    }
+    if (d.kind != "aligned" && d.kind != "linear") {
+      _fail("plan.dimensions.${d.id}.kind",
+          "Dimension kind must be aligned or linear");
+    }
+    if (d.axis != "x" && d.axis != "y") {
+      _fail("plan.dimensions.${d.id}.axis", "Dimension axis must be x or y");
+    }
+  }
+  final labelIds = <String>{};
+  for (final l in plan.labels) {
+    if (l.id.trim().isEmpty) _fail("plan.labels.id", "Label id is required");
+    if (!labelIds.add(l.id)) _fail("plan.labels", "Label ids must be unique");
+    if (l.text.trim().isEmpty) {
+      _fail("plan.labels.${l.id}.text", "Label text must be non-empty");
     }
   }
   final background = plan.background;
@@ -822,7 +1281,8 @@ CalcResult suggestLayout({
         "Detector layout: $detCols cols x $detRows rows = $detectorCount $dtype detector(s), spacing ${det.values["spacing_x_m"]!.toStringAsFixed(2)} x ${det.values["spacing_y_m"]!.toStringAsFixed(2)} m.");
     warnings.addAll(det.warningKeys);
   }
-  if (gridSnapM > 0) steps.add("Positions snapped to a ${_fmt(gridSnapM)} m grid.");
+  if (gridSnapM > 0)
+    steps.add("Positions snapped to a ${_fmt(gridSnapM)} m grid.");
   warnings.add("warn_drawing_assist");
 
   return CalcResult(
@@ -902,8 +1362,14 @@ class _RoutedCircuit {
       };
 }
 
-({List<_RoutedCircuit> circuits, double total, double horizontal, double vertical, int bends, List<String> unrouted})
-    _routePlan(FloorPlan plan, double routeHeight) {
+({
+  List<_RoutedCircuit> circuits,
+  double total,
+  double horizontal,
+  double vertical,
+  int bends,
+  List<String> unrouted
+}) _routePlan(FloorPlan plan, double routeHeight) {
   final rooms = {for (final r in plan.rooms) r.id: r};
   final panels = {for (final p in plan.panels) p.id: p};
   final out = <_RoutedCircuit>[];
@@ -915,13 +1381,14 @@ class _RoutedCircuit {
   ];
   for (final circuit in plan.circuits) {
     final panel = panels[circuit.panelId]!;
-    final devices = plan.devices.where((d) => d.circuitId == circuit.id).toList()
-      ..sort((a, b) {
-        final da = (a.x - panel.x).abs() + (a.y - panel.y).abs();
-        final db = (b.x - panel.x).abs() + (b.y - panel.y).abs();
-        final c = da.compareTo(db);
-        return c != 0 ? c : a.id.compareTo(b.id);
-      });
+    final devices =
+        plan.devices.where((d) => d.circuitId == circuit.id).toList()
+          ..sort((a, b) {
+            final da = (a.x - panel.x).abs() + (a.y - panel.y).abs();
+            final db = (b.x - panel.x).abs() + (b.y - panel.y).abs();
+            final c = da.compareTo(db);
+            return c != 0 ? c : a.id.compareTo(b.id);
+          });
     var horizontal = 0.0;
     var bends = 0;
     final segments = <Map<String, dynamic>>[];
@@ -932,8 +1399,12 @@ class _RoutedCircuit {
       horizontal += leg;
       if (dx > _eps && dy > _eps) bends++;
       segments.add({
-        "from_x": cx, "from_y": cy, "to_x": d.x, "to_y": d.y,
-        "length_m": _round3(leg), "device_id": d.id,
+        "from_x": cx,
+        "from_y": cy,
+        "to_x": d.x,
+        "to_y": d.y,
+        "length_m": _round3(leg),
+        "device_id": d.id,
       });
       cx = d.x;
       cy = d.y;
@@ -952,8 +1423,8 @@ class _RoutedCircuit {
     totalH += horizontal;
     totalV += drops + riser;
     totalBends += bends;
-    out.add(_RoutedCircuit(
-        circuit, panel, devices, horizontal, drops, riser, length, bends, segments));
+    out.add(_RoutedCircuit(circuit, panel, devices, horizontal, drops, riser,
+        length, bends, segments));
   }
   return (
     circuits: out,
@@ -965,8 +1436,11 @@ class _RoutedCircuit {
   );
 }
 
-String _conduitCode(int deviceCount) =>
-    deviceCount <= 4 ? "CONDUIT-20" : deviceCount <= 8 ? "CONDUIT-25" : "CONDUIT-32";
+String _conduitCode(int deviceCount) => deviceCount <= 4
+    ? "CONDUIT-20"
+    : deviceCount <= 8
+        ? "CONDUIT-25"
+        : "CONDUIT-32";
 
 CalcResult routeCables(FloorPlan plan,
     {double? routeHeightM, double wastePct = 10}) {
@@ -1003,8 +1477,10 @@ CalcResult routeCables(FloorPlan plan,
     final size = c.circuit.cableSizeMm2;
     if (size != null) {
       final cores = c.circuit.phases == 3 ? 5 : 3;
-      add("CAB-${_fmt(size)}-${cores}C",
-          c.lengthM * (1 + wastePct / 100), "cables",
+      add(
+          "CAB-${_fmt(size)}-${cores}C",
+          c.lengthM * (1 + wastePct / 100),
+          "cables",
           "${c.panel.name} / ${c.circuit.name}",
           "routed ${_fmt(_round3(c.lengthM))} m + ${_fmt(wastePct)}% waste (drawing plan)");
     }
@@ -1017,8 +1493,7 @@ CalcResult routeCables(FloorPlan plan,
   }
   add("JBOX", routed.bends.toDouble(), "cables", "drawing plan",
       "one junction box per bend / drop top / panel exit");
-  add("SKT-13A",
-      p.devices.where((d) => d.kind == "socket").length.toDouble(),
+  add("SKT-13A", p.devices.where((d) => d.kind == "socket").length.toDouble(),
       "panels", "drawing plan", "placed socket outlets");
   add("SW-1G", p.devices.where((d) => d.kind == "switch").length.toDouble(),
       "panels", "drawing plan", "placed switches");
@@ -1088,7 +1563,8 @@ CalcResult routeCables(FloorPlan plan,
   return (bands.last.$2, bands.last.$3, false);
 }
 
-Map<String, dynamic> _detectorCoverage(PlanRoom room, List<PlanDevice> detectors) {
+Map<String, dynamic> _detectorCoverage(
+    PlanRoom room, List<PlanDevice> detectors) {
   final points = room.points;
   final margin = room.wallMarginM;
   final x0 = room.x + margin, y0 = room.y + margin;
@@ -1292,7 +1768,8 @@ CalcResult validatePlanCalc(
       final lum = inlineLum ?? seedLuminaireById[mainId];
       if (lum == null) {
         issue("error", "lux_check_failed",
-            "${room.name}: unknown luminaire $mainId", roomId: room.id);
+            "${room.name}: unknown luminaire $mainId",
+            roomId: room.id);
       } else {
         try {
           final grid = calculatePointGrid(
@@ -1302,8 +1779,7 @@ CalcResult validatePlanCalc(
             workplaneM: room.workingPlaneHeightM,
             luminaire: lum,
             positions: [
-              for (final d in byLuminaire[mainId]!)
-                (d.x - room.x, d.y - room.y)
+              for (final d in byLuminaire[mainId]!) (d.x - room.x, d.y - room.y)
             ],
             maintenanceFactor: maintenanceFactor,
             reflectanceSet: reflectanceSet,
@@ -1502,6 +1978,711 @@ CalcResult validatePlanCalc(
 }
 
 // ---------------------------------------------------------------------------
+// CAD geometry helpers + Phase 14 calculators
+// ---------------------------------------------------------------------------
+
+double _dist(double x1, double y1, double x2, double y2) =>
+    sqrt(pow(x2 - x1, 2) + pow(y2 - y1, 2));
+
+/// Rotate (x, y) about (cx, cy) by [angleDeg] (CCW positive).
+(double, double) rotatePoint(
+    double x, double y, double cx, double cy, double angleDeg) {
+  final rad = angleDeg * pi / 180;
+  final dx = x - cx, dy = y - cy;
+  return (
+    cx + dx * cos(rad) - dy * sin(rad),
+    cy + dx * sin(rad) + dy * cos(rad)
+  );
+}
+
+/// Mirror (x, y): axis "vertical" reflects across x = [at],
+/// "horizontal" across y = [at].
+(double, double) mirrorPoint(double x, double y, String axis, double at) =>
+    axis == "vertical" ? (2 * at - x, y) : (x, 2 * at - y);
+
+/// Row-major rectangular array positions starting at (x, y).
+List<(double, double)> arrayPositions(
+    double x, double y, int rows, int cols, double dxM, double dyM) {
+  return [
+    for (var r = 0; r < rows; r++)
+      for (var c = 0; c < cols; c++) (x + c * dxM, y + r * dyM)
+  ];
+}
+
+/// Measured value of a dimension in metres (Phase 14).
+double dimensionValueOf(PlanDimension d) {
+  final dx = d.x2 - d.x1, dy = d.y2 - d.y1;
+  if (d.kind == "linear") return d.axis == "y" ? dy.abs() : dx.abs();
+  return sqrt(dx * dx + dy * dy);
+}
+
+/// Dimension value formatted with 2 decimals (e.g. "5.00").
+String dimensionTextOf(PlanDimension d) =>
+    dimensionValueOf(d).toStringAsFixed(2);
+
+/// Walls derived from a room polygon: one wall per edge (Phase 14).
+List<PlanWall> roomWalls(PlanRoom room, {double? thicknessM}) {
+  final t = thicknessM ?? room.wallThicknessM;
+  final pts = room.points;
+  return [
+    for (var i = 0; i < pts.length; i++)
+      PlanWall(
+        id: "${room.id}-W${i + 1}",
+        x1: pts[i].$1,
+        y1: pts[i].$2,
+        x2: pts[(i + 1) % pts.length].$1,
+        y2: pts[(i + 1) % pts.length].$2,
+        thicknessM: t,
+        heightM: room.ceilingHeightM,
+        roomId: room.id,
+      )
+  ];
+}
+
+/// Effective walls for drawing/export: explicit plan walls when present,
+/// else walls derived per room (Phase 14).
+List<PlanWall> planWalls(FloorPlan plan) => plan.walls.isNotEmpty
+    ? plan.walls
+    : [for (final room in plan.rooms) ...roomWalls(room)];
+
+typedef _DimGeom = ({
+  (double, double) q1,
+  (double, double) q2,
+  (double, double) ext1End,
+  (double, double) ext2End,
+  (double, double) tickDir,
+  (double, double) textPos,
+  double value,
+});
+
+/// Dimension-line geometry shared by the DXF/SVG writers (Phase 14 §3).
+_DimGeom _dimensionGeometry(PlanDimension d) {
+  final dx = d.x2 - d.x1, dy = d.y2 - d.y1;
+  final len = sqrt(dx * dx + dy * dy);
+  final off = d.offsetM;
+  (double, double) q1, q2, nHat;
+  if (d.kind == "linear" && d.axis == "x") {
+    q1 = (d.x1, d.y1 + off);
+    q2 = (d.x2, d.y1 + off);
+    nHat = (0, off < 0 ? -1 : 1);
+  } else if (d.kind == "linear") {
+    q1 = (d.x1 + off, d.y1);
+    q2 = (d.x1 + off, d.y2);
+    nHat = (off < 0 ? -1 : 1, 0);
+  } else {
+    final n = len > _eps ? (-dy / len, dx / len) : (0.0, 1.0);
+    q1 = (d.x1 + n.$1 * off, d.y1 + n.$2 * off);
+    q2 = (d.x2 + n.$1 * off, d.y2 + n.$2 * off);
+    nHat = off < 0 ? (-n.$1, -n.$2) : n;
+  }
+  (double, double) extEnd((double, double) q, (double, double) p) {
+    final ex = q.$1 - p.$1, ey = q.$2 - p.$2;
+    final el = sqrt(ex * ex + ey * ey);
+    final u = el > _eps ? (ex / el, ey / el) : nHat;
+    return (q.$1 + u.$1 * 0.2, q.$2 + u.$2 * 0.2);
+  }
+
+  final ux = q2.$1 - q1.$1, uy = q2.$2 - q1.$2;
+  final ul = sqrt(ux * ux + uy * uy);
+  final u = ul > _eps ? (ux / ul, uy / ul) : (1.0, 0.0);
+  final tick = ((u.$1 - u.$2) / _sqrt2, (u.$2 + u.$1) / _sqrt2);
+  final mid = ((q1.$1 + q2.$1) / 2, (q1.$2 + q2.$2) / 2);
+  return (
+    q1: q1,
+    q2: q2,
+    ext1End: extEnd(q1, (d.x1, d.y1)),
+    ext2End: extEnd(q2, (d.x2, d.y2)),
+    tickDir: tick,
+    textPos: (mid.$1 + nHat.$1 * 0.1, mid.$2 + nHat.$2 * 0.1),
+    value: dimensionValueOf(d),
+  );
+}
+
+double _normDeg360(double deg) {
+  var d = deg % 360;
+  if (d < 0) d += 360;
+  return d;
+}
+
+typedef _OpeningGeom = ({
+  (double, double) spanStart,
+  (double, double) spanEnd,
+  (double, double) hinge,
+  (double, double) leafEnd,
+  (double, double) swingEnd,
+  double arcStartDeg,
+  double arcEndDeg,
+  double sweepSign,
+  (double, double) inward,
+});
+
+/// Opening geometry on a rectangular room edge (Phase 14 §3). Edge
+/// starts: south (x,y) eastward, north (x,y+W) eastward, west (x,y)
+/// northward, east (x+L,y) northward; offsets run from the start corner.
+_OpeningGeom _openingGeometry(PlanRoom room, PlanOpening op) {
+  final (start, u, v) = switch (op.wall) {
+    "north" => ((room.x, room.y + room.widthM), (1.0, 0.0), (0.0, -1.0)),
+    "west" => ((room.x, room.y), (0.0, 1.0), (1.0, 0.0)),
+    "east" => ((room.x + room.lengthM, room.y), (0.0, 1.0), (-1.0, 0.0)),
+    _ => ((room.x, room.y), (1.0, 0.0), (0.0, 1.0)),
+  };
+  final spanStart =
+      (start.$1 + u.$1 * op.offsetM, start.$2 + u.$2 * op.offsetM);
+  final spanEnd = (
+    start.$1 + u.$1 * (op.offsetM + op.widthM),
+    start.$2 + u.$2 * (op.offsetM + op.widthM)
+  );
+  final hinge = op.hinge == "end" ? spanEnd : spanStart;
+  final leafEnd = (hinge.$1 + v.$1 * op.widthM, hinge.$2 + v.$2 * op.widthM);
+  final closedDir = op.hinge == "end" ? (-u.$1, -u.$2) : u;
+  final leafAngle = atan2(v.$2, v.$1);
+  final closedAngle = atan2(closedDir.$2, closedDir.$1);
+  var delta = closedAngle - leafAngle;
+  while (delta > pi) {
+    delta -= 2 * pi;
+  }
+  while (delta <= -pi) {
+    delta += 2 * pi;
+  }
+  final sign = delta < 0 ? -1.0 : 1.0;
+  final swingRad = sign * op.swingDeg * pi / 180;
+  final swingDir = (
+    v.$1 * cos(swingRad) - v.$2 * sin(swingRad),
+    v.$1 * sin(swingRad) + v.$2 * cos(swingRad)
+  );
+  final swingEnd =
+      (hinge.$1 + swingDir.$1 * op.widthM, hinge.$2 + swingDir.$2 * op.widthM);
+  final a1 = leafAngle * 180 / pi;
+  final a2 = a1 + sign * op.swingDeg;
+  return (
+    spanStart: spanStart,
+    spanEnd: spanEnd,
+    hinge: hinge,
+    leafEnd: leafEnd,
+    swingEnd: swingEnd,
+    arcStartDeg: _normDeg360(sign > 0 ? a1 : a2),
+    arcEndDeg: _normDeg360(sign > 0 ? a2 : a1),
+    sweepSign: sign,
+    inward: v,
+  );
+}
+
+/// The two face lines of a wall, offset ±thickness/2 along the unit
+/// normal (-dy, dx)/len (Phase 14 §3).
+List<((double, double), (double, double))> _wallFaceLines(PlanWall w) {
+  final dx = w.x2 - w.x1, dy = w.y2 - w.y1;
+  final len = sqrt(dx * dx + dy * dy);
+  if (len <= _eps) return const [];
+  final nx = -dy / len * w.thicknessM / 2;
+  final ny = dx / len * w.thicknessM / 2;
+  return [
+    ((w.x1 + nx, w.y1 + ny), (w.x2 + nx, w.y2 + ny)),
+    ((w.x1 - nx, w.y1 - ny), (w.x2 - nx, w.y2 - ny)),
+  ];
+}
+
+/// Object ids grouped by effective layer, in spec §2 order: rooms,
+/// walls, openings, panels, devices, dimensions, labels, circuits,
+/// background.
+Map<String, List<String>> _layerObjectIds(FloorPlan plan) {
+  final out = <String, List<String>>{};
+  void add(String layer, String id) => out.putIfAbsent(layer, () => []).add(id);
+  for (final room in plan.rooms) {
+    add("walls", room.id);
+  }
+  for (final wall in plan.walls) {
+    add(wall.layer, wall.id);
+  }
+  for (final room in plan.rooms) {
+    for (var j = 0; j < room.openings.length; j++) {
+      add("openings", "${room.id}:op$j");
+    }
+  }
+  for (final panel in plan.panels) {
+    add("power", panel.id);
+  }
+  for (final d in plan.devices) {
+    add(deviceLayerId(d.kind), d.id);
+  }
+  for (final d in plan.dimensions) {
+    add(d.layer, d.id);
+  }
+  for (final l in plan.labels) {
+    add(l.layer, l.id);
+  }
+  for (final c in plan.circuits) {
+    add("circuits", c.id);
+  }
+  if (plan.background != null) add("background", "background");
+  return out;
+}
+
+double _pointSegmentDistance(
+    double px, double py, double x1, double y1, double x2, double y2) {
+  final dx = x2 - x1, dy = y2 - y1;
+  final len2 = dx * dx + dy * dy;
+  var t = len2 <= _eps ? 0.0 : ((px - x1) * dx + (py - y1) * dy) / len2;
+  t = t.clamp(0.0, 1.0);
+  return _dist(px, py, x1 + t * dx, y1 + t * dy);
+}
+
+const List<String> _cadReferences = [
+  "Phase 14 Drawing Studio Pro CAD conventions (snap priority, dimension geometry, wall closure)",
+  "DXF R12 ASCII subset; SVG 1.1",
+];
+
+/// Snap a point to plan geometry (endpoint > midpoint > center on
+/// ties), else to the grid (Phase 14 §2, mirror of
+/// drawing_snap_point).
+CalcResult snapPointCalc({
+  required double x,
+  required double y,
+  required FloorPlan plan,
+  double gridM = 0.25,
+  double toleranceM = 0.3,
+}) {
+  if (gridM < 0) _fail("grid_m", "Grid must be >= 0");
+  if (toleranceM < 0) _fail("tolerance_m", "Tolerance must be >= 0");
+  final candidates =
+      <({double x, double y, String type, String targetId, int order})>[];
+  var order = 0;
+  void add(double cx, double cy, String type, String targetId) => candidates
+      .add((x: cx, y: cy, type: type, targetId: targetId, order: order++));
+  for (final room in plan.rooms) {
+    final pts = room.points;
+    for (final p in pts) {
+      add(p.$1, p.$2, "endpoint", room.id);
+    }
+    for (var i = 0; i < pts.length; i++) {
+      final a = pts[i], b = pts[(i + 1) % pts.length];
+      add((a.$1 + b.$1) / 2, (a.$2 + b.$2) / 2, "midpoint", room.id);
+    }
+    final xs = pts.map((p) => p.$1), ys = pts.map((p) => p.$2);
+    add((xs.reduce(min) + xs.reduce(max)) / 2,
+        (ys.reduce(min) + ys.reduce(max)) / 2, "center", room.id);
+  }
+  for (final wall in plan.walls) {
+    add(wall.x1, wall.y1, "endpoint", wall.id);
+    add(wall.x2, wall.y2, "endpoint", wall.id);
+    add((wall.x1 + wall.x2) / 2, (wall.y1 + wall.y2) / 2, "midpoint", wall.id);
+  }
+  for (final d in plan.dimensions) {
+    add(d.x1, d.y1, "endpoint", d.id);
+    add(d.x2, d.y2, "endpoint", d.id);
+  }
+  for (final d in plan.devices) {
+    add(d.x, d.y, "center", d.id);
+  }
+  for (final p in plan.panels) {
+    add(p.x, p.y, "center", p.id);
+  }
+
+  const priority = {"endpoint": 0, "midpoint": 1, "center": 2};
+  ({double x, double y, String type, String targetId, int order})? best;
+  var bestDist = double.infinity;
+  for (final c in candidates) {
+    final dist = _dist(x, y, c.x, c.y);
+    if (dist > toleranceM) continue;
+    if (best == null || dist < bestDist - 1e-9) {
+      best = c;
+      bestDist = dist;
+    } else if (dist <= bestDist + 1e-9) {
+      final pNew = priority[c.type]!, pBest = priority[best.type]!;
+      if (pNew < pBest || (pNew == pBest && c.order < best.order)) {
+        best = c;
+        bestDist = dist;
+      }
+    }
+  }
+
+  double outX = x, outY = y, distance = 0;
+  var snapped = false;
+  var snapType = "none";
+  String? targetId;
+  if (best != null) {
+    outX = best.x;
+    outY = best.y;
+    distance = bestDist;
+    snapped = true;
+    snapType = best.type;
+    targetId = best.targetId;
+  } else if (gridM > 0) {
+    final gx = snapToGrid(x, gridM), gy = snapToGrid(y, gridM);
+    if (gx != x || gy != y) {
+      outX = gx;
+      outY = gy;
+      distance = _dist(x, y, gx, gy);
+      snapped = true;
+      snapType = "grid";
+    }
+  }
+
+  return CalcResult(
+    calculator: "drawing_snap_point",
+    inputs: {
+      "Point": "(${_fmt(x)}, ${_fmt(y)}) m",
+      "Grid": "${_fmt(gridM)} m",
+      "Tolerance": "${_fmt(toleranceM)} m",
+    },
+    values: {
+      "x": outX,
+      "y": outY,
+      "snapped": snapped ? 1 : 0,
+      "distance_m": distance,
+    },
+    steps: [
+      snapped
+          ? "Snapped to $snapType${targetId != null ? " of $targetId" : ""} at (${_fmt(outX)}, ${_fmt(outY)}) m, ${distance.toStringAsFixed(3)} m away."
+          : "No candidate within ${_fmt(toleranceM)} m and the grid snap does not move the point.",
+    ],
+    assumptions: const [
+      "Snap priority on ties (within 1e-9 m): endpoint > midpoint > center, then generation order (rooms, walls, dimensions, devices, panels).",
+      "Grid snap rounds half up to the nearest grid multiple (existing snap_to_grid).",
+    ],
+    warningKeys: const ["warn_drawing_assist"],
+    references: _cadReferences,
+    clauseRefs: clauseRefsFor("drawing_snap_point"),
+    ok: true,
+    details: {
+      "x": outX,
+      "y": outY,
+      "snapped": snapped,
+      "distance_m": distance,
+      "snap_type": snapType,
+      "target_id": targetId,
+    },
+  );
+}
+
+/// Value of one dimension (Phase 14 §2, mirror of
+/// drawing_dimension_value).
+CalcResult dimensionValueCalc(PlanDimension dimension) {
+  if (dimension.kind != "aligned" && dimension.kind != "linear") {
+    _fail("dimension.kind", "Dimension kind must be aligned or linear");
+  }
+  if (dimension.axis != "x" && dimension.axis != "y") {
+    _fail("dimension.axis", "Dimension axis must be x or y");
+  }
+  final dx = dimension.x2 - dimension.x1;
+  final dy = dimension.y2 - dimension.y1;
+  final value = dimensionValueOf(dimension);
+  final text = value.toStringAsFixed(2);
+  return CalcResult(
+    calculator: "drawing_dimension_value",
+    inputs: {
+      "Dimension": dimension.id,
+      "Kind":
+          dimension.kind == "linear" ? "linear (${dimension.axis})" : "aligned",
+      "Endpoints":
+          "(${_fmt(dimension.x1)}, ${_fmt(dimension.y1)}) -> (${_fmt(dimension.x2)}, ${_fmt(dimension.y2)}) m",
+    },
+    values: {
+      "value_m": value,
+      "dx_m": dx,
+      "dy_m": dy,
+    },
+    steps: [
+      dimension.kind == "linear"
+          ? "Linear ${dimension.axis}: |${dimension.axis == "x" ? "dx" : "dy"}| = $text m (dx ${_fmt(dx)} m, dy ${_fmt(dy)} m)."
+          : "Aligned: hypot(${_fmt(dx)}, ${_fmt(dy)}) = $text m.",
+    ],
+    assumptions: const [
+      "Aligned dimensions measure the true endpoint distance; linear dimensions measure the axis projection.",
+      "Dimension text is the value formatted with 2 decimals.",
+    ],
+    warningKeys: const ["warn_drawing_assist"],
+    references: _cadReferences,
+    clauseRefs: clauseRefsFor("drawing_dimension_value"),
+    ok: true,
+    details: {
+      "text": text,
+      "kind": dimension.kind,
+      "axis": dimension.axis,
+    },
+  );
+}
+
+/// Check whether a wall list forms one closed loop (Phase 14 §2,
+/// mirror of drawing_close_walls).
+CalcResult closeWallsCalc(List<PlanWall> walls) {
+  for (final w in walls) {
+    if (w.lengthM <= 0) _fail("walls.${w.id}", "Wall length must be > 0");
+  }
+  (int, int) nodeKey(double x, double y) =>
+      ((x * 1000 + 1e-7).round(), (y * 1000 + 1e-7).round());
+  final nodePoints = <(int, int), (double, double)>{};
+  final degree = <(int, int), int>{};
+  var perimeter = 0.0;
+  for (final w in walls) {
+    perimeter += w.lengthM;
+    for (final (px, py) in [(w.x1, w.y1), (w.x2, w.y2)]) {
+      final key = nodeKey(px, py);
+      nodePoints.putIfAbsent(key, () => (px, py));
+      degree[key] = (degree[key] ?? 0) + 1;
+    }
+  }
+  var closed = walls.length >= 3 && degree.values.every((d) => d == 2);
+  final points = <(double, double)>[];
+  var area = 0.0;
+  if (closed) {
+    final start = nodeKey(walls.first.x1, walls.first.y1);
+    final used = <int>{};
+    var current = start;
+    points.add(nodePoints[start]!);
+    while (used.length < walls.length) {
+      var advanced = false;
+      for (var i = 0; i < walls.length; i++) {
+        if (used.contains(i)) continue;
+        final w = walls[i];
+        final k1 = nodeKey(w.x1, w.y1), k2 = nodeKey(w.x2, w.y2);
+        if (k1 == current || k2 == current) {
+          final next = k1 == current ? k2 : k1;
+          used.add(i);
+          advanced = true;
+          if (next == start) {
+            current = next;
+          } else {
+            points.add(nodePoints[next]!);
+            current = next;
+          }
+          break;
+        }
+      }
+      if (!advanced) break;
+    }
+    closed = used.length == walls.length && current == start;
+    if (closed) {
+      var shoelace = 0.0;
+      for (var i = 0; i < points.length; i++) {
+        final (x1, y1) = points[i];
+        final (x2, y2) = points[(i + 1) % points.length];
+        shoelace += x1 * y2 - x2 * y1;
+      }
+      area = shoelace.abs() / 2;
+    } else {
+      points.clear();
+    }
+  }
+  return CalcResult(
+    calculator: "drawing_close_walls",
+    inputs: {"Walls": "${walls.length}"},
+    values: {
+      "closed": closed ? 1 : 0,
+      "area_m2": closed ? area : 0,
+      "perimeter_m": perimeter,
+      "point_count": closed ? points.length.toDouble() : 0,
+      "wall_count": walls.length.toDouble(),
+    },
+    steps: [
+      closed
+          ? "Closed loop of ${walls.length} wall(s): area ${area.toStringAsFixed(2)} m2, perimeter ${perimeter.toStringAsFixed(2)} m, ${points.length} corner(s)."
+          : "Open chain: ${walls.length} wall(s), perimeter ${perimeter.toStringAsFixed(2)} m; every node must have degree 2 in a single cycle to close.",
+    ],
+    assumptions: const [
+      "Nodes are endpoints rounded to 3 decimals; closed iff at least 3 walls, every node degree is 2, and one cycle covers all walls.",
+      "Area is the shoelace absolute value of the ordered cycle points.",
+    ],
+    warningKeys: const ["warn_drawing_assist"],
+    references: _cadReferences,
+    clauseRefs: clauseRefsFor("drawing_close_walls"),
+    ok: closed,
+    details: {
+      "closed": closed,
+      "points": [
+        for (final p in points) [p.$1, p.$2]
+      ],
+    },
+  );
+}
+
+/// Derive the walls of one room (Phase 14 §2, mirror of
+/// drawing_room_walls).
+CalcResult roomWallsCalc(PlanRoom room, {double? thicknessM}) {
+  if (room.lengthM <= 0 || room.widthM <= 0) {
+    _fail("room", "Room dimensions must be > 0");
+  }
+  final t = thicknessM ?? room.wallThicknessM;
+  if (t <= 0) _fail("thickness_m", "Wall thickness must be > 0");
+  final walls = roomWalls(room, thicknessM: t);
+  final total = walls.fold(0.0, (a, w) => a + w.lengthM);
+  return CalcResult(
+    calculator: "drawing_room_walls",
+    inputs: {
+      "Room": "${room.name} ${_fmt(room.lengthM)} x ${_fmt(room.widthM)} m",
+      "Thickness": "${_fmt(t)} m",
+    },
+    values: {
+      "wall_count": walls.length.toDouble(),
+      "total_length_m": total,
+      "thickness_m": t,
+    },
+    steps: [
+      "${walls.length} wall(s) derived from the room polygon edges, total length ${total.toStringAsFixed(2)} m at ${_fmt(t)} m thickness, height ${_fmt(room.ceilingHeightM)} m.",
+    ],
+    assumptions: const [
+      "One wall per polygon edge, ids \"{room_id}-W{i+1}\", height = ceiling height.",
+      "Thickness defaults to the room wall_thickness_m (0.2 m).",
+    ],
+    warningKeys: const ["warn_drawing_assist"],
+    references: _cadReferences,
+    clauseRefs: clauseRefsFor("drawing_room_walls"),
+    ok: true,
+    details: {
+      "walls": walls.map((w) => w.toJson()).toList(),
+      "room_id": room.id,
+    },
+  );
+}
+
+/// Objects on one CAD layer by effective-layer mapping (Phase 14 §2,
+/// mirror of drawing_layer_objects).
+CalcResult layerObjectsCalc({
+  required FloorPlan plan,
+  required String layerId,
+}) {
+  PlanLayer? layer;
+  for (final l in plan.layers) {
+    if (l.id == layerId) layer = l;
+  }
+  if (layer == null) {
+    throw CalcValidationException(
+        "layer_id", "err_choice", "Unknown layer $layerId");
+  }
+  final ids = _layerObjectIds(plan)[layerId] ?? const <String>[];
+  return CalcResult(
+    calculator: "drawing_layer_objects",
+    inputs: {"Plan": plan.name, "Layer": layerId},
+    values: {
+      "object_count": ids.length.toDouble(),
+      "visible": layer.visible ? 1 : 0,
+      "locked": layer.locked ? 1 : 0,
+    },
+    steps: [
+      "Layer ${layer.name} ($layerId): ${ids.length} object(s), ${layer.visible ? "visible" : "hidden"}, ${layer.locked ? "locked" : "unlocked"}.",
+    ],
+    assumptions: const [
+      "Effective layers: rooms->walls, openings->openings, luminaires->lighting, detectors/sounders->fire, sockets/switches/panels->power, cameras->elv, circuits->circuits, background->background; walls/dimensions/labels use their own layer.",
+      "Object id order: rooms, walls, openings, panels, devices, dimensions, labels, circuits, background.",
+    ],
+    warningKeys: const ["warn_drawing_assist"],
+    references: _cadReferences,
+    clauseRefs: clauseRefsFor("drawing_layer_objects"),
+    ok: true,
+    details: {
+      "layer_id": layerId,
+      "object_ids": ids,
+      "visible": layer.visible,
+      "locked": layer.locked,
+    },
+  );
+}
+
+/// Point transforms: rotate / mirror / rectangular array (Phase 14 §2,
+/// mirror of drawing_transform).
+CalcResult transformCalc({
+  required String op,
+  required double x,
+  required double y,
+  double cx = 0,
+  double cy = 0,
+  double angleDeg = 0,
+  String axis = "vertical",
+  double at = 0,
+  int rows = 1,
+  int cols = 1,
+  double dxM = 0,
+  double dyM = 0,
+}) {
+  switch (op) {
+    case "rotate":
+      final (rx, ry) = rotatePoint(x, y, cx, cy, angleDeg);
+      return CalcResult(
+        calculator: "drawing_transform",
+        inputs: {
+          "Op": "rotate",
+          "Point": "(${_fmt(x)}, ${_fmt(y)}) m",
+          "Centre": "(${_fmt(cx)}, ${_fmt(cy)}) m",
+          "Angle": "${_fmt(angleDeg)} deg",
+        },
+        values: {"x": rx, "y": ry},
+        steps: [
+          "Rotate (${_fmt(x)}, ${_fmt(y)}) about (${_fmt(cx)}, ${_fmt(cy)}) by ${_fmt(angleDeg)} deg CCW -> (${rx.toStringAsFixed(3)}, ${ry.toStringAsFixed(3)}) m.",
+        ],
+        assumptions: const ["Rotation is counter-clockwise positive."],
+        warningKeys: const ["warn_drawing_assist"],
+        references: _cadReferences,
+        clauseRefs: clauseRefsFor("drawing_transform"),
+        ok: true,
+        details: const {"op": "rotate"},
+      );
+    case "mirror":
+      if (axis != "vertical" && axis != "horizontal") {
+        _fail("axis", "Mirror axis must be vertical or horizontal");
+      }
+      final (mx, my) = mirrorPoint(x, y, axis, at);
+      return CalcResult(
+        calculator: "drawing_transform",
+        inputs: {
+          "Op": "mirror",
+          "Point": "(${_fmt(x)}, ${_fmt(y)}) m",
+          "Axis": "$axis at ${_fmt(at)} m",
+        },
+        values: {"x": mx, "y": my},
+        steps: [
+          axis == "vertical"
+              ? "Mirror across x = ${_fmt(at)}: x' = 2*${_fmt(at)} - ${_fmt(x)} = ${_fmt(mx)} m."
+              : "Mirror across y = ${_fmt(at)}: y' = 2*${_fmt(at)} - ${_fmt(y)} = ${_fmt(my)} m.",
+        ],
+        assumptions: const [
+          "Vertical mirrors across the line x = at; horizontal across y = at."
+        ],
+        warningKeys: const ["warn_drawing_assist"],
+        references: _cadReferences,
+        clauseRefs: clauseRefsFor("drawing_transform"),
+        ok: true,
+        details: const {"op": "mirror"},
+      );
+    case "array":
+      if (rows <= 0) _fail("rows", "Rows must be a positive int");
+      if (cols <= 0) _fail("cols", "Cols must be a positive int");
+      final positions = arrayPositions(x, y, rows, cols, dxM, dyM);
+      final first = positions.first, last = positions.last;
+      return CalcResult(
+        calculator: "drawing_transform",
+        inputs: {
+          "Op": "array",
+          "Origin": "(${_fmt(x)}, ${_fmt(y)}) m",
+          "Grid": "$rows rows x $cols cols",
+          "Spacing": "${_fmt(dxM)} x ${_fmt(dyM)} m",
+        },
+        values: {
+          "count": positions.length.toDouble(),
+          "first_x": first.$1,
+          "first_y": first.$2,
+          "last_x": last.$1,
+          "last_y": last.$2,
+        },
+        steps: [
+          "Array $rows x $cols from (${_fmt(x)}, ${_fmt(y)}) m: ${positions.length} position(s), last at (${_fmt(last.$1)}, ${_fmt(last.$2)}) m.",
+        ],
+        assumptions: const ["Positions are row-major: (x + c*dx, y + r*dy)."],
+        warningKeys: const ["warn_drawing_assist"],
+        references: _cadReferences,
+        clauseRefs: clauseRefsFor("drawing_transform"),
+        ok: true,
+        details: {
+          "op": "array",
+          "positions": [
+            for (final p in positions) [p.$1, p.$2]
+          ],
+        },
+      );
+    default:
+      _fail("op", "Transform op must be rotate, mirror or array");
+  }
+}
+
+// ---------------------------------------------------------------------------
 // SVG / DXF export
 // ---------------------------------------------------------------------------
 
@@ -1526,9 +2707,37 @@ CalcResult validatePlanCalc(
   for (final panel in plan.panels) {
     add(panel.x, panel.y);
   }
-  for (final seg in plan.background?.segments ?? const <PlanBackgroundSegment>[]) {
+  for (final seg
+      in plan.background?.segments ?? const <PlanBackgroundSegment>[]) {
     add(seg.x1, seg.y1);
     add(seg.x2, seg.y2);
+  }
+  for (final wall in planWalls(plan)) {
+    add(wall.x1, wall.y1);
+    add(wall.x2, wall.y2);
+  }
+  for (final d in plan.dimensions) {
+    final g = _dimensionGeometry(d);
+    add(d.x1, d.y1);
+    add(d.x2, d.y2);
+    add(g.q1.$1, g.q1.$2);
+    add(g.q2.$1, g.q2.$2);
+    add(g.ext1End.$1, g.ext1End.$2);
+    add(g.ext2End.$1, g.ext2End.$2);
+    add(g.textPos.$1, g.textPos.$2);
+  }
+  for (final l in plan.labels) {
+    add(l.x, l.y);
+  }
+  for (final room in plan.rooms) {
+    if (room.polygon != null) continue;
+    for (final op in room.openings) {
+      final g = _openingGeometry(room, op);
+      add(g.spanStart.$1, g.spanStart.$2);
+      add(g.spanEnd.$1, g.spanEnd.$2);
+      add(g.leafEnd.$1, g.leafEnd.$2);
+      add(g.swingEnd.$1, g.swingEnd.$2);
+    }
   }
   return (minX, minY, maxX, maxY);
 }
@@ -1564,8 +2773,10 @@ String planToSvg(FloorPlan plan,
         '<line x1="${sx(seg.x1).toStringAsFixed(1)}" y1="${sy(seg.y1).toStringAsFixed(1)}" x2="${sx(seg.x2).toStringAsFixed(1)}" y2="${sy(seg.y2).toStringAsFixed(1)}" stroke="#b0b7bd" stroke-width="1"/>');
   }
   for (final room in p.rooms) {
-    final pts =
-        room.points.map((pt) => "${sx(pt.$1).toStringAsFixed(1)},${sy(pt.$2).toStringAsFixed(1)}").join(" ");
+    final pts = room.points
+        .map((pt) =>
+            "${sx(pt.$1).toStringAsFixed(1)},${sy(pt.$2).toStringAsFixed(1)}")
+        .join(" ");
     parts.add(
         '<polygon points="$pts" fill="#f4f6f8" stroke="#1a1a2e" stroke-width="2"/>');
     final cx = sx(room.x + room.lengthM / 2);
@@ -1579,18 +2790,80 @@ String planToSvg(FloorPlan plan,
           '<text x="${sx(room.x + op.offsetM).toStringAsFixed(0)}" y="${(sy(room.y) + 14).toStringAsFixed(0)}" font-size="9" fill="#888">${_xmlEscape(op.kind)} ${_fmt(op.widthM)} m</text>');
     }
   }
-  for (final panel in p.panels) {
+  String svgLine((double, double) a, (double, double) b, String stroke,
+          [double width = 1.4]) =>
+      '<line x1="${sx(a.$1).toStringAsFixed(1)}" y1="${sy(a.$2).toStringAsFixed(1)}" x2="${sx(b.$1).toStringAsFixed(1)}" y2="${sy(b.$2).toStringAsFixed(1)}" stroke="$stroke" stroke-width="$width"/>';
+  for (final wall in planWalls(p)) {
+    for (final (a, b) in _wallFaceLines(wall)) {
+      parts.add(svgLine(a, b, "#212121", 1.6));
+    }
+  }
+  for (final room in p.rooms) {
+    if (room.polygon != null) continue;
+    for (final op in room.openings) {
+      final g = _openingGeometry(room, op);
+      if (op.kind == "window") {
+        final t = room.wallThicknessM;
+        for (final k in [-t / 2, 0.0, t / 2]) {
+          parts.add(svgLine((
+            g.spanStart.$1 + g.inward.$1 * k,
+            g.spanStart.$2 + g.inward.$2 * k
+          ), (
+            g.spanEnd.$1 + g.inward.$1 * k,
+            g.spanEnd.$2 + g.inward.$2 * k
+          ), "#00838f"));
+        }
+      } else {
+        parts.add(svgLine(g.hinge, g.leafEnd, "#6d4c00"));
+        final rPx = (op.widthM * scalePxPerM).toStringAsFixed(1);
+        final sweep = g.sweepSign > 0 ? 1 : 0;
+        parts.add(
+            '<path d="M ${sx(g.leafEnd.$1).toStringAsFixed(1)} ${sy(g.leafEnd.$2).toStringAsFixed(1)} A $rPx $rPx 0 0 $sweep ${sx(g.swingEnd.$1).toStringAsFixed(1)} ${sy(g.swingEnd.$2).toStringAsFixed(1)}" fill="none" stroke="#6d4c00" stroke-width="1.2"/>');
+      }
+    }
+  }
+  for (final d in p.dimensions) {
+    final g = _dimensionGeometry(d);
+    parts.add(svgLine((d.x1, d.y1), g.ext1End, "#00838f", 0.8));
+    parts.add(svgLine((d.x2, d.y2), g.ext2End, "#00838f", 0.8));
+    parts.add(svgLine(g.q1, g.q2, "#00838f", 1.2));
+    for (final q in [g.q1, g.q2]) {
+      parts.add(svgLine(
+          (q.$1 - g.tickDir.$1 * 0.075, q.$2 - g.tickDir.$2 * 0.075),
+          (q.$1 + g.tickDir.$1 * 0.075, q.$2 + g.tickDir.$2 * 0.075),
+          "#00838f",
+          1.2));
+    }
     parts.add(
-        '<rect x="${(sx(panel.x) - 9).toStringAsFixed(0)}" y="${(sy(panel.y) - 9).toStringAsFixed(0)}" width="18" height="18" fill="#1a1a2e"/>');
+        '<text x="${sx(g.textPos.$1).toStringAsFixed(0)}" y="${sy(g.textPos.$2).toStringAsFixed(0)}" font-size="10" text-anchor="middle" fill="#00838f">${g.value.toStringAsFixed(2)}</text>');
+  }
+  for (final l in p.labels) {
+    final lx = sx(l.x), ly = sy(l.y);
+    final rotate = l.rotationDeg == 0
+        ? ""
+        : ' transform="rotate(${(-l.rotationDeg).toStringAsFixed(1)} ${lx.toStringAsFixed(1)} ${ly.toStringAsFixed(1)})"';
+    parts.add(
+        '<text x="${lx.toStringAsFixed(0)}" y="${ly.toStringAsFixed(0)}" font-size="11" fill="#4a148c"$rotate>${_xmlEscape(l.text)}</text>');
+  }
+  for (final panel in p.panels) {
+    final halfPx = 9 * panel.scale;
+    final rotate = panel.rotationDeg == 0
+        ? ""
+        : ' transform="rotate(${(-panel.rotationDeg).toStringAsFixed(1)} ${sx(panel.x).toStringAsFixed(1)} ${sy(panel.y).toStringAsFixed(1)})"';
+    parts.add(
+        '<rect x="${(sx(panel.x) - halfPx).toStringAsFixed(0)}" y="${(sy(panel.y) - halfPx).toStringAsFixed(0)}" width="${(2 * halfPx).toStringAsFixed(0)}" height="${(2 * halfPx).toStringAsFixed(0)}" fill="#1a1a2e"$rotate/>');
     parts.add(
         '<text x="${(sx(panel.x) + 12).toStringAsFixed(0)}" y="${(sy(panel.y) + 4).toStringAsFixed(0)}" font-size="11" font-weight="bold" fill="#1a1a2e">${_xmlEscape(panel.name)}</text>');
   }
   for (final d in p.devices) {
     final color = kindColors[d.kind]!;
     parts.add(
-        '<circle cx="${sx(d.x).toStringAsFixed(1)}" cy="${sy(d.y).toStringAsFixed(1)}" r="8" fill="$color" fill-opacity="0.25" stroke="$color" stroke-width="1.6"/>');
+        '<circle cx="${sx(d.x).toStringAsFixed(1)}" cy="${sy(d.y).toStringAsFixed(1)}" r="${(8 * d.scale).toStringAsFixed(1)}" fill="$color" fill-opacity="0.25" stroke="$color" stroke-width="1.6"/>');
+    final rotate = d.rotationDeg == 0
+        ? ""
+        : ' transform="rotate(${(-d.rotationDeg).toStringAsFixed(1)} ${sx(d.x).toStringAsFixed(1)} ${sy(d.y).toStringAsFixed(1)})"';
     parts.add(
-        '<text x="${sx(d.x).toStringAsFixed(0)}" y="${(sy(d.y) + 3).toStringAsFixed(0)}" font-size="8" text-anchor="middle" fill="$color">${kindSymbol[d.kind]}</text>');
+        '<text x="${sx(d.x).toStringAsFixed(0)}" y="${(sy(d.y) + 3).toStringAsFixed(0)}" font-size="8" text-anchor="middle" fill="$color"$rotate>${kindSymbol[d.kind]}</text>');
     var label = d.id;
     if (d.circuitId != null && circuits.containsKey(d.circuitId)) {
       label += " · ${circuits[d.circuitId]!.name}";
@@ -1672,14 +2945,28 @@ String planToDxf(FloorPlan plan) {
     pair(40, f3(r));
   }
 
-  void text(String layer, double x, double y, double height, String value) {
+  void text(String layer, double x, double y, double height, String value,
+      {double? rotation}) {
     pair(0, "TEXT");
     pair(8, layer);
     pair(10, f3(x));
     pair(20, f3(y));
     pair(30, "0.0");
     pair(40, f3(height));
+    if (rotation != null) pair(50, f3(rotation));
     pair(1, value.replaceAll("\n", " "));
+  }
+
+  void arc(String layer, double x, double y, double r, double startDeg,
+      double endDeg) {
+    pair(0, "ARC");
+    pair(8, layer);
+    pair(10, f3(x));
+    pair(20, f3(y));
+    pair(30, "0.0");
+    pair(40, f3(r));
+    pair(50, f3(startDeg));
+    pair(51, f3(endDeg));
   }
 
   final circuits = {for (final c in p.circuits) c.id: c};
@@ -1696,18 +2983,73 @@ String planToDxf(FloorPlan plan) {
     text("E-TEXT", cx, cy - 0.35, 0.18,
         "${_fmt(room.lengthM)} x ${_fmt(room.widthM)} m");
   }
+  for (final wall in planWalls(p)) {
+    for (final (a, b) in _wallFaceLines(wall)) {
+      line("A-WALL", a.$1, a.$2, b.$1, b.$2);
+    }
+  }
+  for (final room in p.rooms) {
+    for (final op in room.openings) {
+      if (room.polygon != null) {
+        text("E-TEXT", room.x + op.offsetM, room.y, 0.15,
+            "${op.kind} ${_fmt(op.widthM)} m");
+        continue;
+      }
+      final g = _openingGeometry(room, op);
+      if (op.kind == "window") {
+        final t = room.wallThicknessM;
+        for (final k in [-t / 2, 0.0, t / 2]) {
+          line(
+              "A-WINDOW",
+              g.spanStart.$1 + g.inward.$1 * k,
+              g.spanStart.$2 + g.inward.$2 * k,
+              g.spanEnd.$1 + g.inward.$1 * k,
+              g.spanEnd.$2 + g.inward.$2 * k);
+        }
+      } else {
+        line("A-DOOR", g.hinge.$1, g.hinge.$2, g.leafEnd.$1, g.leafEnd.$2);
+        arc("A-DOOR", g.hinge.$1, g.hinge.$2, op.widthM, g.arcStartDeg,
+            g.arcEndDeg);
+      }
+    }
+  }
+  for (final d in p.dimensions) {
+    final g = _dimensionGeometry(d);
+    line("A-DIMS", d.x1, d.y1, g.ext1End.$1, g.ext1End.$2);
+    line("A-DIMS", d.x2, d.y2, g.ext2End.$1, g.ext2End.$2);
+    line("A-DIMS", g.q1.$1, g.q1.$2, g.q2.$1, g.q2.$2);
+    for (final q in [g.q1, g.q2]) {
+      line("A-DIMS", q.$1 - g.tickDir.$1 * 0.075, q.$2 - g.tickDir.$2 * 0.075,
+          q.$1 + g.tickDir.$1 * 0.075, q.$2 + g.tickDir.$2 * 0.075);
+    }
+    text("A-DIMS", g.textPos.$1, g.textPos.$2, 0.2, g.value.toStringAsFixed(2));
+  }
+  for (final l in p.labels) {
+    text("A-LABEL", l.x, l.y, 0.25, l.text, rotation: l.rotationDeg);
+  }
   for (final panel in p.panels) {
-    const half = 0.25;
-    line("E-POWER", panel.x - half, panel.y - half, panel.x + half, panel.y - half);
-    line("E-POWER", panel.x + half, panel.y - half, panel.x + half, panel.y + half);
-    line("E-POWER", panel.x + half, panel.y + half, panel.x - half, panel.y + half);
-    line("E-POWER", panel.x - half, panel.y + half, panel.x - half, panel.y - half);
+    final half = 0.25 * panel.scale;
+    final corners = [
+      for (final (ox, oy) in [
+        (-half, -half),
+        (half, -half),
+        (half, half),
+        (-half, half)
+      ])
+        rotatePoint(
+            panel.x + ox, panel.y + oy, panel.x, panel.y, panel.rotationDeg)
+    ];
+    for (var i = 0; i < corners.length; i++) {
+      final a = corners[i], b = corners[(i + 1) % corners.length];
+      line("E-POWER", a.$1, a.$2, b.$1, b.$2);
+    }
     text("E-TEXT", panel.x + 0.3, panel.y, 0.2, panel.name);
   }
   for (final d in p.devices) {
     final layer = kindLayer[d.kind]!;
-    circle(layer, d.x, d.y, 0.15);
-    text(layer, d.x - 0.08, d.y - 0.06, 0.12, kindSymbol[d.kind]!);
+    circle(layer, d.x, d.y, 0.15 * d.scale);
+    text(layer, d.x - 0.08, d.y - 0.06, 0.12, kindSymbol[d.kind]!,
+        rotation: d.rotationDeg);
     var label = d.id;
     if (d.circuitId != null && circuits.containsKey(d.circuitId)) {
       label += " ${circuits[d.circuitId]!.name}";
@@ -1730,7 +3072,10 @@ CalcResult exportPlan(FloorPlan plan, {String language = "en", String? title}) {
   final svg = planToSvg(p, language: language, title: title);
   final dxf = planToDxf(p);
   int count(String token) => "\n$token\n".allMatches(dxf).length;
-  final entityCount = count("LINE") + count("CIRCLE") + count("TEXT");
+  final entityCount =
+      count("LINE") + count("CIRCLE") + count("TEXT") + count("ARC");
+  final walls = planWalls(p);
+  final openingCount = p.rooms.fold(0, (a, r) => a + r.openings.length);
   return CalcResult(
     calculator: "drawing_export",
     inputs: {"Plan": p.name, "Language": language},
@@ -1739,24 +3084,34 @@ CalcResult exportPlan(FloorPlan plan, {String language = "en", String? title}) {
       "device_count": p.devices.length.toDouble(),
       "panel_count": p.panels.length.toDouble(),
       "circuit_count": p.circuits.length.toDouble(),
+      "wall_count": walls.length.toDouble(),
+      "dimension_count": p.dimensions.length.toDouble(),
+      "label_count": p.labels.length.toDouble(),
+      "opening_count": openingCount.toDouble(),
       "svg_bytes": svg.length.toDouble(),
       "dxf_bytes": dxf.length.toDouble(),
       "dxf_entity_count": entityCount.toDouble(),
       "layer_count": dxfLayers.length.toDouble(),
     },
     steps: [
-      "SVG plan rendered: rooms, device symbols, circuit labels, legend and title block.",
+      "SVG plan rendered: rooms, walls, openings, dimensions, labels, device symbols, circuit labels, legend and title block.",
       "DXF rendered ($entityCount entities on ${dxfLayers.length} layers, units metres) for AutoCAD handoff.",
       "The A3/A4 PDF plan is rendered by the app from the same plan model.",
     ],
     assumptions: const [
-      "DXF is a minimal R12 subset (LINE/CIRCLE/TEXT) — symbols are circles with text tags, not CAD blocks; refine in AutoCAD for issued drawings.",
+      "DXF is a minimal R12 subset (LINE/CIRCLE/TEXT/ARC) — symbols are circles with text tags, not CAD blocks; refine in AutoCAD for issued drawings.",
+      "Walls export as double face lines (explicit plan walls, else derived per room); doors as leaf + swing arc, windows as triple lines, dimensions with extension lines, ticks and value text.",
     ],
     warningKeys: const ["warn_drawing_assist"],
     references: const ["DXF R12 ASCII subset; SVG 1.1"],
     clauseRefs: clauseRefsFor("drawing_export"),
     ok: true,
-    details: {"svg": svg, "dxf": dxf, "dxf_layers": dxfLayers, "plan": p.toJson()},
+    details: {
+      "svg": svg,
+      "dxf": dxf,
+      "dxf_layers": dxfLayers,
+      "plan": p.toJson()
+    },
   );
 }
 
@@ -1771,8 +3126,9 @@ LightingOutcome? roomLuxGrid(PlanRoom room, List<PlanDevice> devices,
   for (final d in luminaires) {
     byId.putIfAbsent(d.luminaire?.id ?? d.luminaireId ?? "", () => []).add(d);
   }
-  final mainId =
-      byId.entries.reduce((a, b) => b.value.length > a.value.length ? b : a).key;
+  final mainId = byId.entries
+      .reduce((a, b) => b.value.length > a.value.length ? b : a)
+      .key;
   Luminaire? inlineLum;
   for (final d in byId[mainId]!) {
     if (d.luminaire != null) {
@@ -1788,9 +3144,7 @@ LightingOutcome? roomLuxGrid(PlanRoom room, List<PlanDevice> devices,
     ceilingM: room.ceilingHeightM,
     workplaneM: room.workingPlaneHeightM,
     luminaire: lum,
-    positions: [
-      for (final d in byId[mainId]!) (d.x - room.x, d.y - room.y)
-    ],
+    positions: [for (final d in byId[mainId]!) (d.x - room.x, d.y - room.y)],
     maintenanceFactor: maintenanceFactor,
     reflectanceSet: reflectanceSet,
     targetLux: room.targetLux,
@@ -1803,15 +3157,40 @@ LightingOutcome? roomLuxGrid(PlanRoom room, List<PlanDevice> devices,
 // DXF import (Phase 13): architectural tracing background + room detection
 // ---------------------------------------------------------------------------
 
-typedef DxfSegment = ({double x1, double y1, double x2, double y2, String layer});
-typedef DxfPolyline = ({List<(double, double)> points, bool closed, String layer});
+typedef DxfSegment = ({
+  double x1,
+  double y1,
+  double x2,
+  double y2,
+  String layer
+});
+typedef DxfPolyline = ({
+  List<(double, double)> points,
+  bool closed,
+  String layer
+});
 typedef DxfCircle = ({double x, double y, double r, String layer});
-typedef DxfText = ({double x, double y, String text, String layer});
+typedef DxfText = ({
+  double x,
+  double y,
+  String text,
+  String layer,
+  double rotation
+});
+typedef DxfArc = ({
+  double x,
+  double y,
+  double r,
+  double startDeg,
+  double endDeg,
+  String layer
+});
 typedef DxfEntities = ({
   List<DxfSegment> segments,
   List<DxfPolyline> polylines,
   List<DxfCircle> circles,
   List<DxfText> texts,
+  List<DxfArc> arcs,
   int insunits,
   double unitScaleToM,
   int entityCount,
@@ -1828,8 +3207,10 @@ const Map<int, double> _dxfUnitScales = {
 double _round4(double x) => (x * 10000 + 1e-7).round() / 10000;
 
 /// Parse the DXF subset we export/consume (LINE/LWPOLYLINE/CIRCLE/
-/// TEXT + legacy POLYLINE/VERTEX/SEQEND). Returns raw entities in
+/// TEXT/ARC + legacy POLYLINE/VERTEX/SEQEND). Returns raw entities in
 /// file units plus the $INSUNITS scale to metres (1.0 when absent).
+/// Arcs are also approximated as 8 segments appended to `segments`;
+/// TEXT rotation (code 50) is captured.
 DxfEntities parseDxfEntities(String dxfText) {
   if (!dxfText.contains("SECTION")) {
     throw const CalcValidationException(
@@ -1850,12 +3231,14 @@ DxfEntities parseDxfEntities(String dxfText) {
     "LWPOLYLINE",
     "CIRCLE",
     "TEXT",
+    "ARC",
     "POLYLINE",
     "VERTEX",
     "SEQEND",
   };
   var insunits = 0;
-  final entities = <({String type, String layer, List<(String, String)> codes})>[];
+  final entities =
+      <({String type, String layer, List<(String, String)> codes})>[];
   ({String type, String layer, List<(String, String)> codes})? current;
   var pendingInsunits = false;
   for (final (code, value) in pairs) {
@@ -1904,6 +3287,7 @@ DxfEntities parseDxfEntities(String dxfText) {
   final polylines = <DxfPolyline>[];
   final circles = <DxfCircle>[];
   final texts = <DxfText>[];
+  final arcs = <DxfArc>[];
   List<(double, double)>? polylineVertices;
   var polylineLayer = "0";
   var polylineClosed = false;
@@ -1943,8 +3327,12 @@ DxfEntities parseDxfEntities(String dxfText) {
           layer: layer
         ));
       case "LWPOLYLINE":
-        final xs = [for (final v in m["10"] ?? const <String>[]) double.tryParse(v) ?? 0.0];
-        final ys = [for (final v in m["20"] ?? const <String>[]) double.tryParse(v) ?? 0.0];
+        final xs = [
+          for (final v in m["10"] ?? const <String>[]) double.tryParse(v) ?? 0.0
+        ];
+        final ys = [
+          for (final v in m["20"] ?? const <String>[]) double.tryParse(v) ?? 0.0
+        ];
         final pts = [
           for (var i = 0; i < min(xs.length, ys.length); i++) (xs[i], ys[i])
         ];
@@ -1958,15 +3346,43 @@ DxfEntities parseDxfEntities(String dxfText) {
       case "VERTEX":
         polylineVertices?.add((fval(m, "10"), fval(m, "20")));
       case "CIRCLE":
-        circles.add(
-            (x: fval(m, "10"), y: fval(m, "20"), r: fval(m, "40"), layer: layer));
+        circles.add((
+          x: fval(m, "10"),
+          y: fval(m, "20"),
+          r: fval(m, "40"),
+          layer: layer
+        ));
       case "TEXT":
         texts.add((
           x: fval(m, "10"),
           y: fval(m, "20"),
           text: (m["1"] ?? const [""]).first,
-          layer: layer
+          layer: layer,
+          rotation: fval(m, "50"),
         ));
+      case "ARC":
+        final arc = (
+          x: fval(m, "10"),
+          y: fval(m, "20"),
+          r: fval(m, "40"),
+          startDeg: fval(m, "50"),
+          endDeg: fval(m, "51"),
+          layer: layer,
+        );
+        arcs.add(arc);
+        var sweep = arc.endDeg - arc.startDeg;
+        while (sweep <= 0) {
+          sweep += 360;
+        }
+        (double, double) arcPoint(int i) {
+          final rad = (arc.startDeg + sweep * i / 8) * pi / 180;
+          return (arc.x + arc.r * cos(rad), arc.y + arc.r * sin(rad));
+        }
+
+        for (var i = 0; i < 8; i++) {
+          final a = arcPoint(i), b = arcPoint(i + 1);
+          segments.add((x1: a.$1, y1: a.$2, x2: b.$1, y2: b.$2, layer: layer));
+        }
       case "SEQEND":
         final pts = polylineVertices;
         if (pts != null && pts.isNotEmpty) {
@@ -1983,6 +3399,7 @@ DxfEntities parseDxfEntities(String dxfText) {
     polylines: polylines,
     circles: circles,
     texts: texts,
+    arcs: arcs,
     insunits: insunits,
     unitScaleToM: _dxfUnitScales[insunits] ?? 1.0,
     entityCount: entities.length,
@@ -1996,7 +3413,8 @@ List<Map<String, dynamic>> _detectRooms(
   final rooms = <Map<String, dynamic>>[];
   final seen = <String>{};
 
-  String keyOf(double x, double y) => "${(x * 1000).round()},${(y * 1000).round()}";
+  String keyOf(double x, double y) =>
+      "${(x * 1000).round()},${(y * 1000).round()}";
 
   void addRoom(List<(double, double)> points, String source) {
     if (points.length < 3) return;
@@ -2008,8 +3426,7 @@ List<Map<String, dynamic>> _detectRooms(
       maxX = max(maxX, x);
       maxY = max(maxY, y);
     }
-    final key =
-        "${keyOf(minX, minY)}|${keyOf(maxX, maxY)}";
+    final key = "${keyOf(minX, minY)}|${keyOf(maxX, maxY)}";
     if (seen.contains(key) || maxX - minX <= 0 || maxY - minY <= 0) return;
     seen.add(key);
     final room = <String, dynamic>{
@@ -2096,6 +3513,246 @@ List<Map<String, dynamic>> _detectRooms(
   return rooms;
 }
 
+/// Reconstruct walls from A-WALL segment pairs (Phase 14 §3): parallel
+/// segments (direction cosine > 0.999, projected overlap > 50% of the
+/// shorter, perpendicular distance 0.05-0.6 m) pair greedily in segment
+/// order into a centreline wall; unpaired segments become 0.2 m walls.
+List<Map<String, dynamic>> _reconstructWalls(List<DxfSegment> segments) {
+  final segs = [
+    for (final s in segments)
+      if (s.layer.toUpperCase() == "A-WALL") s
+  ];
+  final used = List<bool>.filled(segs.length, false);
+  final walls = <Map<String, dynamic>>[];
+  void addWall(double x1, double y1, double x2, double y2, double thickness) {
+    walls.add({
+      "id": "W${walls.length + 1}",
+      "x1": _round3(x1),
+      "y1": _round3(y1),
+      "x2": _round3(x2),
+      "y2": _round3(y2),
+      "thickness_m": _round3(thickness),
+      "height_m": 3.0,
+      "layer": "walls",
+      "room_id": null,
+    });
+  }
+
+  for (var i = 0; i < segs.length; i++) {
+    if (used[i]) continue;
+    final a = segs[i];
+    final la = _dist(a.x1, a.y1, a.x2, a.y2);
+    var paired = false;
+    if (la > _eps) {
+      final ux = (a.x2 - a.x1) / la, uy = (a.y2 - a.y1) / la;
+      for (var j = i + 1; j < segs.length; j++) {
+        if (used[j]) continue;
+        final b = segs[j];
+        final lb = _dist(b.x1, b.y1, b.x2, b.y2);
+        if (lb <= _eps) continue;
+        final vx = (b.x2 - b.x1) / lb, vy = (b.y2 - b.y1) / lb;
+        final dot = ux * vx + uy * vy;
+        if (dot.abs() <= 0.999) continue;
+        final perp = ((b.x1 - a.x1) * uy - (b.y1 - a.y1) * ux).abs();
+        if (perp < 0.05 - 1e-9 || perp > 0.6 + 1e-9) continue;
+        final t1 = (b.x1 - a.x1) * ux + (b.y1 - a.y1) * uy;
+        final t2 = (b.x2 - a.x1) * ux + (b.y2 - a.y1) * uy;
+        final overlap = min(la, max(t1, t2)) - max(0.0, min(t1, t2));
+        if (overlap <= 0.5 * min(la, lb)) continue;
+        final (bx1, by1, bx2, by2) =
+            dot < 0 ? (b.x2, b.y2, b.x1, b.y1) : (b.x1, b.y1, b.x2, b.y2);
+        addWall((a.x1 + bx1) / 2, (a.y1 + by1) / 2, (a.x2 + bx2) / 2,
+            (a.y2 + by2) / 2, perp);
+        used[i] = true;
+        used[j] = true;
+        paired = true;
+        break;
+      }
+    }
+    if (!paired) {
+      addWall(a.x1, a.y1, a.x2, a.y2, 0.2);
+      used[i] = true;
+    }
+  }
+  return walls;
+}
+
+/// Rectangular edges of a detected room map: (wall name, start corner,
+/// unit direction, length).
+List<(String, (double, double), (double, double), double)> _roomEdges(
+    Map<String, dynamic> room) {
+  final x = (room["x"] as num).toDouble();
+  final y = (room["y"] as num).toDouble();
+  final l = (room["length_m"] as num).toDouble();
+  final w = (room["width_m"] as num).toDouble();
+  return [
+    ("south", (x, y), (1.0, 0.0), l),
+    ("north", (x, y + w), (1.0, 0.0), l),
+    ("west", (x, y), (0.0, 1.0), w),
+    ("east", (x + l, y), (0.0, 1.0), w),
+  ];
+}
+
+/// Attach an opening at [point] to the nearest room edge within 1.0 m
+/// (Phase 14 §3). For doors [point] is the hinge (offset = hinge
+/// projection); for windows it is the span centre (offset = projection
+/// minus half the width). Attached openings merge into the room map.
+Map<String, dynamic> _attachOpening(
+  List<Map<String, dynamic>> rooms,
+  (double, double) point,
+  double width,
+  String kind,
+) {
+  Map<String, dynamic>? bestRoom;
+  String? bestWall;
+  var bestDist = double.infinity;
+  var bestOffset = 0.0;
+  for (final room in rooms) {
+    for (final (name, start, u, len) in _roomEdges(room)) {
+      final end = (start.$1 + u.$1 * len, start.$2 + u.$2 * len);
+      final dist = _pointSegmentDistance(
+          point.$1, point.$2, start.$1, start.$2, end.$1, end.$2);
+      if (dist < bestDist) {
+        final t = ((point.$1 - start.$1) * u.$1 + (point.$2 - start.$2) * u.$2)
+            .clamp(0.0, len);
+        bestDist = dist;
+        bestRoom = room;
+        bestWall = name;
+        bestOffset = kind == "window" ? max(0.0, t - width / 2) : t;
+      }
+    }
+  }
+  if (bestRoom == null || bestDist > 1.0) {
+    return {
+      "wall": null,
+      "offset_m": null,
+      "width_m": _round3(width),
+      "kind": kind,
+      "hinge": "start",
+      "room_id": null,
+    };
+  }
+  final opening = <String, dynamic>{
+    "wall": bestWall,
+    "offset_m": _round3(bestOffset),
+    "width_m": _round3(width),
+    "kind": kind,
+    "hinge": "start",
+  };
+  final roomOpenings =
+      (bestRoom["openings"] as List?) ?? <Map<String, dynamic>>[];
+  roomOpenings.add(opening);
+  bestRoom["openings"] = roomOpenings;
+  return {...opening, "room_id": bestRoom["id"]};
+}
+
+/// Reconstruct door openings from A-DOOR arcs and window openings from
+/// A-WINDOW segment clusters (Phase 14 §3).
+List<Map<String, dynamic>> _reconstructOpenings(
+  List<DxfSegment> segments,
+  List<DxfArc> arcs,
+  List<Map<String, dynamic>> rooms,
+) {
+  final openings = <Map<String, dynamic>>[];
+  for (final arc in arcs) {
+    if (arc.layer.toUpperCase() != "A-DOOR") continue;
+    openings.add(_attachOpening(rooms, (arc.x, arc.y), arc.r, "door"));
+  }
+  final winSegs = [
+    for (final s in segments)
+      if (s.layer.toUpperCase() == "A-WINDOW") s
+  ];
+  (double, double) mid(DxfSegment s) => ((s.x1 + s.x2) / 2, (s.y1 + s.y2) / 2);
+  final clusters = <List<DxfSegment>>[];
+  for (final s in winSegs) {
+    final m = mid(s);
+    List<DxfSegment>? home;
+    for (final cluster in clusters) {
+      if (cluster.any((o) {
+        final om = mid(o);
+        return _dist(m.$1, m.$2, om.$1, om.$2) <= 0.3;
+      })) {
+        home = cluster;
+        break;
+      }
+    }
+    if (home != null) {
+      home.add(s);
+    } else {
+      clusters.add([s]);
+    }
+  }
+  for (final cluster in clusters) {
+    final width = cluster.map((s) => _dist(s.x1, s.y1, s.x2, s.y2)).reduce(max);
+    var cx = 0.0, cy = 0.0;
+    for (final s in cluster) {
+      final m = mid(s);
+      cx += m.$1;
+      cy += m.$2;
+    }
+    openings.add(_attachOpening(
+        rooms, (cx / cluster.length, cy / cluster.length), width, "window"));
+  }
+  return openings;
+}
+
+/// Reconstruct dimensions from A-DIMS numeric texts paired with the
+/// nearest matching-length LINE (Phase 14 §3).
+List<Map<String, dynamic>> _reconstructDimensions(
+  List<DxfSegment> segments,
+  List<DxfText> texts,
+) {
+  final lines = [
+    for (final s in segments)
+      if (s.layer.toUpperCase() == "A-DIMS") s
+  ];
+  final used = List<bool>.filled(lines.length, false);
+  final dimensions = <Map<String, dynamic>>[];
+  for (final t in texts) {
+    if (t.layer.toUpperCase() != "A-DIMS") continue;
+    final value = double.tryParse(t.text.trim());
+    if (value == null) continue;
+    var best = -1;
+    var bestLenDiff = double.infinity;
+    var bestDist = double.infinity;
+    for (var j = 0; j < lines.length; j++) {
+      if (used[j]) continue;
+      final s = lines[j];
+      final lenDiff = (_dist(s.x1, s.y1, s.x2, s.y2) - value).abs();
+      if (lenDiff > 0.05) continue;
+      final dist = _pointSegmentDistance(t.x, t.y, s.x1, s.y1, s.x2, s.y2);
+      if (dist > 1.0) continue;
+      if (lenDiff < bestLenDiff - 1e-12 ||
+          ((lenDiff - bestLenDiff).abs() <= 1e-12 && dist < bestDist)) {
+        best = j;
+        bestLenDiff = lenDiff;
+        bestDist = dist;
+      }
+    }
+    if (best < 0) continue;
+    used[best] = true;
+    final s = lines[best];
+    final dx = (s.x2 - s.x1).abs(), dy = (s.y2 - s.y1).abs();
+    final (kind, axis) = dy <= 1e-6 && dx > 1e-6
+        ? ("linear", "x")
+        : dx <= 1e-6 && dy > 1e-6
+            ? ("linear", "y")
+            : ("aligned", "x");
+    dimensions.add({
+      "id": "DM${dimensions.length + 1}",
+      "kind": kind,
+      "axis": axis,
+      "x1": _round3(s.x1),
+      "y1": _round3(s.y1),
+      "x2": _round3(s.x2),
+      "y2": _round3(s.y2),
+      "offset_m": 0.5,
+      "layer": "dimensions",
+    });
+  }
+  return dimensions;
+}
+
 /// Import a DXF floor plan as a tracing background + detected rooms.
 /// Scale: explicit [scaleFactor], else two-point [calibration]
 /// {p1: [x, y], p2: [x, y], distance_m: D} in file units, else the
@@ -2162,6 +3819,30 @@ CalcResult calculateDxfImport({
       )
   ];
   final rooms = _detectRooms(segments, polylines);
+  final scaledArcs = <DxfArc>[
+    for (final a in parsed.arcs)
+      (
+        x: sx(a.x),
+        y: sx(a.y),
+        r: _round4(a.r * scale),
+        startDeg: a.startDeg,
+        endDeg: a.endDeg,
+        layer: a.layer
+      )
+  ];
+  final scaledTexts = <DxfText>[
+    for (final t in parsed.texts)
+      (
+        x: sx(t.x),
+        y: sx(t.y),
+        text: t.text,
+        layer: t.layer,
+        rotation: t.rotation
+      )
+  ];
+  final walls = _reconstructWalls(segments);
+  final openings = _reconstructOpenings(segments, scaledArcs, rooms);
+  final dimensions = _reconstructDimensions(segments, scaledTexts);
   final layers = <String, int>{};
   for (final s in segments) {
     layers[s.layer] = (layers[s.layer] ?? 0) + 1;
@@ -2202,18 +3883,24 @@ CalcResult calculateDxfImport({
       "circle_count": parsed.circles.length.toDouble(),
       "text_count": parsed.texts.length.toDouble(),
       "entity_count": parsed.entityCount.toDouble(),
+      "wall_count": walls.length.toDouble(),
+      "dimension_count": dimensions.length.toDouble(),
+      "opening_count": openings.length.toDouble(),
+      "arc_count": parsed.arcs.length.toDouble(),
       "scale": scale,
       "insunits": parsed.insunits.toDouble(),
     },
     steps: [
-      "Parsed ${parsed.entityCount} entit(ies): ${segments.length} segment(s), ${parsed.circles.length} circle(s), ${parsed.texts.length} text(s) on ${layers.length} layer(s).",
+      "Parsed ${parsed.entityCount} entit(ies): ${segments.length} segment(s), ${parsed.circles.length} circle(s), ${parsed.texts.length} text(s), ${parsed.arcs.length} arc(s) on ${layers.length} layer(s).",
       "Scale to metres: x${_fmt(scale)} ($scaleSource).",
       "Plan bounds: x ${_fmt(bounds["min_x"]!)}..${_fmt(bounds["max_x"]!)} m, y ${_fmt(bounds["min_y"]!)}..${_fmt(bounds["max_y"]!)} m.",
       "Detected ${rooms.length} room(s) from closed geometry; the full linework is returned as a background tracing layer for the plan editor.",
+      "Reconstructed ${walls.length} wall(s) from A-WALL pairs, ${dimensions.length} dimension(s) from A-DIMS, ${openings.length} opening(s) from A-DOOR/A-WINDOW (attached openings merged into their rooms).",
     ],
     assumptions: const [
-      "DXF subset: LINE/LWPOLYLINE/POLYLINE/CIRCLE/TEXT entities; blocks, splines and hatches are not imported — explode blocks in CAD before import if walls are missing.",
+      "DXF subset: LINE/LWPOLYLINE/POLYLINE/CIRCLE/TEXT/ARC entities; blocks, splines and hatches are not imported — explode blocks in CAD before import if walls are missing.",
       "Room detection: closed polylines and axis-aligned A-ROOM line rectangles (round-trips with the app's own DXF export); detected rooms default to 3.0 m ceilings and custom use — edit after import.",
+      "CAD reconstruction: A-WALL parallel pairs become centreline walls; A-DOOR arcs become door openings at the arc centre; A-WINDOW clusters become windows; A-DIMS numeric texts pair with matching-length lines. Openings attach to the nearest room edge within 1.0 m.",
       "Two-point calibration points are given in raw file units (before scaling).",
     ],
     warningKeys: warnings,
@@ -2225,6 +3912,9 @@ CalcResult calculateDxfImport({
       "rooms": rooms,
       "layers": layers,
       "bounds": bounds,
+      "walls": walls,
+      "dimensions": dimensions,
+      "openings": openings,
     },
   );
 }

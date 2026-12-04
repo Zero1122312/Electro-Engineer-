@@ -6,7 +6,7 @@ read). Regenerate after any sign-off (see PHASE12_NOTES.md).
 
 ## Gate status
 
-- Rows: **60** total · **8 signed** · **52 open** (13.3% signed)
+- Rows: **61** total · **8 signed** · **53 open** (13.1% signed)
 - Release-blocking open (rows 1-10): **10** — while > 0 every release stays labeled preliminary/educational
 - High-priority open: **17**
 - Signed: Elsewedy rows 39-46 (Mohamed, 2026-12-04). Manufacturer-data approval — Egyptian Code compliance is rows 11-12.
@@ -33,7 +33,7 @@ read). Regenerate after any sign-off (see PHASE12_NOTES.md).
 | Elsewedy Egyptian reference | 2 | 8 | 8 | 0 | 0 | 0 |
 | Site & testing | 7 | 6 | 0 | 6 | 0 | 4 |
 | BOQ & reports | 8 | 1 | 0 | 1 | 0 | 1 |
-| Drawing Studio | 9 | 1 | 0 | 1 | 0 | 0 |
+| Drawing Studio | 9 | 2 | 0 | 2 | 0 | 0 |
 | AI Engineer | 10 | 1 | 0 | 1 | 0 | 0 |
 | Project Manager | 11 | 1 | 0 | 1 | 0 | 0 |
 
@@ -146,6 +146,7 @@ read). Regenerate after any sign-off (see PHASE12_NOTES.md).
 | Row | Status | Priority | Item | Mohamed must check | Where |
 |---|---|---|---|---|---|
 | 54 | open | normal | Drawing Studio guidance values (§2.33) | Confirm coverage radius, 200 W socket load, route height, conduit classes, default Ik 6 kA. | `calculation_engine/drawing.py` |
+| 61 | open | normal | CAD/DIALux-style UI conventions + realistic-mode shading approximations (§2.40) | Confirm CAD conventions (snap priority endpoint>midpoint>center>grid, dimension geometry, wall-closure rule, DXF layer map incl. E-LITE) and realistic-mode Lambert shading approximations (0-1000 lx -> 0.25-1.0 brightness, glow sprites) against office CAD practice; shading is visualisation only, not a lighting calculation. | `calculation_engine/drawing.py; docs/ENGINEERING_RULES.md §13` |
 
 ### AI Engineer — المهندس الذكي (Phase 10)
 

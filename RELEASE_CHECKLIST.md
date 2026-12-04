@@ -1,20 +1,21 @@
-# Release Checklist — Electro Engineer 1.0.0
+# Release Checklist — Electro Engineer 1.1.0
 
-Phase 12 launch prep. Everything code-side is done; the steps
+Phase 12 launch prep; versions refreshed at Phase 14 (Drawing
+Studio Pro). Everything code-side is done; the steps
 below are the ones only Mohamed can perform (signing identity,
 store account, licensed-table sign-offs). Work top to bottom.
 
 ## 0. Version scheme (documented, Phase 12)
 
-- **App version** (`mobile/pubspec.yaml`): `1.0.0+1` — semver
+- **App version** (`mobile/pubspec.yaml`): `1.1.0+2` — semver
   `MAJOR.MINOR.PATCH` + build number. Bump PATCH for fixes,
   MINOR for features; increment `+N` on every store upload.
 - **Engine version** (`calculation_engine/result.py`
-  `ENGINE_VERSION`, currently **1.11.0**) is independent: it
+  `ENGINE_VERSION`, currently **1.13.0**) is independent: it
   versions the calculation data/formulas and appears in About,
   PDFs and API responses. Bump it whenever engine data changes
   (e.g. after a sign-off row lands).
-- **API version** (`backend/app/main.py`, currently **0.12.0**)
+- **API version** (`backend/app/main.py`, currently **0.14.0**)
   versions the HTTP surface only.
 
 ## 1. Licensed-table gate (do this first)

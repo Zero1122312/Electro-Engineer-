@@ -77,7 +77,7 @@ class CalcValidationException implements Exception {
   String toString() => "CalcValidationException($field): $message";
 }
 
-const String engineVersion = "1.12.0";
+const String engineVersion = "1.13.0";
 
 const Map<String, String> warningTextsEn = {
   "warn_low_pf": "Low power factor (< 0.8) — consider power-factor correction.",

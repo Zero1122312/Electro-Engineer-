@@ -124,8 +124,8 @@ FloorPlan failPlan() => FloorPlan(
     );
 
 void main() {
-  test("engine version is 1.9.0", () {
-    expect(engineVersion, "1.12.0");
+  test("engine version is 1.13.0", () {
+    expect(engineVersion, "1.13.0");
   });
 
   test("snapToGrid rounds half up", () {
@@ -209,15 +209,20 @@ void main() {
     final e = exportPlan(samplePlan());
     expect(e.values["room_count"], 1);
     expect(e.values["device_count"], 5);
-    expect(e.values["dxf_entity_count"], 28);
-    expect(e.values["layer_count"], 7);
+    expect(e.values["dxf_entity_count"], 36);
+    expect(e.values["layer_count"], 12);
+    expect(e.values["wall_count"], 4);
+    expect(e.values["dimension_count"], 0);
+    expect(e.values["label_count"], 0);
+    expect(e.values["opening_count"], 0);
     final svg = e.details["svg"] as String;
     expect(svg.startsWith("<svg"), isTrue);
     expect(svg.contains("Office"), isTrue);
     expect(svg.contains("Legend"), isTrue);
     final dxf = e.details["dxf"] as String;
     expect(dxf.contains("ENTITIES"), isTrue);
-    expect(dxf.contains("E-LIGHT"), isTrue);
+    expect(dxf.contains("E-LITE"), isTrue);
+    expect(dxf.contains("E-LIGHT"), isFalse);
     expect(dxf.trimRight().endsWith("EOF"), isTrue);
     expect(planToDxf(samplePlan()), dxf);
   });

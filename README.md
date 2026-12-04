@@ -56,7 +56,7 @@ Or push to GitHub: `.github/workflows/build.yml` runs the Python tests, then Flu
 
 ## Engine consistency
 
-The Dart calculators mirror the Python engine formula-for-formula. Both are locked to the same hand-computed reference vectors in `calculation_engine/reference_vectors.json` (cases A–BG), enforced by `tests/test_reference_vectors.py` and the Dart parity tests (`calc_test.dart`, `lighting_design_test.dart`, `power_design_test.dart`, `fire_elv_test.dart`).
+The Dart calculators mirror the Python engine formula-for-formula. Both are locked to the same hand-computed reference vectors in `calculation_engine/reference_vectors.json` (cases A–BZ), enforced by `tests/test_reference_vectors.py` and the Dart parity tests (`calc_test.dart`, `lighting_design_test.dart`, `power_design_test.dart`, `fire_elv_test.dart`, `drawing_cad_test.dart`).
 
 ## Phase 2–6 scope (delivered)
 
@@ -72,5 +72,6 @@ The Dart calculators mirror the Python engine formula-for-formula. Both are lock
 - **Phase 11 — Project Manager:** tasks, milestones and per-system site-progress tracking per project; progress/schedule-health/open-issues rollups over stored results; auto-collected versioned document register; multi-project dashboard (progress rings, BOQ/demand totals, alerts); Arabic/English progress-report PDF; `/projects/*` PM API. See `PHASE11_REPORT.md`.
 - **Phase 12 — Launch prep:** onboarding tour + one-tap sample project, brand assets (icon/splash), local error log + friendly error screen, backend structured logging, licensed-table gate as data with in-app Verification screen and sign-off dashboard, release/store documentation with screenshot mockups, SQLite migration core (flag off). All 12 blueprint modules delivered. See `PHASE12_REPORT.md`, `RELEASE_CHECKLIST.md`.
 - **Phase 13 — 3D & Photometry:** IES/LDT manufacturer photometry import driving point-by-point I(θ, φ) and split-flux UF, CIE 117 UGR glare rating with EN 12464-1 task limits, isometric 3D false-colour room view with wall illuminance bands and isolux contours, DXF floor-plan import (units/calibration, room detection, tracing background), BRE daylight factor + simplified EN 15193 LENI. See `PHASE13_REPORT.md`.
+- **Phase 14 — Drawing Studio Pro:** CAD plan model (layers, walls, dimensions, labels) with snap/dimension/wall-closure/layer/transform calculators, full DXF CAD round-trip (walls, door swing arcs, windows, dimension geometry; E-LITE layer), a CAD/DIALux-style drawing workspace (ribbon, layers, inspector, live lux/UGR strip, luminaire catalog) and a realistic-shaded 3D mode alongside false-colour. See `PHASE14_REPORT.md`.
 
 Licensed-table verification remains gated on reviewer sign-off (`docs/TABLE_VERIFICATION.md`).

@@ -509,16 +509,99 @@ from placed luminaires (majority type when mixed) vs target/U0.
 
 ### 12.5 Export (`drawing_export`)
 
-SVG: rooms, device symbols, circuit labels, legend, title block
-(AR/EN). DXF: minimal ASCII R12 subset (LINE/CIRCLE/TEXT, metres,
-layers A-ROOM/E-LIGHT/E-FIRE/E-POWER/E-ELV/E-CIRCUIT/E-TEXT) for
-AutoCAD handoff — symbols are circles with text tags, not blocks.
-The app renders the A4/A3 landscape plan PDF (title block, legend,
-optional lux heatmap and validation summary) from the same model.
+SVG: rooms, walls, openings, dimensions, labels, device symbols,
+circuit labels, legend, title block (AR/EN). DXF: minimal ASCII
+R12 subset (LINE/CIRCLE/TEXT/ARC, metres; layer map in §13.4) for
+AutoCAD handoff — device symbols are circles with text tags, not
+blocks. The app renders the A4/A3 landscape plan PDF (title
+block, legend, optional lux heatmap and validation summary) from
+the same model.
 
-## 13. AI Engineer (Phase 10)
+## 13. Drawing Studio Pro CAD model (Phase 14)
 
-### 13.1 Grounding rule
+### 13.1 Plan layers and object mapping
+
+The plan carries CAD layers (`walls`, `openings`, `lighting`,
+`fire`, `power`, `elv`, `dimensions`, `labels`, `circuits`,
+`background` — injected with default colours when absent; colour
+must be `#rrggbb`). Walls (segment + thickness/height), dimensions
+(aligned/linear), labels (rotated text), device/panel
+rotation + scale, room wall thickness and door hinge/swing extend
+the Phase 9 model; every field is optional and defaults preserve
+Phase 9 behaviour. Effective layer: rooms→walls, openings→
+openings, luminaires→lighting, detectors/sounders→fire,
+sockets/switches/panels→power, cameras→elv, circuits→circuits,
+background→background; walls/dimensions/labels carry their own
+layer (`drawing_layer_objects`).
+
+### 13.2 Snap priority (`drawing_snap_point`)
+
+Candidates: endpoints (room vertices, wall and dimension
+endpoints), midpoints (room-edge and wall midpoints), centers
+(room bbox centers, device/panel positions), generated rooms →
+walls → dimensions → devices → panels. The nearest candidate
+within tolerance wins; ties (Δ ≤ 1e-9 m) break endpoint >
+midpoint > center, then generation order. Otherwise grid snap
+(round half up); a grid snap that does not move the point reports
+`snap_type = none`.
+
+### 13.3 Dimension geometry, wall closure, transforms
+
+Aligned value = hypot(dx, dy); linear = |dx| (axis x) or |dy|
+(axis y); display text is 2-decimal. The dimension line sits at
+the measured points shifted along the unit normal (−dy, dx)/len
+by `offset_m` (linear: y1+offset / x1+offset), with extension
+lines overshooting 0.2 m, 0.15 m ticks at 45° centred on the
+dimension points, and the value text 0.1 m along the offset
+normal. Wall closure: nodes are endpoints rounded to 3 decimals;
+closed iff ≥ 3 walls, every node degree == 2, and one cycle from
+the first wall's start covers all walls (area by shoelace).
+Transforms: rotate CCW-positive about a centre, mirror across
+x = at / y = at, rectangular arrays row-major
+(`drawing_transform`).
+
+### 13.4 DXF layer map and CAD round-trip
+
+Layers: A-WALL, A-DOOR, A-WINDOW, A-ROOM, A-DIMS, A-LABEL,
+E-LITE (renamed from E-LIGHT in Phase 14), E-FIRE, E-POWER,
+E-ELV, E-CIRCUIT, E-TEXT. Walls export as double lines offset
+±thickness/2 on A-WALL (explicit plan walls, else one wall per
+room edge); doors as leaf LINE + swing ARC on A-DOOR (hinge at
+the opening offset, leaf into the room, arc rotating toward the
+closed position by `swing_deg`); windows as three lines across
+the wall on A-WINDOW; dimensions as extension/dimension/tick
+lines + value TEXT on A-DIMS; labels as rotated TEXT on A-LABEL;
+panels as rotated rectangles (half-size 0.25·scale), devices as
+circles (r = 0.15·scale) with rotated symbol text. Opening
+offsets measure from the edge start corner (south/north: west
+corner eastward; west/east: south corner northward). Import
+reconstructs: A-WALL parallel pairs (cosine > 0.999, overlap
+> 50%, distance 0.05–0.6 m) become walls at the pair distance
+(unpaired: 0.2 m); A-DOOR arcs become doors (hinge = arc centre,
+width = radius) and A-WINDOW midpoint clusters (≤ 0.3 m) become
+windows, attached to the nearest rectangular room edge within
+1.0 m; A-DIMS numeric texts pair with the nearest line whose
+length matches within 0.05 m. Arcs also appear in the tracing
+background as 8-segment approximations.
+
+### 13.5 Realistic-mode shading approximation
+
+The 3D realistic mode is a visualisation of the same
+point-by-point numbers, not a rendering engine: Lambert-shaded
+solid faces whose brightness factor comes from face mean
+illuminance (floor from the lux-grid mean, walls from wall band
+means, normalised 0–1000 lx → 0.25–1.0), radial-gradient glow
+sprites at luminaire positions scaled by flux, light-grey
+ceiling, faint workplane grid. False-colour remains the
+engineering-readable view; neither view may be quoted as a
+measured lux result — the grid values are the result. The
+design-assist disclaimer (§12) is unchanged: plans, dimensions
+and shading are design aids, not issued-for-construction
+drawings. Sign-off: TABLE_VERIFICATION §2.40, row 61.
+
+## 14. AI Engineer (Phase 10)
+
+### 14.1 Grounding rule
 
 The AI Engineer never originates engineering numbers. Every number
 it reports is produced by a Phase 1–9 calculator or copied from a
@@ -526,10 +609,10 @@ stored calculation result / Codes Library entry, and carries the
 `result_id` of the producing run plus that run's clause references.
 When an essential brief field is missing, the assistant returns
 questions instead of guessing. An optional backend LLM may only
-rephrase tool outputs: the number guard (§13.5) strips any sentence
+rephrase tool outputs: the number guard (§14.5) strips any sentence
 whose numbers do not appear in the tool outputs.
 
-### 13.2 Brief parser (`ai_parse_brief`)
+### 14.2 Brief parser (`ai_parse_brief`)
 
 Rule-based AR/EN extraction over digit-folded, search-normalised
 text (Arabic-Indic digits supported): dimensions (`6×4`, `في`,
@@ -548,7 +631,7 @@ phrase is never misread as a load phase. Missing essentials
 (dimensions, space type or target lux, loads, load power) are
 returned as AR/EN questions; `ok` only when complete.
 
-### 13.3 Design pipeline (`ai_design_package`)
+### 14.3 Design pipeline (`ai_design_package`)
 
 One space per brief. Sequence: R1 fault level (transformer/
 utility, else brief Ik, else the 6 kA Phase 9 default) → R2
@@ -573,7 +656,7 @@ BOQ takeoff, pricing and cable schedule. Validation issues map to
 bilingual fix suggestions. Package `ok` = panel ∧ validation ∧
 feeder ∧ lighting.
 
-### 13.4 Q&A layers
+### 14.4 Q&A layers
 
 Codes Q&A (`ai_codes_qa`): synonym-expanded (AR/EN) Phase 2
 search; answers are assembled from library summaries only, each
@@ -589,7 +672,7 @@ project intent → project Q&A; brief-like text (dimensions, loads,
 sockets, or design hint + space type) → design package; else
 Codes Q&A.
 
-### 13.5 Number guard (`ai_number_guard`)
+### 14.5 Number guard (`ai_number_guard`)
 
 Allowed numbers = every numeric value in the tool outputs, every
 number inside their step/summary/answer strings, and every list
@@ -601,9 +684,9 @@ backend `/ai/chat` applies the guard to every LLM reply and falls
 back to the rule-based answer without a key, on LLM error, or when
 the guard leaves nothing usable.
 
-## 14. Project Manager (Phase 11)
+## 15. Project Manager (Phase 11)
 
-### 14.1 Progress computation (`pm_project_status`)
+### 15.1 Progress computation (`pm_project_status`)
 
 Task progress is the weighted mean of status completion (done
 100 %, in-progress 50 %, todo/blocked 0 %; per-task weights, default
@@ -615,7 +698,7 @@ components (task %, site %); with neither, overall is 0 and
 reported as -1 sentinels (copied from the latest stored
 `boq_pricing` / `load_schedule` results when present).
 
-### 14.2 Schedule health and open issues
+### 15.2 Schedule health and open issues
 
 Milestone status: complete (>= 100 %), overdue (date before
 `today` and < 100 %), at-risk (due within 14 days and < 80 %),
@@ -628,7 +711,7 @@ pending sign-off rows; failed circuits and failed test records
 are detail counts (they already sit inside failed calculations).
 `today` is an explicit input so results are reproducible.
 
-### 14.3 Document register (`pm_document_register`)
+### 15.3 Document register (`pm_document_register`)
 
 Stored results auto-collect into kinds — report_pack, boq, plan
 (drawing_*), certificate (site-testing calculators),
@@ -637,9 +720,9 @@ design_package (ai_design_package), calculation (everything else)
 Repeated (kind, title) pairs are versioned chronologically; the
 newest is flagged current.
 
-### 14.4 Dashboard and progress report
+### 15.4 Dashboard and progress report
 
-`pm_dashboard` runs the §14.1–14.2 rollup per project and totals
+`pm_dashboard` runs the §15.1–15.2 rollup per project and totals
 BOQ (EGP), demand (kW), open issues and average progress.
 `pm_progress_report` emits the report manifest (cover, summary,
 milestone timeline, task table, site-progress series, document
@@ -652,9 +735,9 @@ sign-off (TABLE_VERIFICATION §2.35, row 56).
 
 **Standing disclaimer (appears in-app and in PDFs):** Electro Engineer Phase 1 provides preliminary calculations based on standard engineering formulas and typical tabulated values. Verify all results against the licensed current editions of the applicable standards and project specifications, and obtain specialist review before construction or professional release.
 
-## 15. Launch rules (Phase 12)
+## 16. Launch rules (Phase 12)
 
-### 15.1 Verification gate as data
+### 16.1 Verification gate as data
 
 `docs/TABLE_VERIFICATION.md` §4 is mirrored as structured data in
 `calculation_engine/verification.py` (Dart:
@@ -667,7 +750,7 @@ values changed, row flipped in verification.py, Dart data
 regenerated. The in-app Verification screen shows the same state
 to users — the gate is transparency, not marketing.
 
-### 15.2 Error handling
+### 16.2 Error handling
 
 The app captures Flutter/platform/zone errors into a bounded
 on-device log (50 entries, stack truncated) with a friendly
@@ -677,13 +760,13 @@ for human logs) and returns `{detail, request_id}` on unhandled
 errors. No third-party crash SDK ships without Mohamed's choice
 (RELEASE_CHECKLIST.md §6).
 
-### 15.3 Versioning
+### 16.3 Versioning
 
 App semver (`1.0.0+build`), engine version and API version move
 independently (RELEASE_CHECKLIST.md §0). Engine data changes
 always bump `ENGINE_VERSION` and re-run the reference vectors.
 
-### 15.4 Persistence migration
+### 16.4 Persistence migration
 
 SharedPreferences-JSON remains the live store. The SQLite
 migration transform + verifier live in
@@ -692,9 +775,9 @@ migration transform + verifier live in
 `docs/PERSISTENCE_MIGRATION.md`. Legacy blobs are kept as backup
 for one release after any future switch.
 
-## 16. Photometry, UGR, daylight, DXF import (Phase 13)
+## 17. Photometry, UGR, daylight, DXF import (Phase 13)
 
-### 16.1 Manufacturer photometry (IES LM-63 / EULUMDAT)
+### 17.1 Manufacturer photometry (IES LM-63 / EULUMDAT)
 
 Imported files become a photometry dict of absolute candela on a
 (phi, gamma) grid. IES relative photometry scales by
@@ -714,7 +797,7 @@ rotationally averaged cd/klm table for table-based paths.
 Synthetic sample files in `calculation_engine/samples/` are
 test fixtures, never manufacturer data.
 
-### 16.2 UGR (CIE 117)
+### 17.2 UGR (CIE 117)
 
 UGR = 8·log10((0.25/Lb)·Σ L²ω/p²) over luminaires with
 forward distance > 0.05 m from the observer. L =
@@ -725,7 +808,7 @@ Lb = ρ_avg·Eavg/π with Eavg from the photometric-UF lumen
 method. Limits are per-task EN 12464-1 guidance
 (`SPACE_TYPES.ugr_limit`), metadata level — §2.36 sign-off.
 
-### 16.3 Daylight and LENI
+### 17.3 Daylight and LENI
 
 DF_avg = T·Aw·θ·M/(A_total·(1−ρ_avg²)) [%] (BRE/Lynes).
 Components split by flux fractions (vertical-window factor
@@ -736,7 +819,7 @@ to 2.5, else 0.2). LENI = P·t·F_D·F_O/(1000·A) with DF-binned
 F_D — §2.37/§2.38 sign-off. Daylight outputs are estimates;
 detailed design needs a daylight model.
 
-### 16.4 Isolux, wall illuminance, 3D view
+### 17.4 Isolux, wall illuminance, 3D view
 
 Isolux contours: marching squares on the lux grid (linear edge
 interpolation, centre-average saddle decider). Wall
@@ -746,14 +829,16 @@ the workplane grid (capped 40×40) plus wall bands from
 `wall_illuminance_direct`; it is a visualisation of the same
 point-by-point numbers, not a ray-traced render.
 
-### 16.5 DXF import
+### 17.5 DXF import
 
-Subset: LINE/LWPOLYLINE/POLYLINE+VERTEX/CIRCLE/TEXT with
+Subset: LINE/LWPOLYLINE/POLYLINE+VERTEX/CIRCLE/TEXT/ARC with
 $INSUNITS scaling; explicit scale factor or two-point
 calibration (points in raw file units) overrides. Rooms are
 detected from closed polylines and A-ROOM axis-aligned
 rectangles (horizontal-pair + vertical-coverage rule, so
 adjacent rooms sharing a wall resolve); all linework returns
 as a plan `background` tracing layer preserved through
-validation, SVG and the editor. Blocks/splines/hatches are
-not imported — §2.39 sign-off.
+validation, SVG and the editor. Phase 14 additionally
+reconstructs walls, openings and dimensions from the CAD
+layers (§13.4). Blocks/splines/hatches are not imported —
+§2.39/§2.40 sign-off.

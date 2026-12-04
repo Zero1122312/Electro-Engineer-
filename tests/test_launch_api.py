@@ -19,7 +19,7 @@ def test_health_has_request_id_header():
     r = client.get("/health")
     assert r.status_code == 200
     assert r.headers.get("x-request-id")
-    assert r.json()["engine_version"] == "1.12.0"
+    assert r.json()["engine_version"] == "1.13.0"
 
 
 def test_request_id_echoed_when_supplied():
@@ -32,7 +32,7 @@ def test_verification_endpoint():
     assert r.status_code == 200
     body = r.json()
     assert body["calculator"] == "verification_status"
-    assert body["values"]["total_rows"] == 60
+    assert body["values"]["total_rows"] == 61
     assert body["values"]["signed_rows"] == 8
     assert body["values"]["blocking_open"] == 10
     assert body["ok"] is False

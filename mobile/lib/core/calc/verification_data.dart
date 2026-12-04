@@ -772,4 +772,16 @@ const List<VerificationRow> verificationRowsData = [
     signed: false,
     signedDate: "",
   ),
+  VerificationRow(
+    row: 61,
+    module: "drawing",
+    priority: "normal",
+    section: "2.40",
+    titleEn: "CAD/DIALux-style UI conventions + realistic-mode shading approximations",
+    titleAr: "اتفاقيات واجهة CAD وتقريب التظليل الواقعي",
+    checkEn: "Confirm CAD conventions (snap priority endpoint>midpoint>center>grid, dimension geometry, wall-closure rule, DXF layer map incl. E-LITE) and realistic-mode Lambert shading approximations (0-1000 lx -> 0.25-1.0 brightness, glow sprites) against office CAD practice; shading is visualisation only, not a lighting calculation.",
+    where: "calculation_engine/drawing.py; docs/ENGINEERING_RULES.md §13",
+    signed: false,
+    signedDate: "",
+  ),
 ];

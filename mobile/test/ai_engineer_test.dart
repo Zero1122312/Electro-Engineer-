@@ -371,7 +371,7 @@ void main() {
     });
   });
 
-  test("engine version is 1.9.0", () {
-    expect(engineVersion, "1.12.0");
+  test("engine version is 1.13.0", () {
+    expect(engineVersion, "1.13.0");
   });
 }

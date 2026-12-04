@@ -1,6 +1,6 @@
 """Licensed-table verification gate (Phase 12).
 
-Consolidates docs/TABLE_VERIFICATION.md sign-off rows 1-56 into
+Consolidates docs/TABLE_VERIFICATION.md sign-off rows 1-61 into
 structured data so the app, the backend and the sign-off dashboard
 all read the same gate state. Rows 39-46 (Elsewedy Egyptian cable
 reference) were signed by Mohamed on 2026-12-04; every other row is
@@ -285,6 +285,10 @@ _ROWS = [
      "اتفاقيات قراءة IES/LDT واستيراد DXF",
      "Confirm LM-63 relative/absolute scaling, TILT=INCLUDE at 0 deg, EULUMDAT symmetry handling, and DXF room-detection rules against manufacturer files / CAD drawings.",
      "calculation_engine/photometry.py; calculation_engine/drawing.py (drawing_dxf_import)"),
+    (61, "drawing", "normal", "2.40", "CAD/DIALux-style UI conventions + realistic-mode shading approximations",
+     "اتفاقيات واجهة CAD وتقريب التظليل الواقعي",
+     "Confirm CAD conventions (snap priority endpoint>midpoint>center>grid, dimension geometry, wall-closure rule, DXF layer map incl. E-LITE) and realistic-mode Lambert shading approximations (0-1000 lx -> 0.25-1.0 brightness, glow sprites) against office CAD practice; shading is visualisation only, not a lighting calculation.",
+     "calculation_engine/drawing.py; docs/ENGINEERING_RULES.md §13"),
 ]
 
 

@@ -182,7 +182,7 @@ void main() {
           lengthM: 6, widthM: 4, ceilingHeightM: 3);
       expect(r.clauseRefs.map((c) => c.clauseId),
           contains("en5414:detector-siting"));
-      expect(engineVersion, "1.12.0");
+      expect(engineVersion, "1.13.0");
     });
   });
 }

@@ -43,9 +43,15 @@ from calculation_engine import (
     cable_schedule,
     price_boq,
     quantity_takeoff,
+    drawing_close_walls,
+    drawing_dimension_value,
     drawing_export,
+    drawing_layer_objects,
+    drawing_room_walls,
     drawing_route_cables,
+    drawing_snap_point,
     drawing_suggest_layout,
+    drawing_transform,
     drawing_validate_plan,
     design_package,
     guard_numbers,
@@ -112,6 +118,12 @@ CALCULATORS = {
     "lighting_daylight": daylight_calculation,
     "lighting_isolux": lighting_isolux,
     "drawing_dxf_import": drawing_dxf_import,
+    "drawing_snap_point": drawing_snap_point,
+    "drawing_dimension_value": drawing_dimension_value,
+    "drawing_close_walls": drawing_close_walls,
+    "drawing_room_walls": drawing_room_walls,
+    "drawing_layer_objects": drawing_layer_objects,
+    "drawing_transform": drawing_transform,
 }
 
 VECTORS_PATH = os.path.join(

@@ -1,0 +1,1088 @@
+/// Phase 14 CAD workspace core: tool enum, selection model, undo
+/// stack, CAD plan extensions (layers / walls / dimensions / labels)
+/// and the geometry + calculator adapter seam.
+///
+/// The Phase 14 engine calculators (snapPointCalc, dimensionValueCalc,
+/// closeWallsCalc, roomWallsCalc, layerObjectsCalc, transformCalc in
+/// core/calc/drawing.dart) are the source of truth for the numbers
+/// below; the adapter functions delegate to them and translate
+/// between the engine model classes and the UI's Cad* shapes.
+library;
+
+import "dart:convert";
+import "dart:math";
+
+import "../../../core/calc/calc_result.dart";
+import "../../../core/calc/drawing.dart";
+
+// ---------------------------------------------------------------------------
+// Tools
+// ---------------------------------------------------------------------------
+
+enum CadTool {
+  select,
+  move,
+  wall,
+  room,
+  door,
+  window,
+  dimension,
+  label,
+  placeLuminaire,
+  placeDetector,
+  placeSounder,
+  placeSocket,
+  placeSwitch,
+  placeCamera,
+  placePanel,
+  array,
+  copy,
+  rotate,
+  mirror,
+  delete,
+}
+
+extension CadToolInfo on CadTool {
+  String get hintKey => switch (this) {
+        CadTool.select => "cad_hint_select",
+        CadTool.move => "cad_hint_move",
+        CadTool.wall => "cad_hint_wall",
+        CadTool.room => "cad_hint_room",
+        CadTool.door => "cad_hint_door",
+        CadTool.window => "cad_hint_window",
+        CadTool.dimension => "cad_hint_dimension",
+        CadTool.label => "cad_hint_label",
+        CadTool.placePanel => "cad_hint_place_panel",
+        CadTool.array => "cad_hint_array",
+        CadTool.copy => "cad_hint_copy",
+        CadTool.rotate => "cad_hint_rotate",
+        CadTool.mirror => "cad_hint_mirror",
+        CadTool.delete => "cad_hint_delete",
+        _ => "cad_hint_place",
+      };
+
+  /// Device kind for placement tools, null otherwise.
+  String? get deviceKind => switch (this) {
+        CadTool.placeLuminaire => "luminaire",
+        CadTool.placeDetector => "detector",
+        CadTool.placeSounder => "sounder",
+        CadTool.placeSocket => "socket",
+        CadTool.placeSwitch => "switch",
+        CadTool.placeCamera => "camera",
+        _ => null,
+      };
+
+  bool get isPlacement => deviceKind != null || this == CadTool.placePanel;
+}
+
+// ---------------------------------------------------------------------------
+// Selection keys: "device:L1", "panel:P1", "room:R1", "wall:W1",
+// "dim:DM1", "label:T1".
+// ---------------------------------------------------------------------------
+
+String selDevice(String id) => "device:$id";
+String selPanel(String id) => "panel:$id";
+String selRoom(String id) => "room:$id";
+String selWall(String id) => "wall:$id";
+String selDim(String id) => "dim:$id";
+String selLabel(String id) => "label:$id";
+
+(String, String) parseSel(String key) {
+  final i = key.indexOf(":");
+  return (key.substring(0, i), key.substring(i + 1));
+}
+
+// ---------------------------------------------------------------------------
+// Undo/redo: plan-JSON snapshot stack, cap 50.
+// ---------------------------------------------------------------------------
+
+class UndoStack {
+  static const int cap = 50;
+  final List<String> _undo = [];
+  final List<String> _redo = [];
+
+  bool get canUndo => _undo.isNotEmpty;
+  bool get canRedo => _redo.isNotEmpty;
+
+  /// Push the snapshot taken BEFORE a mutation.
+  void push(String snapshotBefore) {
+    _undo.add(snapshotBefore);
+    if (_undo.length > cap) _undo.removeAt(0);
+    _redo.clear();
+  }
+
+  String? undo(String currentSnapshot) {
+    if (_undo.isEmpty) return null;
+    _redo.add(currentSnapshot);
+    return _undo.removeLast();
+  }
+
+  String? redo(String currentSnapshot) {
+    if (_redo.isEmpty) return null;
+    _undo.add(currentSnapshot);
+    return _redo.removeLast();
+  }
+
+  void clear() {
+    _undo.clear();
+    _redo.clear();
+  }
+}
+
+// ---------------------------------------------------------------------------
+// CAD model extensions (Phase 14 §1 JSON shapes)
+// ---------------------------------------------------------------------------
+
+class CadLayer {
+  final String id;
+  final String name;
+  final String color; // "#RRGGBB"
+  final bool visible;
+  final bool locked;
+  const CadLayer({
+    required this.id,
+    required this.name,
+    required this.color,
+    this.visible = true,
+    this.locked = false,
+  });
+  CadLayer copyWith({bool? visible, bool? locked, String? name}) => CadLayer(
+        id: id,
+        name: name ?? this.name,
+        color: color,
+        visible: visible ?? this.visible,
+        locked: locked ?? this.locked,
+      );
+  Map<String, dynamic> toJson() => {
+        "id": id,
+        "name": name,
+        "color": color,
+        "visible": visible,
+        "locked": locked,
+      };
+  factory CadLayer.fromJson(Map<String, dynamic> j) => CadLayer(
+        id: "${j["id"] ?? ""}",
+        name: "${j["name"] ?? j["id"] ?? ""}",
+        color: "${j["color"] ?? "#212121"}",
+        visible: j["visible"] as bool? ?? true,
+        locked: j["locked"] as bool? ?? false,
+      );
+}
+
+const List<CadLayer> defaultCadLayers = [
+  CadLayer(id: "walls", name: "Walls", color: "#212121"),
+  CadLayer(id: "openings", name: "Openings", color: "#6d4c00"),
+  CadLayer(id: "lighting", name: "Lighting", color: "#f2b705"),
+  CadLayer(id: "fire", name: "Fire", color: "#d64541"),
+  CadLayer(id: "power", name: "Power", color: "#2471a3"),
+  CadLayer(id: "elv", name: "ELV", color: "#148f77"),
+  CadLayer(id: "dimensions", name: "Dimensions", color: "#00838f"),
+  CadLayer(id: "labels", name: "Labels", color: "#4a148c"),
+  CadLayer(id: "circuits", name: "Circuits", color: "#7d3c98"),
+  CadLayer(id: "background", name: "Background", color: "#b0b7bd"),
+];
+
+class CadWall {
+  final String id;
+  final double x1;
+  final double y1;
+  final double x2;
+  final double y2;
+  final double thicknessM;
+  final double heightM;
+  final String layer;
+  final String? roomId;
+  const CadWall({
+    required this.id,
+    required this.x1,
+    required this.y1,
+    required this.x2,
+    required this.y2,
+    this.thicknessM = 0.2,
+    this.heightM = 3.0,
+    this.layer = "walls",
+    this.roomId,
+  });
+  double get lengthM => sqrt(pow(x2 - x1, 2) + pow(y2 - y1, 2));
+  (double, double) get center => ((x1 + x2) / 2, (y1 + y2) / 2);
+  CadWall copyWith({
+    double? x1,
+    double? y1,
+    double? x2,
+    double? y2,
+    double? thicknessM,
+    double? heightM,
+    String? layer,
+    String? roomId,
+  }) =>
+      CadWall(
+        id: id,
+        x1: x1 ?? this.x1,
+        y1: y1 ?? this.y1,
+        x2: x2 ?? this.x2,
+        y2: y2 ?? this.y2,
+        thicknessM: thicknessM ?? this.thicknessM,
+        heightM: heightM ?? this.heightM,
+        layer: layer ?? this.layer,
+        roomId: roomId ?? this.roomId,
+      );
+  Map<String, dynamic> toJson() => {
+        "id": id,
+        "x1": x1,
+        "y1": y1,
+        "x2": x2,
+        "y2": y2,
+        "thickness_m": thicknessM,
+        "height_m": heightM,
+        "layer": layer,
+        if (roomId != null) "room_id": roomId,
+      };
+  factory CadWall.fromJson(Map<String, dynamic> j) => CadWall(
+        id: "${j["id"] ?? ""}",
+        x1: (j["x1"] as num?)?.toDouble() ?? 0,
+        y1: (j["y1"] as num?)?.toDouble() ?? 0,
+        x2: (j["x2"] as num?)?.toDouble() ?? 0,
+        y2: (j["y2"] as num?)?.toDouble() ?? 0,
+        thicknessM: (j["thickness_m"] as num?)?.toDouble() ?? 0.2,
+        heightM: (j["height_m"] as num?)?.toDouble() ?? 3.0,
+        layer: "${j["layer"] ?? "walls"}",
+        roomId: j["room_id"] as String?,
+      );
+}
+
+class CadDimension {
+  final String id;
+  final String kind; // aligned | linear
+  final String axis; // x | y (linear only)
+  final double x1;
+  final double y1;
+  final double x2;
+  final double y2;
+  final double offsetM;
+  final String layer;
+  const CadDimension({
+    required this.id,
+    this.kind = "aligned",
+    this.axis = "x",
+    required this.x1,
+    required this.y1,
+    required this.x2,
+    required this.y2,
+    this.offsetM = 0.5,
+    this.layer = "dimensions",
+  });
+  CadDimension copyWith({
+    String? kind,
+    String? axis,
+    double? x1,
+    double? y1,
+    double? x2,
+    double? y2,
+    double? offsetM,
+    String? layer,
+  }) =>
+      CadDimension(
+        id: id,
+        kind: kind ?? this.kind,
+        axis: axis ?? this.axis,
+        x1: x1 ?? this.x1,
+        y1: y1 ?? this.y1,
+        x2: x2 ?? this.x2,
+        y2: y2 ?? this.y2,
+        offsetM: offsetM ?? this.offsetM,
+        layer: layer ?? this.layer,
+      );
+  Map<String, dynamic> toJson() => {
+        "id": id,
+        "kind": kind,
+        "axis": axis,
+        "x1": x1,
+        "y1": y1,
+        "x2": x2,
+        "y2": y2,
+        "offset_m": offsetM,
+        "layer": layer,
+      };
+  factory CadDimension.fromJson(Map<String, dynamic> j) => CadDimension(
+        id: "${j["id"] ?? ""}",
+        kind: "${j["kind"] ?? "aligned"}",
+        axis: "${j["axis"] ?? "x"}",
+        x1: (j["x1"] as num?)?.toDouble() ?? 0,
+        y1: (j["y1"] as num?)?.toDouble() ?? 0,
+        x2: (j["x2"] as num?)?.toDouble() ?? 0,
+        y2: (j["y2"] as num?)?.toDouble() ?? 0,
+        offsetM: (j["offset_m"] as num?)?.toDouble() ?? 0.5,
+        layer: "${j["layer"] ?? "dimensions"}",
+      );
+}
+
+class CadLabel {
+  final String id;
+  final double x;
+  final double y;
+  final String text;
+  final double rotationDeg;
+  final String layer;
+  const CadLabel({
+    required this.id,
+    required this.x,
+    required this.y,
+    required this.text,
+    this.rotationDeg = 0,
+    this.layer = "labels",
+  });
+  CadLabel copyWith(
+          {double? x, double? y, String? text, double? rotationDeg, String? layer}) =>
+      CadLabel(
+        id: id,
+        x: x ?? this.x,
+        y: y ?? this.y,
+        text: text ?? this.text,
+        rotationDeg: rotationDeg ?? this.rotationDeg,
+        layer: layer ?? this.layer,
+      );
+  Map<String, dynamic> toJson() => {
+        "id": id,
+        "x": x,
+        "y": y,
+        "text": text,
+        "rotation_deg": rotationDeg,
+        "layer": layer,
+      };
+  factory CadLabel.fromJson(Map<String, dynamic> j) => CadLabel(
+        id: "${j["id"] ?? ""}",
+        x: (j["x"] as num?)?.toDouble() ?? 0,
+        y: (j["y"] as num?)?.toDouble() ?? 0,
+        text: "${j["text"] ?? ""}",
+        rotationDeg: (j["rotation_deg"] as num?)?.toDouble() ?? 0,
+        layer: "${j["layer"] ?? "labels"}",
+      );
+}
+
+typedef CadXform = ({double rotationDeg, double scale});
+typedef CadOpeningExtra = ({String hinge, double swingDeg});
+
+const CadXform identityXform = (rotationDeg: 0, scale: 1);
+
+// ---------------------------------------------------------------------------
+// CadState: FloorPlan + Phase 14 extensions. The extensions are read
+// from / merged into the plan JSON, so they persist through the
+// Phase 14 FloorPlan model and survive every edit (DXF background
+// included, via the JSON rebuild pattern).
+// ---------------------------------------------------------------------------
+
+class CadState {
+  FloorPlan plan;
+  List<CadLayer> layers;
+  List<CadWall> walls;
+  List<CadDimension> dimensions;
+  List<CadLabel> labels;
+  Map<String, CadXform> deviceXform;
+  Map<String, CadXform> panelXform;
+  Map<String, double> roomWallThickness;
+  Map<String, CadOpeningExtra> openingExtras; // "roomId#index"
+
+  CadState({
+    required this.plan,
+    List<CadLayer>? layers,
+    List<CadWall>? walls,
+    List<CadDimension>? dimensions,
+    List<CadLabel>? labels,
+    Map<String, CadXform>? deviceXform,
+    Map<String, CadXform>? panelXform,
+    Map<String, double>? roomWallThickness,
+    Map<String, CadOpeningExtra>? openingExtras,
+  })  : layers = layers ?? List.of(defaultCadLayers),
+        walls = walls ?? [],
+        dimensions = dimensions ?? [],
+        labels = labels ?? [],
+        deviceXform = deviceXform ?? {},
+        panelXform = panelXform ?? {},
+        roomWallThickness = roomWallThickness ?? {},
+        openingExtras = openingExtras ?? {};
+
+  factory CadState.fromPlan(FloorPlan plan) => CadState.fromJson(plan.toJson());
+
+  factory CadState.fromJson(Map<String, dynamic> j) {
+    final layers = <CadLayer>[
+      for (final e in (j["layers"] as List? ?? const []))
+        CadLayer.fromJson(Map<String, dynamic>.from(e as Map))
+    ];
+    final deviceXform = <String, CadXform>{};
+    for (final e in (j["devices"] as List? ?? const [])) {
+      final m = Map<String, dynamic>.from(e as Map);
+      final rot = (m["rotation_deg"] as num?)?.toDouble();
+      final sc = (m["scale"] as num?)?.toDouble();
+      if (rot != null || sc != null) {
+        deviceXform["${m["id"]}"] =
+            (rotationDeg: rot ?? 0, scale: sc ?? 1);
+      }
+    }
+    final panelXform = <String, CadXform>{};
+    for (final e in (j["panels"] as List? ?? const [])) {
+      final m = Map<String, dynamic>.from(e as Map);
+      final rot = (m["rotation_deg"] as num?)?.toDouble();
+      final sc = (m["scale"] as num?)?.toDouble();
+      if (rot != null || sc != null) {
+        panelXform["${m["id"]}"] = (rotationDeg: rot ?? 0, scale: sc ?? 1);
+      }
+    }
+    final roomWallThickness = <String, double>{};
+    final openingExtras = <String, CadOpeningExtra>{};
+    for (final e in (j["rooms"] as List? ?? const [])) {
+      final m = Map<String, dynamic>.from(e as Map);
+      final rid = "${m["id"]}";
+      final wt = (m["wall_thickness_m"] as num?)?.toDouble();
+      if (wt != null) roomWallThickness[rid] = wt;
+      final ops = m["openings"] as List? ?? const [];
+      for (var i = 0; i < ops.length; i++) {
+        final o = Map<String, dynamic>.from(ops[i] as Map);
+        if (o["hinge"] != null || o["swing_deg"] != null) {
+          openingExtras["$rid#$i"] = (
+            hinge: "${o["hinge"] ?? "start"}",
+            swingDeg: (o["swing_deg"] as num?)?.toDouble() ?? 90,
+          );
+        }
+      }
+    }
+    return CadState(
+      plan: FloorPlan.fromJson(j),
+      layers: layers.isEmpty ? List.of(defaultCadLayers) : layers,
+      walls: [
+        for (final e in (j["walls"] as List? ?? const []))
+          CadWall.fromJson(Map<String, dynamic>.from(e as Map))
+      ],
+      dimensions: [
+        for (final e in (j["dimensions"] as List? ?? const []))
+          CadDimension.fromJson(Map<String, dynamic>.from(e as Map))
+      ],
+      labels: [
+        for (final e in (j["labels"] as List? ?? const []))
+          CadLabel.fromJson(Map<String, dynamic>.from(e as Map))
+      ],
+      deviceXform: deviceXform,
+      panelXform: panelXform,
+      roomWallThickness: roomWallThickness,
+      openingExtras: openingExtras,
+    );
+  }
+
+  /// Plan JSON with every Phase 14 extension merged in.
+  Map<String, dynamic> mergedJson() {
+    final j = plan.toJson();
+    j["layers"] = layers.map((l) => l.toJson()).toList();
+    j["walls"] = walls.map((w) => w.toJson()).toList();
+    j["dimensions"] = dimensions.map((d) => d.toJson()).toList();
+    j["labels"] = labels.map((l) => l.toJson()).toList();
+    j["devices"] = [
+      for (final d in plan.devices)
+        {
+          ...d.toJson(),
+          "rotation_deg": xformOfDevice(d.id).rotationDeg,
+          "scale": xformOfDevice(d.id).scale,
+        }
+    ];
+    j["panels"] = [
+      for (final p in plan.panels)
+        {
+          ...p.toJson(),
+          "rotation_deg": xformOfPanel(p.id).rotationDeg,
+          "scale": xformOfPanel(p.id).scale,
+        }
+    ];
+    j["rooms"] = [
+      for (final r in plan.rooms)
+        {
+          ...r.toJson(),
+          "wall_thickness_m": wallThicknessOf(r),
+          "openings": [
+            for (var i = 0; i < r.openings.length; i++)
+              {
+                ...r.openings[i].toJson(),
+                "hinge": openingExtraOf(r.id, i).hinge,
+                "swing_deg": openingExtraOf(r.id, i).swingDeg,
+              }
+          ],
+        }
+    ];
+    return j;
+  }
+
+  String snapshot() => jsonEncode(mergedJson());
+
+  /// Rebuild the FloorPlan through the merged JSON (keeps background
+  /// and Phase 14 fields) and adopt it as the current plan.
+  void commitPlan() {
+    plan = FloorPlan.fromJson(mergedJson());
+  }
+
+  CadLayer layerById(String id) {
+    for (final l in layers) {
+      if (l.id == id) return l;
+    }
+    return CadLayer(id: id, name: id, color: "#212121");
+  }
+
+  bool isVisible(String layerId) => layerById(layerId).visible;
+  bool isLocked(String layerId) => layerById(layerId).locked;
+
+  CadXform xformOfDevice(String id) => deviceXform[id] ?? identityXform;
+  CadXform xformOfPanel(String id) => panelXform[id] ?? identityXform;
+  double wallThicknessOf(PlanRoom room) => roomWallThickness[room.id] ?? 0.2;
+  CadOpeningExtra openingExtraOf(String roomId, int index) =>
+      openingExtras["$roomId#$index"] ?? (hinge: "start", swingDeg: 90);
+
+  int get objectCount =>
+      plan.rooms.length +
+      plan.panels.length +
+      plan.circuits.length +
+      plan.devices.length +
+      walls.length +
+      dimensions.length +
+      labels.length +
+      plan.rooms.fold<int>(0, (a, r) => a + r.openings.length) +
+      (plan.background != null ? 1 : 0);
+}
+
+/// Effective layer of an object (Phase 14 §1 object_layer mapping).
+String effectiveLayerOfDeviceKind(String kind) => switch (kind) {
+      "luminaire" => "lighting",
+      "detector" || "sounder" => "fire",
+      "camera" => "elv",
+      _ => "power", // socket, switch
+    };
+
+String effectiveLayerOfSel(CadState st, String selKey) {
+  final (kind, id) = parseSel(selKey);
+  return switch (kind) {
+    "room" => "walls",
+    "panel" => "power",
+    "device" => effectiveLayerOfDeviceKind(
+        st.plan.devices.where((d) => d.id == id).firstOrNull?.kind ?? ""),
+    "wall" => st.walls.where((w) => w.id == id).firstOrNull?.layer ?? "walls",
+    "dim" =>
+      st.dimensions.where((d) => d.id == id).firstOrNull?.layer ?? "dimensions",
+    "label" => st.labels.where((l) => l.id == id).firstOrNull?.layer ?? "labels",
+    _ => "walls",
+  };
+}
+
+/// Object ids on a layer, via the engine layerObjectsCalc
+/// (effective-layer mapping, rooms/walls/openings/panels/devices/
+/// dimensions/labels/circuits/background order). Falls back to the
+/// local mapping for layer ids the plan does not declare.
+List<String> cadLayerObjectIds(CadState st, String layerId) {
+  try {
+    final result = layerObjectsCalc(
+        plan: FloorPlan.fromJson(st.mergedJson()), layerId: layerId);
+    return [
+      for (final e in (result.details["object_ids"] as List? ?? const []))
+        "$e"
+    ];
+  } on CalcValidationException {
+    final ids = <String>[];
+    if (layerId == "walls") ids.addAll(st.plan.rooms.map((r) => r.id));
+    ids.addAll(st.walls.where((w) => w.layer == layerId).map((w) => w.id));
+    if (layerId == "openings") {
+      for (final r in st.plan.rooms) {
+        for (var j = 0; j < r.openings.length; j++) {
+          ids.add("${r.id}:op$j");
+        }
+      }
+    }
+    if (layerId == "power") ids.addAll(st.plan.panels.map((p) => p.id));
+    ids.addAll(st.plan.devices
+        .where((d) => effectiveLayerOfDeviceKind(d.kind) == layerId)
+        .map((d) => d.id));
+    ids.addAll(
+        st.dimensions.where((d) => d.layer == layerId).map((d) => d.id));
+    ids.addAll(st.labels.where((l) => l.layer == layerId).map((l) => l.id));
+    if (layerId == "circuits") ids.addAll(st.plan.circuits.map((c) => c.id));
+    if (layerId == "background" && st.plan.background != null) {
+      ids.add("background");
+    }
+    return ids;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Calculator adapter seam (mirrors Phase 14 §2 engine calculators)
+// ---------------------------------------------------------------------------
+
+class CadSnap {
+  final double x;
+  final double y;
+  final bool snapped;
+  final double distanceM;
+  final String snapType; // endpoint | midpoint | center | grid | none
+  final String targetId;
+  const CadSnap({
+    required this.x,
+    required this.y,
+    required this.snapped,
+    required this.distanceM,
+    required this.snapType,
+    required this.targetId,
+  });
+}
+
+/// Engine snap (snapPointCalc): candidates in generation order
+/// rooms, walls, dimensions, devices, panels; nearest within
+/// tolerance wins; ties prefer endpoint > midpoint > center; else
+/// grid snap (a grid snap that does not move the point is "none").
+CadSnap cadSnap(CadState st, double x, double y,
+    {double gridM = 0.25, double toleranceM = 0.3, bool enabled = true}) {
+  if (!enabled) {
+    return CadSnap(
+        x: x, y: y, snapped: false, distanceM: 0, snapType: "none", targetId: "");
+  }
+  final result = snapPointCalc(
+    x: x,
+    y: y,
+    plan: FloorPlan.fromJson(st.mergedJson()),
+    gridM: gridM,
+    toleranceM: toleranceM,
+  );
+  return CadSnap(
+    x: result.values["x"] ?? x,
+    y: result.values["y"] ?? y,
+    snapped: result.details["snapped"] as bool? ?? false,
+    distanceM: result.values["distance_m"] ?? 0,
+    snapType: "${result.details["snap_type"] ?? "none"}",
+    targetId: "${result.details["target_id"] ?? ""}",
+  );
+}
+
+/// Engine dimension value (dimensionValueCalc).
+({double valueM, double dxM, double dyM, String text}) cadDimensionValue(
+    CadDimension d) {
+  final result = dimensionValueCalc(PlanDimension.fromJson(d.toJson()));
+  return (
+    valueM: result.values["value_m"] ?? 0,
+    dxM: result.values["dx_m"] ?? 0,
+    dyM: result.values["dy_m"] ?? 0,
+    text: "${result.details["text"] ?? ""}",
+  );
+}
+
+/// Dimension-line endpoints (Phase 14 §3 geometry).
+((double, double), (double, double)) cadDimLinePoints(CadDimension d) {
+  if (d.kind == "linear") {
+    if (d.axis == "y") {
+      return ((d.x1 + d.offsetM, d.y1), (d.x1 + d.offsetM, d.y2));
+    }
+    return ((d.x1, d.y1 + d.offsetM), (d.x2, d.y1 + d.offsetM));
+  }
+  final dx = d.x2 - d.x1;
+  final dy = d.y2 - d.y1;
+  final len = sqrt(dx * dx + dy * dy);
+  if (len <= 1e-12) return ((d.x1, d.y1), (d.x2, d.y2));
+  final nx = -dy / len * d.offsetM;
+  final ny = dx / len * d.offsetM;
+  return ((d.x1 + nx, d.y1 + ny), (d.x2 + nx, d.y2 + ny));
+}
+
+/// Engine wall closure (closeWallsCalc).
+({bool closed, double areaM2, double perimeterM, List<(double, double)> points})
+    cadCloseWalls(List<CadWall> walls) {
+  final result = closeWallsCalc(
+      [for (final w in walls) PlanWall.fromJson(w.toJson())]);
+  return (
+    closed: result.details["closed"] as bool? ?? false,
+    areaM2: result.values["area_m2"] ?? 0,
+    perimeterM: result.values["perimeter_m"] ?? 0,
+    points: [
+      for (final e in (result.details["points"] as List? ?? const []))
+        (((e as List)[0] as num).toDouble(), (e[1] as num).toDouble())
+    ],
+  );
+}
+
+/// Engine room walls (roomWallsCalc).
+List<CadWall> cadRoomWalls(PlanRoom room, {double thicknessM = 0.2}) {
+  final result = roomWallsCalc(room, thicknessM: thicknessM);
+  return [
+    for (final e in (result.details["walls"] as List? ?? const []))
+      CadWall.fromJson(Map<String, dynamic>.from(e as Map))
+  ];
+}
+
+/// Engine point transforms (transformCalc: rotate / mirror / array).
+(double, double) cadRotatePoint(
+    double x, double y, double cx, double cy, double angleDeg) {
+  final result = transformCalc(
+      op: "rotate", x: x, y: y, cx: cx, cy: cy, angleDeg: angleDeg);
+  return (result.values["x"] ?? x, result.values["y"] ?? y);
+}
+
+(double, double) cadMirrorPoint(double x, double y, String axis, double at) {
+  final result =
+      transformCalc(op: "mirror", x: x, y: y, axis: axis, at: at);
+  return (result.values["x"] ?? x, result.values["y"] ?? y);
+}
+
+List<(double, double)> cadArrayPositions(
+    double x, double y, int rows, int cols, double dxM, double dyM) {
+  final result = transformCalc(
+      op: "array", x: x, y: y, rows: rows, cols: cols, dxM: dxM, dyM: dyM);
+  return [
+    for (final e in (result.details["positions"] as List? ?? const []))
+      (((e as List)[0] as num).toDouble(), (e[1] as num).toDouble())
+  ];
+}
+
+// ---------------------------------------------------------------------------
+// Geometry helpers
+// ---------------------------------------------------------------------------
+
+double distToSegment(double px, double py, double x1, double y1, double x2, double y2) {
+  final dx = x2 - x1;
+  final dy = y2 - y1;
+  final len2 = dx * dx + dy * dy;
+  if (len2 <= 1e-12) return sqrt(pow(px - x1, 2) + pow(py - y1, 2));
+  var t = ((px - x1) * dx + (py - y1) * dy) / len2;
+  t = t.clamp(0.0, 1.0).toDouble();
+  final qx = x1 + t * dx;
+  final qy = y1 + t * dy;
+  return sqrt(pow(px - qx, 2) + pow(py - qy, 2));
+}
+
+/// Nearest rectangular-room edge for door/window placement (Phase 14
+/// §3 edge geometry): south from (x,y) eastward, north from (x,y+W)
+/// eastward, west from (x,y) northward, east from (x+L,y) northward.
+/// Returns (wall name, offset from edge start corner, distance).
+(String, double, double)? nearestRectEdge(PlanRoom room, double x, double y) {
+  if (room.polygon != null) return null;
+  final edges = <(String, double, double, double, double)>[
+    ("south", room.x, room.y, room.x + room.lengthM, room.y),
+    ("north", room.x, room.y + room.widthM, room.x + room.lengthM,
+        room.y + room.widthM),
+    ("west", room.x, room.y, room.x, room.y + room.widthM),
+    ("east", room.x + room.lengthM, room.y, room.x + room.lengthM,
+        room.y + room.widthM),
+  ];
+  (String, double, double)? best;
+  for (final e in edges) {
+    final d = distToSegment(x, y, e.$2, e.$3, e.$4, e.$5);
+    final dx = e.$4 - e.$2;
+    final dy = e.$5 - e.$3;
+    final len = sqrt(dx * dx + dy * dy);
+    var t = len <= 0 ? 0.0 : ((x - e.$2) * dx + (y - e.$3) * dy) / (len * len);
+    t = t.clamp(0.0, 1.0).toDouble();
+    final offset = t * len;
+    if (best == null || d < best.$3) best = (e.$1, offset, d);
+  }
+  return best;
+}
+
+/// Opening span geometry for drawing: (start, end, inward normal).
+((double, double), (double, double), (double, double)) openingSpan(
+    PlanRoom room, PlanOpening o) {
+  switch (o.wall) {
+    case "north":
+      return (
+        (room.x + o.offsetM, room.y + room.widthM),
+        (room.x + o.offsetM + o.widthM, room.y + room.widthM),
+        (0, -1),
+      );
+    case "west":
+      return (
+        (room.x, room.y + o.offsetM),
+        (room.x, room.y + o.offsetM + o.widthM),
+        (1, 0),
+      );
+    case "east":
+      return (
+        (room.x + room.lengthM, room.y + o.offsetM),
+        (room.x + room.lengthM, room.y + o.offsetM + o.widthM),
+        (-1, 0),
+      );
+    default: // south
+      return (
+        (room.x + o.offsetM, room.y),
+        (room.x + o.offsetM + o.widthM, room.y),
+        (0, 1),
+      );
+  }
+}
+
+/// Hit-test the plan at (x, y). Hidden layers never hit; locked
+/// layers hit only when [includeLocked] (for the locked hint).
+String? cadHitTest(CadState st, double x, double y,
+    {bool includeLocked = false}) {
+  bool okLayer(String layerId) =>
+      st.isVisible(layerId) && (includeLocked || !st.isLocked(layerId));
+  // Labels first (small targets on top).
+  if (okLayer("labels")) {
+    for (final l in st.labels) {
+      if (!okLayer(l.layer)) continue;
+      if (sqrt(pow(l.x - x, 2) + pow(l.y - y, 2)) < 0.5) return selLabel(l.id);
+    }
+  }
+  String? bestDevice;
+  var bestDeviceDist = 0.45;
+  for (final d in st.plan.devices) {
+    if (!okLayer(effectiveLayerOfDeviceKind(d.kind))) continue;
+    final dist = sqrt(pow(d.x - x, 2) + pow(d.y - y, 2));
+    if (dist < bestDeviceDist) {
+      bestDeviceDist = dist;
+      bestDevice = selDevice(d.id);
+    }
+  }
+  if (bestDevice != null) return bestDevice;
+  if (okLayer("power")) {
+    for (final p in st.plan.panels) {
+      if (sqrt(pow(p.x - x, 2) + pow(p.y - y, 2)) < 0.45) {
+        return selPanel(p.id);
+      }
+    }
+  }
+  for (final d in st.dimensions) {
+    if (!okLayer(d.layer)) continue;
+    final (a, b) = cadDimLinePoints(d);
+    if (distToSegment(x, y, a.$1, a.$2, b.$1, b.$2) < 0.3) {
+      return selDim(d.id);
+    }
+  }
+  for (final w in st.walls) {
+    if (!okLayer(w.layer)) continue;
+    if (distToSegment(x, y, w.x1, w.y1, w.x2, w.y2) < 0.3) {
+      return selWall(w.id);
+    }
+  }
+  if (okLayer("walls")) {
+    for (final r in st.plan.rooms) {
+      if (pointInPolygon(x, y, r.points)) return selRoom(r.id);
+    }
+  }
+  return null;
+}
+
+(double, double)? objectCenter(CadState st, String selKey) {
+  final (kind, id) = parseSel(selKey);
+  return switch (kind) {
+    "device" => st.plan.devices
+        .where((d) => d.id == id)
+        .map((d) => (d.x, d.y))
+        .firstOrNull,
+    "panel" => st.plan.panels
+        .where((p) => p.id == id)
+        .map((p) => (p.x, p.y))
+        .firstOrNull,
+    "room" => st.plan.rooms
+        .where((r) => r.id == id)
+        .map((r) => (r.x + r.lengthM / 2, r.y + r.widthM / 2))
+        .firstOrNull,
+    "wall" => st.walls.where((w) => w.id == id).map((w) => w.center).firstOrNull,
+    "dim" => st.dimensions
+        .where((d) => d.id == id)
+        .map((d) => ((d.x1 + d.x2) / 2, (d.y1 + d.y2) / 2))
+        .firstOrNull,
+    "label" =>
+      st.labels.where((l) => l.id == id).map((l) => (l.x, l.y)).firstOrNull,
+    _ => null,
+  };
+}
+
+/// (minX, minY, maxX, maxY) of one object, for selection handles.
+(double, double, double, double)? objectBBox(CadState st, String selKey) {
+  final (kind, id) = parseSel(selKey);
+  switch (kind) {
+    case "device":
+      final d = st.plan.devices.where((e) => e.id == id).firstOrNull;
+      if (d == null) return null;
+      final r = 0.3 * st.xformOfDevice(id).scale;
+      return (d.x - r, d.y - r, d.x + r, d.y + r);
+    case "panel":
+      final p = st.plan.panels.where((e) => e.id == id).firstOrNull;
+      if (p == null) return null;
+      final r = 0.35 * st.xformOfPanel(id).scale;
+      return (p.x - r, p.y - r, p.x + r, p.y + r);
+    case "room":
+      final r = st.plan.rooms.where((e) => e.id == id).firstOrNull;
+      if (r == null) return null;
+      return (r.x, r.y, r.x + r.lengthM, r.y + r.widthM);
+    case "wall":
+      final w = st.walls.where((e) => e.id == id).firstOrNull;
+      if (w == null) return null;
+      return (min(w.x1, w.x2), min(w.y1, w.y2), max(w.x1, w.x2), max(w.y1, w.y2));
+    case "dim":
+      final d = st.dimensions.where((e) => e.id == id).firstOrNull;
+      if (d == null) return null;
+      final (a, b) = cadDimLinePoints(d);
+      return (
+        min(min(d.x1, d.x2), min(a.$1, b.$1)),
+        min(min(d.y1, d.y2), min(a.$2, b.$2)),
+        max(max(d.x1, d.x2), max(a.$1, b.$1)),
+        max(max(d.y1, d.y2), max(a.$2, b.$2)),
+      );
+    case "label":
+      final l = st.labels.where((e) => e.id == id).firstOrNull;
+      if (l == null) return null;
+      final w = max(0.6, l.text.length * 0.18);
+      return (l.x - w / 2, l.y - 0.25, l.x + w / 2, l.y + 0.25);
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+// Scene mapping: 60 px/m, origin 40, y-flip via plan bounds
+// (rooms + walls + dimensions + labels + devices + panels +
+// background, + 2 m margin).
+// ---------------------------------------------------------------------------
+
+class CadScene {
+  static const double scale = 60;
+  static const double origin = 40;
+  final (double, double, double, double) bounds; // minX, minY, maxX, maxY
+  const CadScene(this.bounds);
+
+  double get widthM => bounds.$3 - bounds.$1;
+  double get heightM => bounds.$4 - bounds.$2;
+  (double, double) get sceneSize =>
+      (origin * 2 + widthM * scale, origin * 2 + heightM * scale);
+
+  (double, double) toSceneXY(double x, double y) => (
+        origin + (x - bounds.$1) * scale,
+        origin + (bounds.$4 - y) * scale,
+      );
+
+  (double, double) toPlanXY(double sx, double sy) => (
+        bounds.$1 + (sx - origin) / scale,
+        bounds.$4 - (sy - origin) / scale,
+      );
+
+  @override
+  bool operator ==(Object other) =>
+      other is CadScene && other.bounds == bounds;
+
+  @override
+  int get hashCode => bounds.hashCode;
+}
+
+CadScene cadSceneFor(CadState st) {
+  var minX = 0.0, minY = 0.0, maxX = 0.0, maxY = 0.0;
+  var seen = false;
+  void include(double x, double y) {
+    if (!seen) {
+      minX = x;
+      minY = y;
+      maxX = x;
+      maxY = y;
+      seen = true;
+      return;
+    }
+    minX = min(minX, x);
+    minY = min(minY, y);
+    maxX = max(maxX, x);
+    maxY = max(maxY, y);
+  }
+
+  for (final room in st.plan.rooms) {
+    for (final pt in room.points) {
+      include(pt.$1, pt.$2);
+    }
+  }
+  for (final w in st.walls) {
+    include(w.x1, w.y1);
+    include(w.x2, w.y2);
+  }
+  for (final d in st.dimensions) {
+    include(d.x1, d.y1);
+    include(d.x2, d.y2);
+    final (a, b) = cadDimLinePoints(d);
+    include(a.$1, a.$2);
+    include(b.$1, b.$2);
+  }
+  for (final l in st.labels) {
+    include(l.x, l.y);
+  }
+  for (final d in st.plan.devices) {
+    include(d.x, d.y);
+  }
+  for (final p in st.plan.panels) {
+    include(p.x, p.y);
+  }
+  final bg = st.plan.background;
+  if (bg != null) {
+    for (final s in bg.segments) {
+      include(s.x1, s.y1);
+      include(s.x2, s.y2);
+    }
+  }
+  if (!seen) return const CadScene((0, 0, 1, 1));
+  return CadScene((minX - 2, minY - 2, maxX + 2, maxY + 2));
+}
+
+// ---------------------------------------------------------------------------
+// Room templates (add-room dialog)
+// ---------------------------------------------------------------------------
+
+class CadRoomTemplate {
+  final String id;
+  final String labelKey;
+  final double lengthM;
+  final double widthM;
+  final String useType;
+  final double targetLux;
+  const CadRoomTemplate({
+    required this.id,
+    required this.labelKey,
+    required this.lengthM,
+    required this.widthM,
+    required this.useType,
+    required this.targetLux,
+  });
+}
+
+const List<CadRoomTemplate> cadRoomTemplates = [
+  CadRoomTemplate(
+      id: "office",
+      labelKey: "cad_template_office",
+      lengthM: 6,
+      widthM: 4,
+      useType: "office",
+      targetLux: 500),
+  CadRoomTemplate(
+      id: "classroom",
+      labelKey: "cad_template_classroom",
+      lengthM: 8,
+      widthM: 6,
+      useType: "classroom",
+      targetLux: 300),
+  CadRoomTemplate(
+      id: "shop",
+      labelKey: "cad_template_shop",
+      lengthM: 10,
+      widthM: 6,
+      useType: "retail",
+      targetLux: 300),
+  CadRoomTemplate(
+      id: "corridor",
+      labelKey: "cad_template_corridor",
+      lengthM: 10,
+      widthM: 2,
+      useType: "corridor",
+      targetLux: 100),
+  CadRoomTemplate(
+      id: "warehouse",
+      labelKey: "cad_template_warehouse",
+      lengthM: 12,
+      widthM: 8,
+      useType: "warehouse",
+      targetLux: 200),
+  CadRoomTemplate(
+      id: "bathroom",
+      labelKey: "cad_template_bathroom",
+      lengthM: 3,
+      widthM: 2,
+      useType: "custom",
+      targetLux: 200),
+];
+
+/// Parse a "#RRGGBB" layer color into an ARGB int.
+int cadColorValue(String hex) {
+  final h = hex.replaceAll("#", "");
+  final v = int.tryParse(h, radix: 16) ?? 0x212121;
+  return 0xFF000000 | v;
+}

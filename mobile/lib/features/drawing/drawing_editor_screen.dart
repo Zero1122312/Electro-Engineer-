@@ -1,3 +1,5 @@
+import "dart:async";
+import "dart:convert";
 import "dart:math";
 
 import "package:material_ui/material_ui.dart";
@@ -6,7 +8,6 @@ import "package:flutter_riverpod/flutter_riverpod.dart";
 
 import "../../core/calc/calc_result.dart";
 import "../../core/calc/drawing.dart";
-import "../../core/calc/photometry.dart";
 import "../../core/drawing/plan_repository.dart";
 import "../../core/l10n/app_strings.dart";
 import "../../core/lighting/luminaire_models.dart";
@@ -15,13 +16,21 @@ import "../../core/lighting/luminaire_seed.dart";
 import "../../core/projects/projects_provider.dart";
 import "../calculators/widgets/result_view.dart";
 import "../lighting/photometry_import_screen.dart";
-import "../lighting/widgets/heatmap.dart" show isoluxLevels;
+import "../lighting/widgets/room3d_view.dart";
+import "cad/cad_canvas.dart";
+import "cad/cad_inspector.dart";
+import "cad/cad_panels.dart";
+import "cad/cad_ribbon.dart";
+import "cad/cad_tools.dart";
+import "cad/luminaire_catalog.dart";
 import "drawing_pdf.dart";
 
-/// 2D floor-plan editor (Phase 9): pan/zoom canvas with rooms,
-/// device palette (tap to place, drag to move, 0.25 m snap), circuit
-/// assignment, auto-layout, validation badges, routed-length overlay,
-/// lux heatmap toggle and PDF/DXF/SVG export.
+/// Drawing Studio Pro (Phase 14): CAD-style workspace with ribbon
+/// tools, layers + object tree, properties inspector, engine snap,
+/// undo/redo, live lighting calculations and a 3D view — keeping
+/// every Phase 9/13 capability (rooms/panels/circuits, auto-layout,
+/// validate/route, heatmap/isolux, PDF/DXF/SVG export, save to
+/// project, DXF background tracing).
 class DrawingEditorScreen extends ConsumerStatefulWidget {
   final StoredPlan stored;
   const DrawingEditorScreen({super.key, required this.stored});
@@ -32,71 +41,915 @@ class DrawingEditorScreen extends ConsumerStatefulWidget {
 }
 
 class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
-  late FloorPlan _plan;
+  late CadState _st;
   final _transform = TransformationController();
-  String _paletteKind = "luminaire";
-  String? _selectedDeviceId;
-  String? _selectedPanelId;
+  final _undo = UndoStack();
+  CadTool _tool = CadTool.placeLuminaire;
+  Set<String> _selection = {};
+  String _activeLayer = "lighting";
+  bool _snapEnabled = true;
+  double _gridM = 0.25;
   bool _heatmap = false;
   bool _isolux = false;
+  bool _printFrame = false;
+  String _dimKind = "aligned";
   String _luminaireId = "led_panel_600x600_36w";
+  Offset? _coords;
+  CadSnap? _snap;
+  List<(double, double)> _wallPoints = [];
+  (double, double)? _wallCursor;
+  (double, double)? _dimStart;
+  (double, double)? _dimCursor;
+  (double, double, double, double)? _dragBox;
+  (double, double, double, double)? _roomRect;
   CalcResult? _validation;
   CalcResult? _route;
+  CadLiveCalc? _live;
+  Timer? _liveTimer;
   int _counter = 100;
+  bool _showLeftOverlay = false;
+  bool _showInspectorOverlay = false;
+  String? _hintOverride;
+  Size? _canvasSize;
+
+  // Drag session state.
+  String? _dragMode; // move | rotate | scale | box | room | pan
+  Offset? _dragStartPlan;
+  CadState? _dragBase;
+  String? _preDragSnapshot;
+  double _dragStartAngle = 0;
+  double _dragStartDist = 1;
 
   @override
   void initState() {
     super.initState();
-    _plan = widget.stored.plan;
+    _st = CadState.fromPlan(widget.stored.plan);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _recomputeLive());
   }
+
+  @override
+  void dispose() {
+    _liveTimer?.cancel();
+    _transform.dispose();
+    super.dispose();
+  }
+
+  // ---------------------------------------------------------------------
+  // Plan mutation plumbing
+  // ---------------------------------------------------------------------
 
   Future<void> _persist() async {
-    await ref.read(plansProvider.notifier).update(widget.stored.id, _plan);
+    await ref
+        .read(plansProvider.notifier)
+        .update(widget.stored.id, FloorPlan.fromJson(_st.mergedJson()));
   }
 
-  void _setPlan(FloorPlan plan) {
+  void _mutate(void Function() fn) {
+    _undo.push(_st.snapshot());
     setState(() {
-      _plan = plan;
+      fn();
+      // Re-derive the state through its merged JSON so every
+      // mutation yields a fresh CadState identity (the canvas
+      // painter keys repaints off it) with the DXF background and
+      // Phase 14 extensions preserved.
+      _st = CadState.fromJson(_st.mergedJson());
+      _validation = null;
+      _route = null;
+      _hintOverride = null;
+    });
+    _persist();
+    _scheduleLive();
+  }
+
+  String _nextId(String prefix) {
+    final used = <String>{
+      for (final r in _st.plan.rooms) r.id,
+      for (final p in _st.plan.panels) p.id,
+      for (final c in _st.plan.circuits) c.id,
+      for (final d in _st.plan.devices) d.id,
+      for (final w in _st.walls) w.id,
+      for (final d in _st.dimensions) d.id,
+      for (final l in _st.labels) l.id,
+    };
+    String id;
+    do {
+      _counter++;
+      id = "$prefix$_counter";
+    } while (used.contains(id));
+    return id;
+  }
+
+  PlanRoom? _roomAt(double x, double y) {
+    for (final room in _st.plan.rooms) {
+      if (pointInPolygon(x, y, room.points)) return room;
+    }
+    return null;
+  }
+
+  PlanRoom? get _activeRoom {
+    if (_selection.length == 1) {
+      final (kind, id) = parseSel(_selection.first);
+      if (kind == "room") {
+        return _st.plan.rooms.where((r) => r.id == id).firstOrNull;
+      }
+      if (kind == "device") {
+        final d = _st.plan.devices.where((e) => e.id == id).firstOrNull;
+        if (d != null) {
+          return _st.plan.rooms.where((r) => r.id == d.roomId).firstOrNull;
+        }
+      }
+    }
+    if (_coords != null) {
+      final r = _roomAt(_coords!.dx, _coords!.dy);
+      if (r != null) return r;
+    }
+    return _st.plan.rooms.firstOrNull;
+  }
+
+  CadSnap _snapAt(Offset p) =>
+      cadSnap(_st, p.dx, p.dy, gridM: _gridM, enabled: _snapEnabled);
+
+  void _updateCoords(Offset p) {
+    final snap = _snapAt(p);
+    setState(() {
+      _coords = Offset(snap.x, snap.y);
+      _snap = snap;
+    });
+  }
+
+  void _scheduleLive() {
+    _liveTimer?.cancel();
+    _liveTimer = Timer(const Duration(milliseconds: 300), _recomputeLive);
+  }
+
+  void _recomputeLive() {
+    if (!mounted) return;
+    final room = _activeRoom;
+    setState(() {
+      _live = room == null
+          ? null
+          : computeCadLiveCalc(_st, room, ref.read(allLuminairesProvider));
+    });
+  }
+
+  // ---------------------------------------------------------------------
+  // Undo / redo
+  // ---------------------------------------------------------------------
+
+  void _doUndo() {
+    final prev = _undo.undo(_st.snapshot());
+    if (prev == null) return;
+    setState(() {
+      _st = CadState.fromJson(jsonDecode(prev) as Map<String, dynamic>);
+      _selection = _selection
+          .where((k) => objectCenter(_st, k) != null)
+          .toSet();
       _validation = null;
       _route = null;
     });
     _persist();
+    _scheduleLive();
   }
 
-  /// Rebuild the plan through its JSON map so plan-level payloads the
-  /// editor does not model directly (the DXF "background", Phase 13)
-  /// survive every edit and the save/load round-trip.
-  FloorPlan _rebuild({
-    List<PlanRoom>? rooms,
-    List<PlanPanel>? panels,
-    List<PlanCircuit>? circuits,
-    List<PlanDevice>? devices,
-    Map<String, dynamic>? background,
-  }) {
-    final j = _plan.toJson();
-    if (rooms != null) j["rooms"] = rooms.map((r) => r.toJson()).toList();
-    if (panels != null) j["panels"] = panels.map((p) => p.toJson()).toList();
-    if (circuits != null) {
-      j["circuits"] = circuits.map((c) => c.toJson()).toList();
-    }
-    if (devices != null) {
-      j["devices"] = devices.map((d) => d.toJson()).toList();
-    }
-    if (background != null) j["background"] = background;
-    return FloorPlan.fromJson(j);
+  void _doRedo() {
+    final next = _undo.redo(_st.snapshot());
+    if (next == null) return;
+    setState(() {
+      _st = CadState.fromJson(jsonDecode(next) as Map<String, dynamic>);
+      _selection = _selection
+          .where((k) => objectCenter(_st, k) != null)
+          .toSet();
+      _validation = null;
+      _route = null;
+    });
+    _persist();
+    _scheduleLive();
   }
 
-  Map<String, dynamic>? get _background {
-    final bg = _plan.toJson()["background"];
-    return bg is Map ? Map<String, dynamic>.from(bg) : null;
+  // ---------------------------------------------------------------------
+  // Object transforms (operate on a CadState)
+  // ---------------------------------------------------------------------
+
+  void _moveObject(CadState st, String key, double dx, double dy) {
+    final (kind, id) = parseSel(key);
+    switch (kind) {
+      case "device":
+        st.plan = st.plan.copyWith(devices: [
+          for (final d in st.plan.devices)
+            if (d.id == id) d.copyWith(x: d.x + dx, y: d.y + dy) else d
+        ]);
+      case "panel":
+        st.plan = st.plan.copyWith(panels: [
+          for (final p in st.plan.panels)
+            if (p.id == id) p.copyWith(x: p.x + dx, y: p.y + dy) else p
+        ]);
+      case "room":
+        st.plan = st.plan.copyWith(
+          rooms: [
+            for (final r in st.plan.rooms)
+              if (r.id == id) _shiftRoom(r, dx, dy) else r
+          ],
+          devices: [
+            for (final d in st.plan.devices)
+              if (d.roomId == id) d.copyWith(x: d.x + dx, y: d.y + dy) else d
+          ],
+        );
+        st.walls = [
+          for (final w in st.walls)
+            if (w.roomId == id)
+              w.copyWith(
+                  x1: w.x1 + dx, y1: w.y1 + dy, x2: w.x2 + dx, y2: w.y2 + dy)
+            else
+              w
+        ];
+      case "wall":
+        st.walls = [
+          for (final w in st.walls)
+            if (w.id == id)
+              w.copyWith(
+                  x1: w.x1 + dx, y1: w.y1 + dy, x2: w.x2 + dx, y2: w.y2 + dy)
+            else
+              w
+        ];
+      case "dim":
+        st.dimensions = [
+          for (final d in st.dimensions)
+            if (d.id == id)
+              d.copyWith(
+                  x1: d.x1 + dx, y1: d.y1 + dy, x2: d.x2 + dx, y2: d.y2 + dy)
+            else
+              d
+        ];
+      case "label":
+        st.labels = [
+          for (final l in st.labels)
+            if (l.id == id) l.copyWith(x: l.x + dx, y: l.y + dy) else l
+        ];
+    }
+  }
+
+  PlanRoom _shiftRoom(PlanRoom r, double dx, double dy) {
+    final j = r.toJson();
+    j["x"] = r.x + dx;
+    j["y"] = r.y + dy;
+    if (r.polygon != null) {
+      j["polygon"] = [
+        for (final p in r.polygon!) [p.$1 + dx, p.$2 + dy]
+      ];
+    }
+    return PlanRoom.fromJson(j);
+  }
+
+  void _rotateObject(CadState st, String key, double deg) {
+    final (kind, id) = parseSel(key);
+    final center = objectCenter(st, key);
+    if (center == null) return;
+    switch (kind) {
+      case "device":
+        final xf = st.xformOfDevice(id);
+        st.deviceXform[id] =
+            (rotationDeg: xf.rotationDeg + deg, scale: xf.scale);
+      case "panel":
+        final xf = st.xformOfPanel(id);
+        st.panelXform[id] =
+            (rotationDeg: xf.rotationDeg + deg, scale: xf.scale);
+      case "label":
+        st.labels = [
+          for (final l in st.labels)
+            if (l.id == id) l.copyWith(rotationDeg: l.rotationDeg + deg) else l
+        ];
+      case "wall":
+        st.walls = [
+          for (final w in st.walls)
+            if (w.id == id)
+              () {
+                final a = cadRotatePoint(w.x1, w.y1, center.$1, center.$2, deg);
+                final b = cadRotatePoint(w.x2, w.y2, center.$1, center.$2, deg);
+                return w.copyWith(x1: a.$1, y1: a.$2, x2: b.$1, y2: b.$2);
+              }()
+            else
+              w
+        ];
+      case "dim":
+        st.dimensions = [
+          for (final d in st.dimensions)
+            if (d.id == id)
+              () {
+                final a = cadRotatePoint(d.x1, d.y1, center.$1, center.$2, deg);
+                final b = cadRotatePoint(d.x2, d.y2, center.$1, center.$2, deg);
+                return d.copyWith(x1: a.$1, y1: a.$2, x2: b.$1, y2: b.$2);
+              }()
+            else
+              d
+        ];
+      case "room":
+        final room = st.plan.rooms.where((r) => r.id == id).firstOrNull;
+        if (room == null) return;
+        final j = room.toJson();
+        j["polygon"] = [
+          for (final p in room.points)
+            () {
+              final q = cadRotatePoint(p.$1, p.$2, center.$1, center.$2, deg);
+              return [q.$1, q.$2];
+            }()
+        ];
+        st.plan = st.plan.copyWith(
+          rooms: [
+            for (final r in st.plan.rooms)
+              if (r.id == id) PlanRoom.fromJson(j) else r
+          ],
+          devices: [
+            for (final d in st.plan.devices)
+              if (d.roomId == id)
+                () {
+                  final q = cadRotatePoint(d.x, d.y, center.$1, center.$2, deg);
+                  return d.copyWith(x: q.$1, y: q.$2);
+                }()
+              else
+                d
+          ],
+        );
+        for (final d in st.plan.devices.where((d) => d.roomId == id)) {
+          final xf = st.xformOfDevice(d.id);
+          st.deviceXform[d.id] =
+              (rotationDeg: xf.rotationDeg + deg, scale: xf.scale);
+        }
+    }
+  }
+
+  void _scaleObject(CadState st, String key, double factor) {
+    final (kind, id) = parseSel(key);
+    final center = objectCenter(st, key);
+    if (center == null) return;
+    (double, double) sc(double x, double y) => (
+          center.$1 + (x - center.$1) * factor,
+          center.$2 + (y - center.$2) * factor,
+        );
+    switch (kind) {
+      case "device":
+        final xf = st.xformOfDevice(id);
+        st.deviceXform[id] = (
+          rotationDeg: xf.rotationDeg,
+          scale: (xf.scale * factor).clamp(0.2, 5.0).toDouble(),
+        );
+      case "panel":
+        final xf = st.xformOfPanel(id);
+        st.panelXform[id] = (
+          rotationDeg: xf.rotationDeg,
+          scale: (xf.scale * factor).clamp(0.2, 5.0).toDouble(),
+        );
+      case "wall":
+        st.walls = [
+          for (final w in st.walls)
+            if (w.id == id)
+              () {
+                final a = sc(w.x1, w.y1);
+                final b = sc(w.x2, w.y2);
+                return w.copyWith(x1: a.$1, y1: a.$2, x2: b.$1, y2: b.$2);
+              }()
+            else
+              w
+        ];
+      case "dim":
+        st.dimensions = [
+          for (final d in st.dimensions)
+            if (d.id == id)
+              () {
+                final a = sc(d.x1, d.y1);
+                final b = sc(d.x2, d.y2);
+                return d.copyWith(x1: a.$1, y1: a.$2, x2: b.$1, y2: b.$2);
+              }()
+            else
+              d
+        ];
+      case "room":
+        final room = st.plan.rooms.where((r) => r.id == id).firstOrNull;
+        if (room == null) return;
+        final j = room.toJson();
+        if (room.polygon != null) {
+          j["polygon"] = [
+            for (final p in room.points)
+              () {
+                final q = sc(p.$1, p.$2);
+                return [q.$1, q.$2];
+              }()
+          ];
+        } else {
+          j["length_m"] = room.lengthM * factor;
+          j["width_m"] = room.widthM * factor;
+          j["x"] = center.$1 - room.lengthM * factor / 2;
+          j["y"] = center.$2 - room.widthM * factor / 2;
+        }
+        st.plan = st.plan.copyWith(
+          rooms: [
+            for (final r in st.plan.rooms)
+              if (r.id == id) PlanRoom.fromJson(j) else r
+          ],
+          devices: [
+            for (final d in st.plan.devices)
+              if (d.roomId == id)
+                () {
+                  final q = sc(d.x, d.y);
+                  return d.copyWith(x: q.$1, y: q.$2);
+                }()
+              else
+                d
+          ],
+        );
+      case "label":
+        break; // labels carry no scale field
+    }
+  }
+
+  void _mirrorObject(CadState st, String key, double axisX) {
+    final (kind, id) = parseSel(key);
+    switch (kind) {
+      case "device":
+        st.plan = st.plan.copyWith(devices: [
+          for (final d in st.plan.devices)
+            if (d.id == id) d.copyWith(x: 2 * axisX - d.x) else d
+        ]);
+        final xf = st.xformOfDevice(id);
+        st.deviceXform[id] =
+            (rotationDeg: -xf.rotationDeg, scale: xf.scale);
+      case "panel":
+        st.plan = st.plan.copyWith(panels: [
+          for (final p in st.plan.panels)
+            if (p.id == id) p.copyWith(x: 2 * axisX - p.x) else p
+        ]);
+        final xf = st.xformOfPanel(id);
+        st.panelXform[id] =
+            (rotationDeg: -xf.rotationDeg, scale: xf.scale);
+      case "label":
+        st.labels = [
+          for (final l in st.labels)
+            if (l.id == id)
+              l.copyWith(x: 2 * axisX - l.x, rotationDeg: -l.rotationDeg)
+            else
+              l
+        ];
+      case "wall":
+        st.walls = [
+          for (final w in st.walls)
+            if (w.id == id)
+              w.copyWith(x1: 2 * axisX - w.x1, x2: 2 * axisX - w.x2)
+            else
+              w
+        ];
+      case "dim":
+        st.dimensions = [
+          for (final d in st.dimensions)
+            if (d.id == id)
+              d.copyWith(x1: 2 * axisX - d.x1, x2: 2 * axisX - d.x2)
+            else
+              d
+        ];
+      case "room":
+        final room = st.plan.rooms.where((r) => r.id == id).firstOrNull;
+        if (room == null) return;
+        final j = room.toJson();
+        if (room.polygon != null) {
+          j["polygon"] = [
+            for (final p in room.points) [2 * axisX - p.$1, p.$2]
+          ];
+        } else {
+          j["x"] = 2 * axisX - (room.x + room.lengthM);
+        }
+        st.plan = st.plan.copyWith(
+          rooms: [
+            for (final r in st.plan.rooms)
+              if (r.id == id) PlanRoom.fromJson(j) else r
+          ],
+          devices: [
+            for (final d in st.plan.devices)
+              if (d.roomId == id) d.copyWith(x: 2 * axisX - d.x) else d
+          ],
+        );
+    }
+  }
+
+  String? _duplicateObject(CadState st, String key) {
+    final (kind, id) = parseSel(key);
+    const off = 0.5;
+    switch (kind) {
+      case "device":
+        final d = st.plan.devices.where((e) => e.id == id).firstOrNull;
+        if (d == null) return null;
+        final prefix = switch (d.kind) {
+          "luminaire" => "L",
+          "detector" => "D",
+          "sounder" => "SN",
+          "socket" => "S",
+          "switch" => "SW",
+          _ => "CAM",
+        };
+        final newId = _nextId(prefix);
+        final copy = PlanDevice.fromJson(
+            {...d.toJson(), "id": newId, "x": d.x + off, "y": d.y + off});
+        st.plan = st.plan.copyWith(devices: [...st.plan.devices, copy]);
+        st.deviceXform[newId] = st.xformOfDevice(id);
+        return selDevice(newId);
+      case "panel":
+        final p = st.plan.panels.where((e) => e.id == id).firstOrNull;
+        if (p == null) return null;
+        final newId = _nextId("P");
+        final copy = PlanPanel.fromJson({
+          ...p.toJson(),
+          "id": newId,
+          "name": "${p.name} copy",
+          "x": p.x + off,
+          "y": p.y + off,
+        });
+        st.plan = st.plan.copyWith(panels: [...st.plan.panels, copy]);
+        st.panelXform[newId] = st.xformOfPanel(id);
+        return selPanel(newId);
+      case "room":
+        final r = st.plan.rooms.where((e) => e.id == id).firstOrNull;
+        if (r == null) return null;
+        final newId = _nextId("R");
+        final shifted = _shiftRoom(r, off, off);
+        final copy = PlanRoom.fromJson(
+            {...shifted.toJson(), "id": newId, "name": "${r.name} copy"});
+        st.plan = st.plan.copyWith(rooms: [...st.plan.rooms, copy]);
+        st.roomWallThickness[newId] = st.wallThicknessOf(r);
+        return selRoom(newId);
+      case "wall":
+        final w = st.walls.where((e) => e.id == id).firstOrNull;
+        if (w == null) return null;
+        final newId = _nextId("W");
+        st.walls = [
+          ...st.walls,
+          CadWall(
+            id: newId,
+            x1: w.x1 + off,
+            y1: w.y1 + off,
+            x2: w.x2 + off,
+            y2: w.y2 + off,
+            thicknessM: w.thicknessM,
+            heightM: w.heightM,
+            layer: w.layer,
+            roomId: w.roomId,
+          )
+        ];
+        return selWall(newId);
+      case "dim":
+        final d = st.dimensions.where((e) => e.id == id).firstOrNull;
+        if (d == null) return null;
+        final newId = _nextId("DM");
+        st.dimensions = [
+          ...st.dimensions,
+          CadDimension(
+            id: newId,
+            kind: d.kind,
+            axis: d.axis,
+            x1: d.x1 + off,
+            y1: d.y1 + off,
+            x2: d.x2 + off,
+            y2: d.y2 + off,
+            offsetM: d.offsetM,
+            layer: d.layer,
+          )
+        ];
+        return selDim(newId);
+      case "label":
+        final l = st.labels.where((e) => e.id == id).firstOrNull;
+        if (l == null) return null;
+        final newId = _nextId("T");
+        st.labels = [
+          ...st.labels,
+          CadLabel(
+            id: newId,
+            x: l.x + off,
+            y: l.y + off,
+            text: l.text,
+            rotationDeg: l.rotationDeg,
+            layer: l.layer,
+          )
+        ];
+        return selLabel(newId);
+    }
+    return null;
+  }
+
+  void _deleteObject(CadState st, String key) {
+    final (kind, id) = parseSel(key);
+    switch (kind) {
+      case "device":
+        st.plan = st.plan.copyWith(devices: [
+          for (final d in st.plan.devices)
+            if (d.id != id) d
+        ]);
+        st.deviceXform.remove(id);
+      case "panel":
+        final circuitIds = {
+          for (final c in st.plan.circuits)
+            if (c.panelId == id) c.id
+        };
+        st.plan = st.plan.copyWith(
+          panels: [
+            for (final p in st.plan.panels)
+              if (p.id != id) p
+          ],
+          circuits: [
+            for (final c in st.plan.circuits)
+              if (c.panelId != id) c
+          ],
+          devices: [
+            for (final d in st.plan.devices)
+              if (circuitIds.contains(d.circuitId))
+                PlanDevice.fromJson({...d.toJson(), "circuit_id": null})
+              else
+                d
+          ],
+        );
+        st.panelXform.remove(id);
+      case "room":
+        st.plan = st.plan.copyWith(
+          rooms: [
+            for (final r in st.plan.rooms)
+              if (r.id != id) r
+          ],
+          devices: [
+            for (final d in st.plan.devices)
+              if (d.roomId != id) d
+          ],
+        );
+        st.walls = [
+          for (final w in st.walls)
+            if (w.roomId != id) w
+        ];
+        st.roomWallThickness.remove(id);
+      case "wall":
+        st.walls = [
+          for (final w in st.walls)
+            if (w.id != id) w
+        ];
+      case "dim":
+        st.dimensions = [
+          for (final d in st.dimensions)
+            if (d.id != id) d
+        ];
+      case "label":
+        st.labels = [
+          for (final l in st.labels)
+            if (l.id != id) l
+        ];
+    }
+  }
+
+  // ---------------------------------------------------------------------
+  // Tap handling per tool
+  // ---------------------------------------------------------------------
+
+  void _snack(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  void _onTapPlan(Offset p) {
+    final s = ref.read(stringsProvider);
+    final snap = _snapAt(p);
+    setState(() {
+      _coords = Offset(snap.x, snap.y);
+      _snap = snap;
+      _hintOverride = null;
+    });
+    final sp = Offset(snap.x, snap.y);
+    switch (_tool) {
+      case CadTool.select || CadTool.move:
+        _tapSelect(p, s);
+      case CadTool.wall:
+        _tapWall(sp);
+      case CadTool.room:
+        break; // room is drag-drawn
+      case CadTool.door:
+        _tapOpening(sp, "door", s);
+      case CadTool.window:
+        _tapOpening(sp, "window", s);
+      case CadTool.dimension:
+        _tapDimension(sp);
+      case CadTool.label:
+        _labelDialog(s, sp);
+      case CadTool.placePanel:
+        _placePanel(sp);
+      case CadTool.array:
+        _arrayFlow(s, sp);
+      case CadTool.copy:
+        _tapCopy(p);
+      case CadTool.rotate:
+        _tapRotate(p);
+      case CadTool.mirror:
+        _tapMirror(p);
+      case CadTool.delete:
+        _tapDelete(p);
+      default:
+        final kind = _tool.deviceKind;
+        if (kind != null) _placeDevice(sp, kind, s);
+    }
+    _scheduleLive();
+  }
+
+  void _tapSelect(Offset p, AppStrings s) {
+    final hit = cadHitTest(_st, p.dx, p.dy);
+    if (hit != null) {
+      setState(() => _selection = {hit});
+      return;
+    }
+    final lockedHit = cadHitTest(_st, p.dx, p.dy, includeLocked: true);
+    setState(() {
+      _selection = {};
+      if (lockedHit != null) _hintOverride = s.t("cad_hint_locked");
+    });
+  }
+
+  void _tapWall(Offset sp) {
+    var pt = (sp.dx, sp.dy);
+    // Snap back onto the first point to close the loop.
+    if (_wallPoints.length >= 2) {
+      final first = _wallPoints.first;
+      if (sqrt(pow(pt.$1 - first.$1, 2) + pow(pt.$2 - first.$2, 2)) < 0.35) {
+        pt = first;
+      }
+    }
+    if (_wallPoints.isNotEmpty && _wallPoints.last == pt) return;
+    setState(() => _wallPoints = [..._wallPoints, pt]);
+  }
+
+  void _finishWall() {
+    final s = ref.read(stringsProvider);
+    if (_wallPoints.length < 2) return;
+    final pts = _wallPoints;
+    final closedLoop = pts.length >= 4 && pts.first == pts.last;
+    final segments = <CadWall>[];
+    final segCount = closedLoop ? pts.length - 1 : pts.length - 1;
+    for (var i = 0; i < segCount; i++) {
+      segments.add(CadWall(
+        id: _nextId("W"),
+        x1: pts[i].$1,
+        y1: pts[i].$2,
+        x2: pts[i + 1].$1,
+        y2: pts[i + 1].$2,
+        layer: _activeLayer,
+      ));
+    }
+    final closure = cadCloseWalls(segments);
+    _mutate(() {
+      if (closure.closed && closure.points.length >= 3) {
+        final roomId = _nextId("R");
+        final room = PlanRoom.fromJson({
+          "id": roomId,
+          "name": "Room ${_st.plan.rooms.length + 1}",
+          "x": 0,
+          "y": 0,
+          "length_m": 1,
+          "width_m": 1,
+          "ceiling_height_m": 3.0,
+          "use_type": "office",
+          "target_lux": 500,
+          "u0_target": 0.6,
+          "polygon": [
+            for (final p in closure.points) [p.$1, p.$2]
+          ],
+          "openings": [],
+        });
+        _st.plan = _st.plan.copyWith(rooms: [..._st.plan.rooms, room]);
+        _st.walls = [
+          ..._st.walls,
+          for (final w in segments) w.copyWith(roomId: roomId),
+        ];
+        _selection = {selRoom(roomId)};
+      } else {
+        _st.walls = [..._st.walls, ...segments];
+        if (segments.isNotEmpty) _selection = {selWall(segments.last.id)};
+      }
+      _wallPoints = [];
+      _wallCursor = null;
+    });
+    _snack(s.t(closure.closed ? "cad_wall_room_created" : "cad_wall_created"));
+  }
+
+  void _tapOpening(Offset sp, String kind, AppStrings s) {
+    // Polygon rooms cannot take edge openings (rectangular only).
+    PlanRoom? bestRoom;
+    (String, double, double)? bestEdge;
+    for (final room in _st.plan.rooms) {
+      final edge = nearestRectEdge(room, sp.dx, sp.dy);
+      if (edge == null) continue;
+      if (bestEdge == null || edge.$3 < bestEdge.$3) {
+        bestEdge = edge;
+        bestRoom = room;
+      }
+    }
+    if (bestRoom == null || bestEdge == null || bestEdge.$3 > 0.6) {
+      final insidePolygon = _st.plan.rooms.any(
+          (r) => r.polygon != null && pointInPolygon(sp.dx, sp.dy, r.points));
+      _snack(s.t(insidePolygon
+          ? "cad_hint_opening_rect_only"
+          : "cad_hint_opening_edge"));
+      return;
+    }
+    final room = bestRoom;
+    final (wallName, rawOffset, _) = bestEdge;
+    final width = kind == "door" ? 0.9 : 1.2;
+    final edgeLen = (wallName == "south" || wallName == "north")
+        ? room.lengthM
+        : room.widthM;
+    if (edgeLen < width) {
+      _snack(s.t("cad_hint_opening_edge"));
+      return;
+    }
+    final offset =
+        snapToGrid(rawOffset, _gridM).clamp(0.0, edgeLen - width).toDouble();
+    _mutate(() {
+      final j = room.toJson();
+      final openings = [
+        for (final o in room.openings) o.toJson(),
+        {
+          "wall": wallName,
+          "offset_m": offset,
+          "width_m": width,
+          "kind": kind,
+          "hinge": "start",
+          "swing_deg": 90,
+        }
+      ];
+      j["openings"] = openings;
+      final updated = PlanRoom.fromJson(j);
+      _st.plan = _st.plan.copyWith(rooms: [
+        for (final r in _st.plan.rooms)
+          if (r.id == room.id) updated else r
+      ]);
+      _st.openingExtras["${room.id}#${openings.length - 1}"] =
+          (hinge: "start", swingDeg: 90);
+      _selection = {selRoom(room.id)};
+    });
+  }
+
+  void _tapDimension(Offset sp) {
+    if (_dimStart == null) {
+      setState(() => _dimStart = (sp.dx, sp.dy));
+      return;
+    }
+    final start = _dimStart!;
+    final dim = CadDimension(
+      id: _nextId("DM"),
+      kind: _dimKind == "aligned" ? "aligned" : "linear",
+      axis: _dimKind == "linear-y" ? "y" : "x",
+      x1: start.$1,
+      y1: start.$2,
+      x2: sp.dx,
+      y2: sp.dy,
+      offsetM: 0.6,
+      layer: _activeLayer,
+    );
+    _mutate(() {
+      _st.dimensions = [..._st.dimensions, dim];
+      _selection = {selDim(dim.id)};
+      _dimStart = null;
+      _dimCursor = null;
+    });
+  }
+
+  Future<void> _labelDialog(AppStrings s, Offset sp) async {
+    final textC = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(s.t("cad_label_dialog_title")),
+        content: TextField(
+          key: const Key("cad_label_text_field"),
+          controller: textC,
+          autofocus: true,
+          decoration: InputDecoration(labelText: s.t("cad_label_text")),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(s.t("close"))),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(s.t("save"))),
+        ],
+      ),
+    );
+    if (ok != true || textC.text.trim().isEmpty || !mounted) return;
+    final label = CadLabel(
+      id: _nextId("T"),
+      x: sp.dx,
+      y: sp.dy,
+      text: textC.text.trim(),
+      layer: _activeLayer,
+    );
+    _mutate(() {
+      _st.labels = [..._st.labels, label];
+      _selection = {selLabel(label.id)};
+    });
   }
 
   Luminaire? get _placementLuminaire =>
       findLuminaire(ref.read(allLuminairesProvider), _luminaireId);
 
-  /// Embed the full luminaire JSON for repository (custom/imported)
-  /// luminaires so engine validation keeps their photometry for lux
-  /// recomputation; seed luminaires travel by id only.
   PlanDevice _withLuminaireData(PlanDevice device, Luminaire? lum) {
     if (lum == null || (!lum.custom && lum.photometry == null)) return device;
     final j = device.toJson();
@@ -104,24 +957,8 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
     return PlanDevice.fromJson(j);
   }
 
-  PlanRoom? _roomAt(double x, double y) {
-    for (final room in _plan.rooms) {
-      if (pointInPolygon(x, y, room.points)) return room;
-    }
-    return null;
-  }
-
-  String _nextId(String prefix) {
-    _counter++;
-    return "$prefix$_counter";
-  }
-
-  void _placeDevice(Offset scene) {
-    final x = snapToGrid(scene.dx, 0.25);
-    final y = snapToGrid(scene.dy, 0.25);
-    final room = _roomAt(x, y);
-    if (room == null) return;
-    final prefix = switch (_paletteKind) {
+  PlanDevice _makeDevice(String kind, PlanRoom room, double x, double y) {
+    final prefix = switch (kind) {
       "luminaire" => "L",
       "detector" => "D",
       "sounder" => "SN",
@@ -129,85 +966,459 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
       "switch" => "SW",
       _ => "CAM",
     };
-    final lum = _paletteKind == "luminaire" ? _placementLuminaire : null;
-    final device = _withLuminaireData(
+    return _withLuminaireData(
       PlanDevice(
         id: _nextId(prefix),
-        kind: _paletteKind,
+        kind: kind,
         roomId: room.id,
-        circuitId: _plan.circuits.isEmpty ? null : _plan.circuits.first.id,
+        circuitId: _st.plan.circuits.isEmpty ? null : _st.plan.circuits.first.id,
         x: x,
         y: y,
-        luminaireId: _paletteKind == "luminaire" ? _luminaireId : null,
-        detectorType: _paletteKind == "detector" ? "smoke" : null,
+        luminaireId: kind == "luminaire" ? _luminaireId : null,
+        detectorType: kind == "detector" ? "smoke" : null,
       ),
-      lum,
+      kind == "luminaire" ? _placementLuminaire : null,
     );
-    _setPlan(_rebuild(devices: [..._plan.devices, device]));
-    setState(() => _selectedDeviceId = device.id);
   }
 
-  void _moveDevice(String id, Offset scene) {
-    final x = snapToGrid(scene.dx, 0.25);
-    final y = snapToGrid(scene.dy, 0.25);
-    final room = _roomAt(x, y);
-    _setPlan(_rebuild(devices: [
-      for (final d in _plan.devices)
-        if (d.id == id) d.copyWith(x: x, y: y, roomId: room?.id ?? d.roomId) else d
-    ]));
-  }
-
-  PlanDevice? get _selectedDevice {
-    for (final d in _plan.devices) {
-      if (d.id == _selectedDeviceId) return d;
+  void _placeDevice(Offset sp, String kind, AppStrings s) {
+    final room = _roomAt(sp.dx, sp.dy);
+    if (room == null) {
+      _snack(s.t("cad_hint_place_outside"));
+      return;
     }
-    return null;
+    final device = _makeDevice(kind, room, sp.dx, sp.dy);
+    _mutate(() {
+      _st.plan = _st.plan.copyWith(devices: [..._st.plan.devices, device]);
+      _selection = {selDevice(device.id)};
+    });
   }
 
-  Future<void> _addRoomDialog(AppStrings s) async {
-    final nameC = TextEditingController(text: "Room ${_plan.rooms.length + 1}");
-    final lenC = TextEditingController(text: "5");
-    final widC = TextEditingController(text: "4");
+  void _placePanel(Offset sp) {
+    final panel = PlanPanel(
+      id: _nextId("P"),
+      name: "DB-${_st.plan.panels.length + 1}",
+      x: sp.dx,
+      y: sp.dy,
+    );
+    _mutate(() {
+      _st.plan = _st.plan.copyWith(panels: [..._st.plan.panels, panel]);
+      _selection = {selPanel(panel.id)};
+    });
+  }
+
+  Future<void> _arrayFlow(AppStrings s, Offset sp) async {
+    final room = _roomAt(sp.dx, sp.dy) ?? _activeRoom;
+    final spec = await showArrayDialog(
+      context,
+      strings: s,
+      rooms: _st.plan.rooms,
+      initialRoomId: room?.id,
+    );
+    if (spec == null || !mounted) return;
+    final target =
+        _st.plan.rooms.where((r) => r.id == spec.roomId).firstOrNull;
+    if (target == null) return;
+    final startX =
+        max(target.x + 0.25, target.x + (target.lengthM - (spec.cols - 1) * spec.dxM) / 2);
+    final startY =
+        max(target.y + 0.25, target.y + (target.widthM - (spec.rows - 1) * spec.dyM) / 2);
+    final positions =
+        cadArrayPositions(startX, startY, spec.rows, spec.cols, spec.dxM, spec.dyM);
+    _mutate(() {
+      final created = <PlanDevice>[];
+      for (final (x, y) in positions) {
+        final sx = snapToGrid(x, _gridM);
+        final sy = snapToGrid(y, _gridM);
+        created.add(_makeDevice("luminaire", target, sx, sy));
+      }
+      _st.plan =
+          _st.plan.copyWith(devices: [..._st.plan.devices, ...created]);
+      _selection = {for (final d in created) selDevice(d.id)};
+    });
+  }
+
+  Set<String> _tapTargets(Offset p) {
+    final hit = cadHitTest(_st, p.dx, p.dy);
+    if (hit == null) return {};
+    if (_selection.contains(hit) && _selection.length > 1) return _selection;
+    return {hit};
+  }
+
+  void _tapCopy(Offset p) {
+    final targets = _tapTargets(p);
+    if (targets.isEmpty) return;
+    _mutate(() {
+      final copies = <String>{};
+      for (final key in targets) {
+        final copy = _duplicateObject(_st, key);
+        if (copy != null) copies.add(copy);
+      }
+      _selection = copies;
+    });
+  }
+
+  void _tapRotate(Offset p) {
+    final targets = _tapTargets(p);
+    if (targets.isEmpty) return;
+    _mutate(() {
+      for (final key in targets) {
+        _rotateObject(_st, key, 15);
+      }
+      _selection = targets;
+    });
+  }
+
+  void _tapMirror(Offset p) {
+    final targets = _tapTargets(p);
+    if (targets.isEmpty) return;
+    _mutate(() {
+      _mirrorSelection(_st, targets);
+      _selection = targets;
+    });
+  }
+
+  void _mirrorSelection(CadState st, Set<String> targets) {
+    double axisX;
+    if (targets.length == 1) {
+      axisX = objectCenter(st, targets.first)?.$1 ?? 0;
+    } else {
+      var minX = double.infinity, maxX = double.negativeInfinity;
+      for (final key in targets) {
+        final bbox = objectBBox(st, key);
+        if (bbox == null) continue;
+        minX = min(minX, bbox.$1);
+        maxX = max(maxX, bbox.$3);
+      }
+      axisX = (minX + maxX) / 2;
+    }
+    for (final key in targets) {
+      _mirrorObject(st, key, axisX);
+    }
+  }
+
+  void _tapDelete(Offset p) {
+    final targets = _tapTargets(p);
+    if (targets.isEmpty) return;
+    _mutate(() {
+      for (final key in targets) {
+        _deleteObject(_st, key);
+      }
+      _selection = {};
+    });
+  }
+
+  // ---------------------------------------------------------------------
+  // Drag handling
+  // ---------------------------------------------------------------------
+
+  void _onDragStart(Offset p) {
+    _updateCoords(p);
+    _preDragSnapshot = _st.snapshot();
+    _dragBase = CadState.fromJson(
+        jsonDecode(_preDragSnapshot!) as Map<String, dynamic>);
+    _dragStartPlan = p;
+    final snap = _snapAt(p);
+    if (_tool == CadTool.room) {
+      _dragMode = "room";
+      _roomRect = (snap.x, snap.y, snap.x, snap.y);
+      return;
+    }
+    // Selection handles (single selection).
+    if (_selection.length == 1 &&
+        (_tool == CadTool.select || _tool == CadTool.move)) {
+      final key = _selection.first;
+      final bbox = objectBBox(_st, key);
+      final center = objectCenter(_st, key);
+      if (bbox != null && center != null) {
+        final handles = cadHandlesFor(bbox);
+        double dist((double, double) h) =>
+            sqrt(pow(h.$1 - p.dx, 2) + pow(h.$2 - p.dy, 2));
+        if (dist(handles.rotate) < 0.4) {
+          _dragMode = "rotate";
+          _dragStartAngle = atan2(p.dy - center.$2, p.dx - center.$1);
+          return;
+        }
+        if (dist(handles.scale) < 0.4 && parseSel(key).$1 != "label") {
+          _dragMode = "scale";
+          _dragStartDist = max(
+              0.1, sqrt(pow(p.dx - center.$1, 2) + pow(p.dy - center.$2, 2)));
+          return;
+        }
+        if (dist(handles.move) < 0.4) {
+          _dragMode = "move";
+          return;
+        }
+      }
+    }
+    final hit = cadHitTest(_st, p.dx, p.dy);
+    if (hit != null && (_tool == CadTool.select || _tool == CadTool.move)) {
+      if (!_selection.contains(hit)) {
+        setState(() => _selection = {hit});
+      }
+      _dragMode = "move";
+      return;
+    }
+    if (_tool == CadTool.select) {
+      _dragMode = "box";
+      _dragBox = (p.dx, p.dy, p.dx, p.dy);
+    } else {
+      _dragMode = "pan";
+    }
+  }
+
+  void _onDragUpdate(Offset p) {
+    _updateCoords(p);
+    final snap = _snapAt(p);
+    if (_tool == CadTool.wall) {
+      setState(() => _wallCursor = (snap.x, snap.y));
+    }
+    if (_tool == CadTool.dimension && _dimStart != null) {
+      setState(() => _dimCursor = (snap.x, snap.y));
+    }
+    final mode = _dragMode;
+    final start = _dragStartPlan;
+    if (mode == null || start == null) return;
+    switch (mode) {
+      case "room":
+        setState(() {
+          _roomRect = (
+            min(start.dx, snap.x),
+            min(start.dy, snap.y),
+            max(start.dx, snap.x),
+            max(start.dy, snap.y),
+          );
+        });
+      case "box":
+        setState(() {
+          _dragBox = (
+            min(start.dx, p.dx),
+            min(start.dy, p.dy),
+            max(start.dx, p.dx),
+            max(start.dy, p.dy),
+          );
+        });
+      case "pan":
+        final zoom = _transform.value.getMaxScaleOnAxis();
+        final dxPx = (p.dx - start.dx) * CadScene.scale * zoom;
+        final dyPx = -(p.dy - start.dy) * CadScene.scale * zoom;
+        _transform.value =
+            Matrix4.translationValues(dxPx, dyPx, 0) * _transform.value;
+        _dragStartPlan = p;
+      case "move":
+        final base = _dragBase;
+        if (base == null || _selection.isEmpty) return;
+        var dx = p.dx - start.dx;
+        var dy = p.dy - start.dy;
+        // Snap the primary object's target center.
+        final primary = _selection.first;
+        final baseCenter = objectCenter(base, primary);
+        if (baseCenter != null && _snapEnabled) {
+          final snapped = cadSnap(base, baseCenter.$1 + dx, baseCenter.$2 + dy,
+              gridM: _gridM);
+          dx = snapped.x - baseCenter.$1;
+          dy = snapped.y - baseCenter.$2;
+        }
+        final next = CadState.fromJson(
+            jsonDecode(base.snapshot()) as Map<String, dynamic>);
+        for (final key in _selection) {
+          _moveObject(next, key, dx, dy);
+        }
+        setState(() => _st = next);
+      case "rotate":
+        final base = _dragBase;
+        if (base == null || _selection.length != 1) return;
+        final key = _selection.first;
+        final center = objectCenter(base, key);
+        if (center == null) return;
+        final angle = atan2(p.dy - center.$2, p.dx - center.$1);
+        final deg = (angle - _dragStartAngle) * 180 / pi;
+        final next = CadState.fromJson(
+            jsonDecode(base.snapshot()) as Map<String, dynamic>);
+        _rotateObject(next, key, deg);
+        setState(() => _st = next);
+      case "scale":
+        final base = _dragBase;
+        if (base == null || _selection.length != 1) return;
+        final key = _selection.first;
+        final center = objectCenter(base, key);
+        if (center == null) return;
+        final dist =
+            sqrt(pow(p.dx - center.$1, 2) + pow(p.dy - center.$2, 2));
+        final factor = (dist / _dragStartDist).clamp(0.2, 5.0).toDouble();
+        final next = CadState.fromJson(
+            jsonDecode(base.snapshot()) as Map<String, dynamic>);
+        _scaleObject(next, key, factor);
+        setState(() => _st = next);
+    }
+  }
+
+  void _onDragEnd() {
+    final mode = _dragMode;
+    _dragMode = null;
+    if (mode == "box" && _dragBox != null) {
+      final box = _dragBox!;
+      final picked = <String>{};
+      void consider(String key) {
+        final c = objectCenter(_st, key);
+        if (c == null) return;
+        if (c.$1 >= box.$1 && c.$1 <= box.$3 && c.$2 >= box.$2 && c.$2 <= box.$4) {
+          if (_st.isVisible(effectiveLayerOfSel(_st, key)) &&
+              !_st.isLocked(effectiveLayerOfSel(_st, key))) {
+            picked.add(key);
+          }
+        }
+      }
+
+      for (final d in _st.plan.devices) {
+        consider(selDevice(d.id));
+      }
+      for (final p in _st.plan.panels) {
+        consider(selPanel(p.id));
+      }
+      for (final r in _st.plan.rooms) {
+        consider(selRoom(r.id));
+      }
+      for (final w in _st.walls) {
+        consider(selWall(w.id));
+      }
+      for (final d in _st.dimensions) {
+        consider(selDim(d.id));
+      }
+      for (final l in _st.labels) {
+        consider(selLabel(l.id));
+      }
+      setState(() {
+        _selection = picked;
+        _dragBox = null;
+      });
+      _scheduleLive();
+      return;
+    }
+    if (mode == "room" && _roomRect != null) {
+      final rect = _roomRect!;
+      setState(() => _roomRect = null);
+      if (rect.$3 - rect.$1 >= 0.5 && rect.$4 - rect.$2 >= 0.5) {
+        _addRoomDialog(ref.read(stringsProvider), prefill: rect);
+      }
+      return;
+    }
+    if (mode == "move" || mode == "rotate" || mode == "scale") {
+      // Reassign moved devices to the room under their center.
+      final devices = [
+        for (final d in _st.plan.devices)
+          () {
+            final room = _roomAt(d.x, d.y);
+            return room == null || room.id == d.roomId
+                ? d
+                : d.copyWith(roomId: room.id);
+          }()
+      ];
+      _st.plan = _st.plan.copyWith(devices: devices);
+      _st = CadState.fromJson(_st.mergedJson());
+      final before = _preDragSnapshot;
+      if (before != null && before != _st.snapshot()) {
+        _undo.push(before);
+        _persist();
+      }
+      setState(() {
+        _validation = null;
+        _route = null;
+      });
+      _scheduleLive();
+    }
+    _dragBase = null;
+    _preDragSnapshot = null;
+  }
+
+  // ---------------------------------------------------------------------
+  // Dialogs (add room / panel / circuit / auto-layout / DXF import)
+  // ---------------------------------------------------------------------
+
+  Future<void> _addRoomDialog(AppStrings s,
+      {(double, double, double, double)? prefill}) async {
+    final nameC = TextEditingController(text: "Room ${_st.plan.rooms.length + 1}");
+    final lenC = TextEditingController(
+        text: prefill == null ? "6" : (prefill.$3 - prefill.$1).toStringAsFixed(2));
+    final widC = TextEditingController(
+        text: prefill == null ? "4" : (prefill.$4 - prefill.$2).toStringAsFixed(2));
     final ceilC = TextEditingController(text: "3.0");
+    final targetC = TextEditingController(text: "500");
     var useType = "office";
+    var templateId = "custom";
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(s.t("drawing_add_room")),
         content: StatefulBuilder(
-          builder: (ctx, setLocal) => Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                  controller: nameC,
+          builder: (ctx, setLocal) => SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DropdownButtonFormField<String>(
+                  key: const Key("cad_room_template"),
+                  initialValue: templateId,
+                  decoration: InputDecoration(labelText: s.t("cad_template")),
+                  items: [
+                    DropdownMenuItem(
+                        value: "custom",
+                        child: Text(s.t("cad_template_custom"))),
+                    for (final t in cadRoomTemplates)
+                      DropdownMenuItem(
+                          value: t.id, child: Text(s.t(t.labelKey))),
+                  ],
+                  onChanged: (v) => setLocal(() {
+                    templateId = v ?? "custom";
+                    for (final t in cadRoomTemplates) {
+                      if (t.id == templateId) {
+                        lenC.text = t.lengthM.toStringAsFixed(1);
+                        widC.text = t.widthM.toStringAsFixed(1);
+                        useType = t.useType;
+                        targetC.text = t.targetLux.toStringAsFixed(0);
+                      }
+                    }
+                  }),
+                ),
+                TextField(
+                    controller: nameC,
+                    decoration:
+                        InputDecoration(labelText: s.t("drawing_room_name"))),
+                TextField(
+                    controller: lenC,
+                    keyboardType: TextInputType.number,
+                    decoration:
+                        InputDecoration(labelText: s.t("drawing_length"))),
+                TextField(
+                    controller: widC,
+                    keyboardType: TextInputType.number,
+                    decoration:
+                        InputDecoration(labelText: s.t("drawing_width"))),
+                TextField(
+                    controller: ceilC,
+                    keyboardType: TextInputType.number,
+                    decoration:
+                        InputDecoration(labelText: s.t("drawing_ceiling"))),
+                DropdownButtonFormField<String>(
+                  initialValue: useType,
                   decoration:
-                      InputDecoration(labelText: s.t("drawing_room_name"))),
-              TextField(
-                  controller: lenC,
-                  keyboardType: TextInputType.number,
-                  decoration:
-                      InputDecoration(labelText: s.t("drawing_length"))),
-              TextField(
-                  controller: widC,
-                  keyboardType: TextInputType.number,
-                  decoration:
-                      InputDecoration(labelText: s.t("drawing_width"))),
-              TextField(
-                  controller: ceilC,
-                  keyboardType: TextInputType.number,
-                  decoration:
-                      InputDecoration(labelText: s.t("drawing_ceiling"))),
-              DropdownButtonFormField<String>(
-                initialValue: useType,
-                decoration:
-                    InputDecoration(labelText: s.t("drawing_use_type")),
-                items: [
-                  for (final st in _spaceTypeIds)
-                    DropdownMenuItem(value: st, child: Text(st)),
-                ],
-                onChanged: (v) => setLocal(() => useType = v ?? "office"),
-              ),
-            ],
+                      InputDecoration(labelText: s.t("drawing_use_type")),
+                  items: [
+                    for (final st in _spaceTypeIds)
+                      DropdownMenuItem(value: st, child: Text(st)),
+                  ],
+                  onChanged: (v) => setLocal(() {
+                    useType = v ?? "office";
+                    final t = _spaceTarget(useType);
+                    if (t != null) targetC.text = t.toStringAsFixed(0);
+                  }),
+                ),
+                TextField(
+                    controller: targetC,
+                    keyboardType: TextInputType.number,
+                    decoration:
+                        InputDecoration(labelText: s.t("cad_prop_target_lux"))),
+              ],
+            ),
           ),
         ),
         actions: [
@@ -220,32 +1431,44 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
         ],
       ),
     );
-    if (ok != true) return;
-    final length = double.tryParse(lenC.text) ?? 5;
+    if (ok != true || !mounted) return;
+    final length = double.tryParse(lenC.text) ?? 6;
     final width = double.tryParse(widC.text) ?? 4;
     final ceiling = double.tryParse(ceilC.text) ?? 3.0;
-    var offsetX = 0.0;
-    for (final r in _plan.rooms) {
-      offsetX = max(offsetX, r.x + r.lengthM + 0.5);
+    final target = double.tryParse(targetC.text) ?? _spaceTarget(useType);
+    double ox, oy;
+    if (prefill != null) {
+      ox = prefill.$1;
+      oy = prefill.$2;
+    } else {
+      ox = 0;
+      oy = 0;
+      for (final r in _st.plan.rooms) {
+        ox = max(ox, r.x + r.lengthM + 0.5);
+      }
     }
     final room = PlanRoom(
       id: _nextId("R"),
       name: nameC.text.trim().isEmpty ? "Room" : nameC.text.trim(),
-      x: offsetX,
-      y: 0,
+      x: ox,
+      y: oy,
       lengthM: length,
       widthM: width,
       ceilingHeightM: ceiling,
       useType: useType,
-      targetLux: _spaceTarget(useType),
+      targetLux: target,
       u0Target: _spaceU0(useType),
     );
-    _setPlan(_rebuild(rooms: [..._plan.rooms, room]));
+    _mutate(() {
+      _st.plan = _st.plan.copyWith(rooms: [..._st.plan.rooms, room]);
+      _selection = {selRoom(room.id)};
+    });
+    _snack(s.t("cad_room_created"));
   }
 
   Future<void> _addPanelDialog(AppStrings s) async {
     final nameC =
-        TextEditingController(text: "DB-${_plan.panels.length + 1}");
+        TextEditingController(text: "DB-${_st.plan.panels.length + 1}");
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -264,23 +1487,26 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
         ],
       ),
     );
-    if (ok != true) return;
-    final room = _plan.rooms.first;
+    if (ok != true || !mounted || _st.plan.rooms.isEmpty) return;
+    final room = _st.plan.rooms.first;
     final panel = PlanPanel(
       id: _nextId("P"),
       name: nameC.text.trim().isEmpty ? "DB" : nameC.text.trim(),
       x: room.x + 0.5,
       y: room.y + 0.5,
     );
-    _setPlan(_rebuild(panels: [..._plan.panels, panel]));
+    _mutate(() {
+      _st.plan = _st.plan.copyWith(panels: [..._st.plan.panels, panel]);
+      _selection = {selPanel(panel.id)};
+    });
   }
 
   Future<void> _addCircuitDialog(AppStrings s) async {
-    if (_plan.panels.isEmpty) return;
+    if (_st.plan.panels.isEmpty) return;
     final nameC = TextEditingController(
-        text: "Circuit ${_plan.circuits.length + 1}");
+        text: "Circuit ${_st.plan.circuits.length + 1}");
     final breakerC = TextEditingController(text: "16");
-    var panelId = _plan.panels.first.id;
+    var panelId = _st.plan.panels.first.id;
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -302,7 +1528,7 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
                 initialValue: panelId,
                 decoration: InputDecoration(labelText: s.t("drawing_panels")),
                 items: [
-                  for (final p in _plan.panels)
+                  for (final p in _st.plan.panels)
                     DropdownMenuItem(value: p.id, child: Text(p.name)),
                 ],
                 onChanged: (v) => setLocal(() => panelId = v ?? panelId),
@@ -320,18 +1546,21 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
         ],
       ),
     );
-    if (ok != true) return;
+    if (ok != true || !mounted) return;
     final circuit = PlanCircuit(
       id: _nextId("C"),
       panelId: panelId,
       name: nameC.text.trim().isEmpty ? "Circuit" : nameC.text.trim(),
       breakerInA: double.tryParse(breakerC.text) ?? 16,
     );
-    _setPlan(_rebuild(circuits: [..._plan.circuits, circuit]));
+    _mutate(() {
+      _st.plan = _st.plan.copyWith(circuits: [..._st.plan.circuits, circuit]);
+    });
   }
 
   Future<void> _autoLayoutDialog(AppStrings s) async {
-    var roomId = _plan.rooms.first.id;
+    if (_st.plan.rooms.isEmpty) return;
+    var roomId = _activeRoom?.id ?? _st.plan.rooms.first.id;
     var luminaireId = _luminaireId;
     var detectorType = "smoke";
     final luminaires = ref.read(allLuminairesProvider);
@@ -348,7 +1577,7 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
                 initialValue: roomId,
                 decoration: InputDecoration(labelText: s.t("drawing_room")),
                 items: [
-                  for (final r in _plan.rooms)
+                  for (final r in _st.plan.rooms)
                     DropdownMenuItem(value: r.id, child: Text(r.name)),
                 ],
                 onChanged: (v) => setLocal(() => roomId = v ?? roomId),
@@ -395,7 +1624,7 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
       ),
     );
     if (ok != true || !mounted) return;
-    final room = _plan.rooms.firstWhere((r) => r.id == roomId);
+    final room = _st.plan.rooms.firstWhere((r) => r.id == roomId);
     try {
       final chosenLum = findLuminaire(luminaires, luminaireId);
       final suggestion = suggestLayout(
@@ -411,7 +1640,7 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
                   kind: d.kind,
                   roomId: d.roomId,
                   circuitId:
-                      _plan.circuits.isEmpty ? null : _plan.circuits.first.id,
+                      _st.plan.circuits.isEmpty ? null : _st.plan.circuits.first.id,
                   x: d.x,
                   y: d.y,
                   luminaireId: d.luminaireId,
@@ -420,94 +1649,19 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
                 d.kind == "luminaire" ? chosenLum : null,
               ))
           .toList();
-      _setPlan(_rebuild(devices: [..._plan.devices, ...suggested]));
-      ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(s.t("drawing_layout_done"))));
+      _mutate(() {
+        _st.plan =
+            _st.plan.copyWith(devices: [..._st.plan.devices, ...suggested]);
+      });
+      _snack(s.t("drawing_layout_done"));
     } on CalcValidationException catch (e) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(e.message)));
+      _snack(e.message);
     }
   }
 
-  void _runValidate() {
-    try {
-      setState(() => _validation = validatePlanCalc(_plan));
-    } on CalcValidationException catch (e) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(e.message)));
-    }
-  }
-
-  void _runRoute() {
-    try {
-      setState(() => _route = routeCables(_plan));
-    } on CalcValidationException catch (e) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(e.message)));
-    }
-  }
-
-  Future<void> _saveToProject(AppStrings s) async {
-    final projects = ref.read(projectsProvider);
-    if (projects.isEmpty) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(s.t("boq_no_projects"))));
-      return;
-    }
-    var projectId = projects.first.id;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(s.t("drawing_save_project")),
-        content: StatefulBuilder(
-          builder: (ctx, setLocal) => DropdownButtonFormField<String>(
-            initialValue: projectId,
-            decoration: InputDecoration(labelText: s.t("boq_pick_project")),
-            items: [
-              for (final p in projects)
-                DropdownMenuItem(value: p.id, child: Text(p.name)),
-            ],
-            onChanged: (v) => setLocal(() => projectId = v ?? projectId),
-          ),
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text(s.t("close"))),
-          FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text(s.t("drawing_save_project"))),
-        ],
-      ),
-    );
-    if (ok != true || !mounted) return;
-    final route = _route ?? routeCables(_plan);
-    final validation = _validation ?? validatePlanCalc(_plan);
-    final notifier = ref.read(projectsProvider.notifier);
-    await notifier.addCalculation(
-        projectId, "${_plan.name} — ${s.t("drawing_route")}", route);
-    await notifier.addCalculation(
-        projectId, "${_plan.name} — ${s.t("drawing_validate")}", validation);
-    if (!mounted) return;
-    setState(() {
-      _route = route;
-      _validation = validation;
-    });
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(s.t("drawing_saved"))));
-  }
-
-  Future<void> _copyExport(AppStrings s, String kind) async {
-    final text = kind == "dxf" ? planToDxf(_plan) : planToSvg(_plan);
-    await Clipboard.setData(ClipboardData(text: text));
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(s.t("drawing_copied"))));
-  }
-
-  /// DXF import (Phase 13): paste ASCII DXF, choose the scale mode,
-  /// then apply the returned background under the rooms and offer the
-  /// detected rooms.
+  /// DXF import (Phase 13/14): paste ASCII DXF, choose the scale
+  /// mode, apply the background under the rooms and offer detected
+  /// rooms/walls/dimensions.
   Future<void> _dxfImportDialog(AppStrings s) async {
     final textC = TextEditingController();
     final filenameC = TextEditingController(text: "plan.dxf");
@@ -622,44 +1776,44 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
                 child: Text(s.t("close"))),
             FilledButton(
               key: const Key("dxf_import_btn"),
-            onPressed: () {
-              double? parse(TextEditingController c) =>
-                  double.tryParse(c.text.trim());
-              try {
-                Map<String, dynamic>? calibration;
-                double? scaleFactor;
-                if (scaleMode == "factor") {
-                  scaleFactor = parse(factorC);
-                } else if (scaleMode == "calibration") {
-                  final x1 = parse(p1xC) ?? 0;
-                  final y1 = parse(p1yC) ?? 0;
-                  final x2 = parse(p2xC) ?? 0;
-                  final y2 = parse(p2yC) ?? 0;
-                  final dist = parse(distC) ?? 0;
-                  calibration = {
-                    "p1": [x1, y1],
-                    "p2": [x2, y2],
-                    "x1": x1,
-                    "y1": y1,
-                    "x2": x2,
-                    "y2": y2,
-                    "distance_m": dist,
-                    "distance": dist,
-                    "real_distance_m": dist,
-                  };
+              onPressed: () {
+                double? parse(TextEditingController c) =>
+                    double.tryParse(c.text.trim());
+                try {
+                  Map<String, dynamic>? calibration;
+                  double? scaleFactor;
+                  if (scaleMode == "factor") {
+                    scaleFactor = parse(factorC);
+                  } else if (scaleMode == "calibration") {
+                    final x1 = parse(p1xC) ?? 0;
+                    final y1 = parse(p1yC) ?? 0;
+                    final x2 = parse(p2xC) ?? 0;
+                    final y2 = parse(p2yC) ?? 0;
+                    final dist = parse(distC) ?? 0;
+                    calibration = {
+                      "p1": [x1, y1],
+                      "p2": [x2, y2],
+                      "x1": x1,
+                      "y1": y1,
+                      "x2": x2,
+                      "y2": y2,
+                      "distance_m": dist,
+                      "distance": dist,
+                      "real_distance_m": dist,
+                    };
+                  }
+                  imported = calculateDxfImport(
+                    dxfText: textC.text,
+                    filename: filenameC.text.trim(),
+                    scaleFactor: scaleFactor,
+                    calibration: calibration,
+                  );
+                  Navigator.pop(ctx);
+                } on CalcValidationException catch (e) {
+                  setLocal(() => dialogError =
+                      "${s.t(e.messageKey)} (${e.field}) — ${e.message}");
                 }
-                imported = calculateDxfImport(
-                  dxfText: textC.text,
-                  filename: filenameC.text.trim(),
-                  scaleFactor: scaleFactor,
-                  calibration: calibration,
-                );
-                Navigator.pop(ctx);
-              } on CalcValidationException catch (e) {
-                setLocal(() => dialogError =
-                    "${s.t(e.messageKey)} (${e.field}) — ${e.message}");
-              }
-            },
+              },
               child: Text(s.t("dxf_import_btn")),
             ),
           ],
@@ -673,7 +1827,25 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
     final background =
         bgRaw is Map ? Map<String, dynamic>.from(bgRaw) : null;
     if (background != null) {
-      _setPlan(_rebuild(background: background));
+      _mutate(() {
+        _st.plan = _st.plan
+            .copyWith(background: PlanBackground.fromJson(background));
+      });
+    }
+    // Phase 14 CAD reconstruction (walls / dimensions) when present.
+    final importedWalls = <CadWall>[
+      for (final e in (result.details["walls"] as List? ?? const []))
+        CadWall.fromJson(Map<String, dynamic>.from(e as Map))
+    ];
+    final importedDims = <CadDimension>[
+      for (final e in (result.details["dimensions"] as List? ?? const []))
+        CadDimension.fromJson(Map<String, dynamic>.from(e as Map))
+    ];
+    if (importedWalls.isNotEmpty || importedDims.isNotEmpty) {
+      _mutate(() {
+        _st.walls = [..._st.walls, ...importedWalls];
+        _st.dimensions = [..._st.dimensions, ...importedDims];
+      });
     }
     final detectedRooms = <PlanRoom>[
       for (final e in (result.details["rooms"] as List? ?? const []))
@@ -689,14 +1861,14 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
     Map<String, dynamic>? background,
     List<PlanRoom> detectedRooms,
   ) async {
-    final segments = _backgroundSegments(background);
+    final segments = _st.plan.background?.segments ?? const [];
     var minX = double.infinity, minY = double.infinity;
     var maxX = double.negativeInfinity, maxY = double.negativeInfinity;
-    for (final (x1, y1, x2, y2) in segments) {
-      minX = min(minX, min(x1, x2));
-      minY = min(minY, min(y1, y2));
-      maxX = max(maxX, max(x1, x2));
-      maxY = max(maxY, max(y1, y2));
+    for (final seg in segments) {
+      minX = min(minX, min(seg.x1, seg.x2));
+      minY = min(minY, min(seg.y1, seg.y2));
+      maxX = max(maxX, max(seg.x1, seg.x2));
+      maxY = max(maxY, max(seg.y1, seg.y2));
     }
     final hasBounds = minX.isFinite;
     final scale = background?["scale"];
@@ -767,120 +1939,526 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
       ),
     );
     if (addRooms != true || !mounted) return;
-    final usedIds = {for (final r in _plan.rooms) r.id};
-    final toAdd = <PlanRoom>[];
-    for (final room in detectedRooms) {
-      var id = room.id;
-      if (id.isEmpty || usedIds.contains(id)) {
-        id = _nextId("R");
+    _mutate(() {
+      final usedIds = {for (final r in _st.plan.rooms) r.id};
+      final toAdd = <PlanRoom>[];
+      for (final room in detectedRooms) {
+        var id = room.id;
+        if (id.isEmpty || usedIds.contains(id)) {
+          id = _nextId("R");
+        }
+        usedIds.add(id);
+        toAdd.add(PlanRoom.fromJson({...room.toJson(), "id": id}));
       }
-      usedIds.add(id);
-      toAdd.add(PlanRoom.fromJson({...room.toJson(), "id": id}));
-    }
-    _setPlan(_rebuild(rooms: [..._plan.rooms, ...toAdd]));
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(s.t("dxf_rooms_added"))),
-    );
+      _st.plan = _st.plan.copyWith(rooms: [..._st.plan.rooms, ...toAdd]);
+    });
+    _snack(s.t("dxf_rooms_added"));
   }
+
+  // ---------------------------------------------------------------------
+  // Validate / route / save / export / 3D
+  // ---------------------------------------------------------------------
+
+  void _runValidate() {
+    try {
+      setState(() => _validation = validatePlanCalc(_st.plan));
+    } on CalcValidationException catch (e) {
+      _snack(e.message);
+    }
+  }
+
+  void _runRoute() {
+    try {
+      setState(() => _route = routeCables(_st.plan));
+    } on CalcValidationException catch (e) {
+      _snack(e.message);
+    }
+  }
+
+  Future<void> _saveToProject(AppStrings s) async {
+    final projects = ref.read(projectsProvider);
+    if (projects.isEmpty) {
+      _snack(s.t("boq_no_projects"));
+      return;
+    }
+    var projectId = projects.first.id;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(s.t("drawing_save_project")),
+        content: StatefulBuilder(
+          builder: (ctx, setLocal) => DropdownButtonFormField<String>(
+            initialValue: projectId,
+            decoration: InputDecoration(labelText: s.t("boq_pick_project")),
+            items: [
+              for (final p in projects)
+                DropdownMenuItem(value: p.id, child: Text(p.name)),
+            ],
+            onChanged: (v) => setLocal(() => projectId = v ?? projectId),
+          ),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(s.t("close"))),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(s.t("drawing_save_project"))),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      final route = _route ?? routeCables(_st.plan);
+      final validation = _validation ?? validatePlanCalc(_st.plan);
+      final notifier = ref.read(projectsProvider.notifier);
+      await notifier.addCalculation(
+          projectId, "${_st.plan.name} — ${s.t("drawing_route")}", route);
+      await notifier.addCalculation(
+          projectId, "${_st.plan.name} — ${s.t("drawing_validate")}", validation);
+      if (!mounted) return;
+      setState(() {
+        _route = route;
+        _validation = validation;
+      });
+      _snack(s.t("drawing_saved"));
+    } on CalcValidationException catch (e) {
+      _snack(e.message);
+    }
+  }
+
+  Future<void> _export(AppStrings s, String kind) async {
+    switch (kind) {
+      case "pdf":
+        await sharePlanPdf(_st.plan, s,
+            validation: _validation, route: _route, heatmap: _heatmap);
+      case "pdfA3":
+        await sharePlanPdf(_st.plan, s,
+            validation: _validation, route: _route, a3: true, heatmap: _heatmap);
+      case "dxf":
+        await Clipboard.setData(ClipboardData(text: planToDxf(_st.plan)));
+        _snack(s.t("drawing_copied"));
+      case "svg":
+        await Clipboard.setData(ClipboardData(text: planToSvg(_st.plan)));
+        _snack(s.t("drawing_copied"));
+    }
+  }
+
+  void _open3d(AppStrings s) {
+    final room = _activeRoom;
+    if (room == null) return;
+    final outcome = roomLuxGrid(room, _st.plan.devices);
+    if (outcome == null) {
+      _snack(s.t("cad_3d_no_luminaires"));
+      return;
+    }
+    final luminaires = ref.read(allLuminairesProvider);
+    final roomLums = _st.plan.devices
+        .where((d) => d.roomId == room.id && d.kind == "luminaire")
+        .toList();
+    Luminaire? lum;
+    for (final d in roomLums) {
+      if (d.luminaire != null) {
+        lum = d.luminaire;
+        break;
+      }
+    }
+    lum ??= roomLums.isEmpty
+        ? null
+        : findLuminaire(luminaires, roomLums.first.luminaireId ?? "");
+    if (lum == null) {
+      _snack(s.t("cad_3d_no_luminaires"));
+      return;
+    }
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => Scaffold(
+        appBar: AppBar(title: Text("${s.t("room3d_title")} · ${room.name}")),
+        body: SingleChildScrollView(
+          padding: const EdgeInsets.all(12),
+          child: Room3DView(
+            outcome: outcome,
+            luminaire: lum!,
+            ceilingM: room.ceilingHeightM,
+            strings: s,
+            workplaneM: room.workingPlaneHeightM,
+            initialMode: Room3DMode.falseColour,
+          ),
+        ),
+      ),
+    ));
+  }
+
+  void _setTool(CadTool tool) {
+    setState(() {
+      _tool = tool;
+      _hintOverride = null;
+      if (tool != CadTool.wall) {
+        _wallPoints = [];
+        _wallCursor = null;
+      }
+      if (tool != CadTool.dimension) {
+        _dimStart = null;
+        _dimCursor = null;
+      }
+      _activeLayer = switch (tool) {
+        CadTool.wall || CadTool.room => "walls",
+        CadTool.door || CadTool.window => "openings",
+        CadTool.dimension => "dimensions",
+        CadTool.label => "labels",
+        CadTool.placeLuminaire || CadTool.array => "lighting",
+        CadTool.placeDetector || CadTool.placeSounder => "fire",
+        CadTool.placeSocket || CadTool.placeSwitch || CadTool.placePanel =>
+          "power",
+        CadTool.placeCamera => "elv",
+        _ => _activeLayer,
+      };
+    });
+  }
+
+  String get _hintKey {
+    if (_tool == CadTool.wall && _wallPoints.isNotEmpty) {
+      return "cad_hint_wall_started";
+    }
+    if (_tool == CadTool.dimension && _dimStart != null) {
+      return "cad_hint_dimension_second";
+    }
+    return _tool.hintKey;
+  }
+
+  // ---------------------------------------------------------------------
+  // Build
+  // ---------------------------------------------------------------------
 
   @override
   Widget build(BuildContext context) {
     final s = ref.watch(stringsProvider);
     final theme = Theme.of(context);
-    final selected = _selectedDevice;
+    final scene = cadSceneFor(_st);
     final issues = _validation == null
         ? const <Map<String, dynamic>>[]
-        : (_validation!.details["issues"] as List)
+        : ((_validation!.details["issues"] as List?) ?? const [])
             .map((e) => Map<String, dynamic>.from(e as Map))
             .toList();
 
+    final leftPanel = SingleChildScrollView(
+      child: Column(
+        children: [
+          CadLayersPanel(
+            strings: s,
+            state: _st,
+            activeLayerId: _activeLayer,
+            onActiveLayer: (id) => setState(() => _activeLayer = id),
+            onToggleVisible: (id, visible) => _mutate(() {
+              _st.layers = [
+                for (final l in _st.layers)
+                  if (l.id == id) l.copyWith(visible: visible) else l
+              ];
+            }),
+            onToggleLocked: (id, locked) => _mutate(() {
+              _st.layers = [
+                for (final l in _st.layers)
+                  if (l.id == id) l.copyWith(locked: locked) else l
+              ];
+              if (locked) {
+                _selection = _selection
+                    .where((k) => effectiveLayerOfSel(_st, k) != id)
+                    .toSet();
+              }
+            }),
+          ),
+          const Divider(),
+          CadObjectTree(
+            strings: s,
+            state: _st,
+            selection: _selection,
+            onSelect: (key) {
+              if (_st.isLocked(effectiveLayerOfSel(_st, key))) {
+                setState(() => _hintOverride = s.t("cad_hint_locked"));
+                return;
+              }
+              setState(() => _selection = {key});
+              _scheduleLive();
+            },
+          ),
+        ],
+      ),
+    );
+
+    final inspector = CadInspector(
+      strings: s,
+      state: _st,
+      selection: _selection,
+      luminaires: ref.watch(allLuminairesProvider),
+      onDeviceChanged: (device, xf) => _mutate(() {
+        final room = _roomAt(device.x, device.y);
+        final fixed =
+            room == null ? device : device.copyWith(roomId: room.id);
+        _st.plan = _st.plan.copyWith(devices: [
+          for (final d in _st.plan.devices)
+            if (d.id == device.id) fixed else d
+        ]);
+        _st.deviceXform[device.id] = xf;
+      }),
+      onPanelChanged: (panel, xf) => _mutate(() {
+        _st.plan = _st.plan.copyWith(panels: [
+          for (final p in _st.plan.panels)
+            if (p.id == panel.id) panel else p
+        ]);
+        _st.panelXform[panel.id] = xf;
+      }),
+      onRoomChanged: (room, wt) => _mutate(() {
+        _st.plan = _st.plan.copyWith(rooms: [
+          for (final r in _st.plan.rooms)
+            if (r.id == room.id) room else r
+        ]);
+        _st.roomWallThickness[room.id] = wt;
+      }),
+      onWallChanged: (wall) => _mutate(() {
+        _st.walls = [
+          for (final w in _st.walls)
+            if (w.id == wall.id) wall else w
+        ];
+      }),
+      onDimChanged: (dim) => _mutate(() {
+        _st.dimensions = [
+          for (final d in _st.dimensions)
+            if (d.id == dim.id) dim else d
+        ];
+      }),
+      onLabelChanged: (label) => _mutate(() {
+        _st.labels = [
+          for (final l in _st.labels)
+            if (l.id == label.id) label else l
+        ];
+      }),
+      onDeviceLuminaire: (device, lum) => _mutate(() {
+        final patched = PlanDevice.fromJson(
+            {...device.toJson(), "luminaire_id": lum.id});
+        final withData = _withLuminaireData(patched, lum);
+        _st.plan = _st.plan.copyWith(devices: [
+          for (final d in _st.plan.devices)
+            if (d.id == device.id) withData else d
+        ]);
+        _luminaireId = lum.id;
+      }),
+      onBulkMove: () => _mutate(() {
+        for (final key in _selection) {
+          _moveObject(_st, key, 0.5, 0.5);
+        }
+      }),
+      onBulkRotate: () => _mutate(() {
+        for (final key in _selection) {
+          _rotateObject(_st, key, 15);
+        }
+      }),
+      onBulkMirror: () => _mutate(() => _mirrorSelection(_st, _selection)),
+      onBulkDelete: () => _mutate(() {
+        for (final key in _selection.toList()) {
+          _deleteObject(_st, key);
+        }
+        _selection = {};
+      }),
+    );
+
+    final canvas = LayoutBuilder(
+      builder: (ctx, constraints) {
+        final size = Size(constraints.maxWidth, constraints.maxHeight);
+        _canvasSize = size;
+        return Container(
+          decoration: BoxDecoration(
+            border: Border.all(color: theme.dividerColor),
+          ),
+          child: CadCanvas(
+            state: _st,
+            scene: scene,
+            controller: _transform,
+            selection: _selection,
+            snap: _snap,
+            wallPoints: _wallPoints,
+            wallCursor: _wallCursor,
+            dimStart: _dimStart,
+            dimCursor: _dimCursor,
+            dragBox: _dragBox,
+            roomRect: _roomRect,
+            heatmap: _heatmap,
+            isolux: _isolux,
+            printFrame: _printFrame,
+            route: _route,
+            gridM: _gridM,
+            strings: s,
+            onTapPlan: _onTapPlan,
+            onDragStartPlan: _onDragStart,
+            onDragUpdatePlan: _onDragUpdate,
+            onDragEndPlan: _onDragEnd,
+            onHoverPlan: _updateCoords,
+            overlay: _wallPoints.length >= 2
+                ? Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      FilledButton.icon(
+                        key: const Key("cad_finish_wall"),
+                        icon: const Icon(Icons.check, size: 16),
+                        label: Text(s.t("cad_finish_wall")),
+                        onPressed: _finishWall,
+                      ),
+                      const SizedBox(width: 8),
+                      OutlinedButton(
+                        onPressed: () => setState(() {
+                          _wallPoints = [];
+                          _wallCursor = null;
+                        }),
+                        child: Text(s.t("cad_cancel_wall")),
+                      ),
+                    ],
+                  )
+                : null,
+          ),
+        );
+      },
+    );
+
+    final centerColumn = Column(
+      children: [
+        Expanded(child: canvas),
+        CadLiveCalcStrip(
+            strings: s, live: _live, roomName: _activeRoom?.name),
+        if (_validation != null || _route != null)
+          Container(
+            constraints: const BoxConstraints(maxHeight: 240),
+            decoration: BoxDecoration(
+              border: Border(top: BorderSide(color: theme.dividerColor)),
+            ),
+            child: ListView(
+              padding: const EdgeInsets.all(8),
+              children: [
+                Row(children: [
+                  if (_validation != null)
+                    Chip(
+                      avatar: Icon(
+                        _validation!.ok ? Icons.check_circle : Icons.error,
+                        size: 16,
+                        color: _validation!.ok ? Colors.green : Colors.red,
+                      ),
+                      label: Text(
+                          "${s.t("drawing_errors")}: ${_validation!.values["error_count"]!.round()} · ${s.t("drawing_warnings")}: ${_validation!.values["warning_count"]!.round()}"),
+                    ),
+                  if (_route != null) ...[
+                    const SizedBox(width: 8),
+                    Chip(
+                      avatar: const Icon(Icons.cable, size: 16),
+                      label: Text(
+                          "${s.t("drawing_routed_total")}: ${_route!.values["total_length_m"]!.toStringAsFixed(2)} m"),
+                    ),
+                  ],
+                  const Spacer(),
+                  IconButton(
+                    icon: const Icon(Icons.close, size: 18),
+                    onPressed: () => setState(() {
+                      _validation = null;
+                      _route = null;
+                    }),
+                  ),
+                ]),
+                if (_validation != null) ...[
+                  Text(s.t("drawing_issues"),
+                      style: theme.textTheme.titleSmall),
+                  if (issues.isEmpty)
+                    ListTile(
+                      leading:
+                          const Icon(Icons.check_circle, color: Colors.green),
+                      title: Text(s.t("drawing_no_issues")),
+                    )
+                  else
+                    for (final i in issues)
+                      ListTile(
+                        dense: true,
+                        leading: Icon(
+                          i["severity"] == "error"
+                              ? Icons.error
+                              : Icons.warning_amber,
+                          color: i["severity"] == "error"
+                              ? Colors.red
+                              : Colors.orange,
+                          size: 18,
+                        ),
+                        title: Text("${i["message"]}",
+                            style: theme.textTheme.bodySmall),
+                      ),
+                  ResultView(
+                      result: _validation!,
+                      title: "${_st.plan.name} — ${s.t("drawing_validate")}"),
+                ],
+                if (_route != null)
+                  ResultView(
+                      result: _route!,
+                      title: "${_st.plan.name} — ${s.t("drawing_route")}"),
+              ],
+            ),
+          ),
+      ],
+    );
+
     return Scaffold(
       appBar: AppBar(
-        title: Text(_plan.name),
+        title: Text(_st.plan.name),
         actions: [
           IconButton(
             icon: const Icon(Icons.picture_as_pdf),
             tooltip: s.t("drawing_export_pdf"),
-            onPressed: () => sharePlanPdf(_plan, s,
-                validation: _validation, route: _route, heatmap: _heatmap),
-          ),
-          PopupMenuButton<String>(
-            onSelected: (v) {
-              if (v == "dxf" || v == "svg") _copyExport(s, v);
-              if (v == "a3") {
-                sharePlanPdf(_plan, s,
-                    validation: _validation,
-                    route: _route,
-                    a3: true,
-                    heatmap: _heatmap);
-              }
-            },
-            itemBuilder: (_) => [
-              PopupMenuItem(value: "dxf", child: Text(s.t("drawing_export_dxf"))),
-              PopupMenuItem(value: "svg", child: Text(s.t("drawing_export_svg"))),
-              PopupMenuItem(value: "a3", child: Text("${s.t("drawing_export_pdf")} A3")),
-            ],
+            onPressed: () => _export(s, "pdf"),
           ),
         ],
       ),
       body: Column(
         children: [
-          // Palette + plan actions
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-            child: Row(children: [
-              for (final kind in deviceKinds)
-                Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: ChoiceChip(
-                    avatar: Icon(Icons.circle,
-                        size: 14, color: kindMaterialColor(kind)),
-                    label: Text(s.t("drawing_kind_$kind")),
-                    selected: _paletteKind == kind,
-                    onSelected: (_) => setState(() => _paletteKind = kind),
-                  ),
-                ),
-              const SizedBox(width: 8),
-              OutlinedButton.icon(
-                icon: const Icon(Icons.meeting_room, size: 16),
-                label: Text(s.t("drawing_add_room")),
-                onPressed: () => _addRoomDialog(s),
-              ),
-              const SizedBox(width: 6),
-              OutlinedButton.icon(
-                icon: const Icon(Icons.electrical_services, size: 16),
-                label: Text(s.t("drawing_add_panel")),
-                onPressed: () => _addPanelDialog(s),
-              ),
-              const SizedBox(width: 6),
-              OutlinedButton.icon(
-                icon: const Icon(Icons.cable, size: 16),
-                label: Text(s.t("drawing_add_circuit")),
-                onPressed: _plan.panels.isEmpty
-                    ? null
-                    : () => _addCircuitDialog(s),
-              ),
-              const SizedBox(width: 6),
-              FilledButton.icon(
-                icon: const Icon(Icons.auto_fix_high, size: 16),
-                label: Text(s.t("drawing_auto_layout")),
-                onPressed: () => _autoLayoutDialog(s),
-              ),
-              const SizedBox(width: 6),
-              OutlinedButton.icon(
-                key: const Key("drawing_dxf_import"),
-                icon: const Icon(Icons.file_upload_outlined, size: 16),
-                label: Text(s.t("dxf_import")),
-                onPressed: () => _dxfImportDialog(s),
-              ),
-            ]),
+          CadRibbon(
+            strings: s,
+            tool: _tool,
+            canUndo: _undo.canUndo,
+            canRedo: _undo.canRedo,
+            snapEnabled: _snapEnabled,
+            gridM: _gridM,
+            heatmap: _heatmap,
+            isolux: _isolux,
+            printFrame: _printFrame,
+            dimKind: _dimKind,
+            onTool: _setTool,
+            onUndo: _doUndo,
+            onRedo: _doRedo,
+            onExport: (kind) => _export(s, kind),
+            onAutoLayout: () => _autoLayoutDialog(s),
+            onValidate: _runValidate,
+            onRoute: _runRoute,
+            onSaveToProject: () => _saveToProject(s),
+            onDxfImport: () => _dxfImportDialog(s),
+            onAddRoom: () => _addRoomDialog(s),
+            onAddPanel: () => _addPanelDialog(s),
+            onAddCircuit: () => _addCircuitDialog(s),
+            onCatalog: () => showLuminaireCatalogSheet(
+              context,
+              strings: s,
+              luminaires: ref.read(allLuminairesProvider),
+              onPick: (lum) {
+                setState(() => _luminaireId = lum.id);
+                _setTool(CadTool.placeLuminaire);
+              },
+            ),
+            onDimKind: (k) => setState(() => _dimKind = k),
+            onToggleSnap: () => setState(() => _snapEnabled = !_snapEnabled),
+            onGrid: (g) => setState(() => _gridM = g),
+            onToggleHeatmap: () => setState(() => _heatmap = !_heatmap),
+            onToggleIsolux: () => setState(() => _isolux = !_isolux),
+            onTogglePrintFrame: () =>
+                setState(() => _printFrame = !_printFrame),
+            onZoomFit: () {
+              final size = _canvasSize;
+              if (size != null) cadZoomFit(_transform, scene, size);
+            },
+            onOpen3d: () => _open3d(s),
           ),
-          // Placement luminaire (repository: seed + custom/imported).
-          if (_paletteKind == "luminaire")
+          if (_tool == CadTool.placeLuminaire)
             Padding(
-              padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
+              padding: const EdgeInsets.fromLTRB(8, 6, 8, 0),
               child: Row(
                 children: [
                   Expanded(
@@ -931,221 +2509,154 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
                 ],
               ),
             ),
-          // Canvas
           Expanded(
-            flex: 3,
-            child: Container(
-              margin: const EdgeInsets.symmetric(horizontal: 8),
-              decoration: BoxDecoration(
-                border: Border.all(color: theme.dividerColor),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: InteractiveViewer(
-                  transformationController: _transform,
-                  minScale: 0.4,
-                  maxScale: 6,
-                  child: GestureDetector(
-                    onTapUp: (details) {
-                      final scene = _toPlan(
-                          _transform.toScene(details.localPosition),
-                          _planBounds(_plan, _background));
-                      // Select nearest device within 0.4 m, else place.
-                      PlanDevice? nearest;
-                      var best = 0.4;
-                      for (final d in _plan.devices) {
-                        final dist =
-                            (Offset(d.x, d.y) - scene).distance;
-                        if (dist < best) {
-                          best = dist;
-                          nearest = d;
-                        }
-                      }
-                      if (nearest != null) {
-                        setState(() => _selectedDeviceId = nearest!.id);
-                      } else {
-                        _placeDevice(scene);
-                      }
-                    },
-                    onPanUpdate: (details) {
-                      final id = _selectedDeviceId;
-                      if (id == null) return;
-                      final scene = _toPlan(
-                          _transform.toScene(details.localPosition),
-                          _planBounds(_plan, _background));
-                      _moveDevice(id, scene);
-                    },
-                    child: CustomPaint(
-                      size: const Size(1600, 1200),
-                      painter: _PlanPainter(
-                        plan: _plan,
-                        background: _background,
-                        bounds: _planBounds(_plan, _background),
-                        selectedDeviceId: _selectedDeviceId,
-                        selectedPanelId: _selectedPanelId,
-                        heatmap: _heatmap,
-                        isolux: _isolux,
-                        route: _route,
-                        textColor: theme.colorScheme.onSurface,
-                        gridColor: theme.dividerColor,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
-            child: Row(children: [
-              Expanded(
-                child: Text(s.t("drawing_tap_hint"),
-                    style: theme.textTheme.bodySmall),
-              ),
-              Text(s.t("drawing_heatmap")),
-              Switch(
-                value: _heatmap,
-                onChanged: (v) => setState(() => _heatmap = v),
-              ),
-              Text(s.t("drawing_isolux")),
-              Switch(
-                key: const Key("drawing_isolux_switch"),
-                value: _isolux,
-                onChanged: _heatmap
-                    ? (v) => setState(() => _isolux = v)
-                    : null,
-              ),
-            ]),
-          ),
-          // Selected device panel
-          if (selected != null)
-            Card(
-              margin: const EdgeInsets.all(8),
-              child: Padding(
-                padding: const EdgeInsets.all(10),
-                child: Row(children: [
-                  Icon(Icons.circle,
-                      color: kindMaterialColor(selected.kind), size: 18),
-                  const SizedBox(width: 8),
-                  Text("${selected.id} · ${s.t("drawing_kind_${selected.kind}")}",
-                      style: theme.textTheme.titleSmall),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: DropdownButtonFormField<String?>(
-                      initialValue: selected.circuitId,
-                      decoration:
-                          InputDecoration(labelText: s.t("drawing_circuit")),
-                      items: [
-                        DropdownMenuItem<String?>(
-                            value: null,
-                            child: Text(s.t("drawing_no_circuit"))),
-                        for (final c in _plan.circuits)
-                          DropdownMenuItem<String?>(
-                              value: c.id, child: Text(c.name)),
-                      ],
-                      onChanged: (v) {
-                        _setPlan(_rebuild(devices: [
-                          for (final d in _plan.devices)
-                            if (d.id == selected.id)
-                              PlanDevice.fromJson(
-                                  {...d.toJson(), "circuit_id": v})
-                            else
-                              d
-                        ]));
-                      },
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.delete_outline),
-                    tooltip: s.t("drawing_delete"),
-                    onPressed: () {
-                      _setPlan(_rebuild(devices: [
-                        for (final d in _plan.devices)
-                          if (d.id != selected.id) d
-                      ]));
-                      setState(() => _selectedDeviceId = null);
-                    },
-                  ),
-                ]),
-              ),
-            ),
-          // Actions + results
-          Expanded(
-            flex: 2,
-            child: ListView(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              children: [
-                Wrap(spacing: 8, runSpacing: 6, children: [
-                  FilledButton.icon(
-                    icon: const Icon(Icons.fact_check, size: 16),
-                    label: Text(s.t("drawing_validate")),
-                    onPressed: _runValidate,
-                  ),
-                  FilledButton.icon(
-                    icon: const Icon(Icons.route, size: 16),
-                    label: Text(s.t("drawing_route")),
-                    onPressed: _runRoute,
-                  ),
-                  OutlinedButton.icon(
-                    icon: const Icon(Icons.save, size: 16),
-                    label: Text(s.t("drawing_save_project")),
-                    onPressed: () => _saveToProject(s),
-                  ),
-                  if (_validation != null)
-                    Chip(
-                      avatar: Icon(
-                        _validation!.ok ? Icons.check_circle : Icons.error,
-                        size: 16,
-                        color: _validation!.ok ? Colors.green : Colors.red,
-                      ),
-                      label: Text(
-                          "${s.t("drawing_errors")}: ${_validation!.values["error_count"]!.round()} · ${s.t("drawing_warnings")}: ${_validation!.values["warning_count"]!.round()}"),
-                    ),
-                  if (_route != null)
-                    Chip(
-                      avatar: const Icon(Icons.cable, size: 16),
-                      label: Text(
-                          "${s.t("drawing_routed_total")}: ${_route!.values["total_length_m"]!.toStringAsFixed(2)} m"),
-                    ),
-                ]),
-                if (_validation != null) ...[
-                  const SizedBox(height: 8),
-                  Text(s.t("drawing_issues"),
-                      style: theme.textTheme.titleSmall),
-                  if (issues.isEmpty)
-                    ListTile(
-                      leading:
-                          const Icon(Icons.check_circle, color: Colors.green),
-                      title: Text(s.t("drawing_no_issues")),
-                    )
-                  else
-                    for (final i in issues)
-                      ListTile(
-                        dense: true,
-                        leading: Icon(
-                          i["severity"] == "error"
-                              ? Icons.error
-                              : Icons.warning_amber,
-                          color: i["severity"] == "error"
-                              ? Colors.red
-                              : Colors.orange,
-                          size: 18,
+            child: LayoutBuilder(
+              builder: (ctx, constraints) {
+                final width = constraints.maxWidth;
+                if (width >= 900) {
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SizedBox(
+                        width: 250,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            border: Border(
+                                right: BorderSide(color: theme.dividerColor)),
+                          ),
+                          child: leftPanel,
                         ),
-                        title: Text("${i["message"]}",
-                            style: theme.textTheme.bodySmall),
                       ),
-                  ResultView(
-                      result: _validation!,
-                      title: "${_plan.name} — ${s.t("drawing_validate")}"),
-                ],
-                if (_route != null) ...[
-                  const SizedBox(height: 8),
-                  ResultView(
-                      result: _route!,
-                      title: "${_plan.name} — ${s.t("drawing_route")}"),
-                ],
-              ],
+                      Expanded(child: centerColumn),
+                      SizedBox(
+                        width: 280,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            border: Border(
+                                left: BorderSide(color: theme.dividerColor)),
+                          ),
+                          child: inspector,
+                        ),
+                      ),
+                    ],
+                  );
+                }
+                if (width >= 600) {
+                  return Stack(
+                    children: [
+                      Positioned.fill(child: centerColumn),
+                      Positioned(
+                        top: 8,
+                        left: 30,
+                        child: Row(children: [
+                          FilledButton.tonalIcon(
+                            key: const Key("cad_left_toggle"),
+                            icon: const Icon(Icons.layers, size: 16),
+                            label: Text(s.t("cad_panels_toggle")),
+                            onPressed: () => setState(
+                                () => _showLeftOverlay = !_showLeftOverlay),
+                          ),
+                          const SizedBox(width: 8),
+                          FilledButton.tonalIcon(
+                            key: const Key("cad_inspector_toggle"),
+                            icon: const Icon(Icons.tune, size: 16),
+                            label: Text(s.t("cad_inspector_toggle")),
+                            onPressed: () => setState(() =>
+                                _showInspectorOverlay = !_showInspectorOverlay),
+                          ),
+                        ]),
+                      ),
+                      if (_showLeftOverlay)
+                        Positioned(
+                          top: 0,
+                          bottom: 0,
+                          left: 0,
+                          width: 270,
+                          child: Material(
+                            elevation: 8,
+                            color: theme.colorScheme.surface,
+                            child: leftPanel,
+                          ),
+                        ),
+                      if (_showInspectorOverlay)
+                        Positioned(
+                          top: 0,
+                          bottom: 0,
+                          right: 0,
+                          width: 290,
+                          child: Material(
+                            elevation: 8,
+                            color: theme.colorScheme.surface,
+                            child: inspector,
+                          ),
+                        ),
+                    ],
+                  );
+                }
+                return Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 4),
+                      child: Row(children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            key: const Key("cad_left_toggle"),
+                            icon: const Icon(Icons.layers, size: 16),
+                            label: Text(s.t("cad_panels_toggle")),
+                            onPressed: () => showModalBottomSheet<void>(
+                              context: context,
+                              isScrollControlled: true,
+                              builder: (_) => SafeArea(
+                                child: SizedBox(
+                                  height:
+                                      MediaQuery.of(context).size.height * 0.7,
+                                  child: leftPanel,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            key: const Key("cad_inspector_toggle"),
+                            icon: const Icon(Icons.tune, size: 16),
+                            label: Text(s.t("cad_inspector_toggle")),
+                            onPressed: () => showModalBottomSheet<void>(
+                              context: context,
+                              isScrollControlled: true,
+                              builder: (_) => SafeArea(
+                                child: SizedBox(
+                                  height:
+                                      MediaQuery.of(context).size.height * 0.7,
+                                  child: inspector,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ]),
+                    ),
+                    Expanded(child: centerColumn),
+                  ],
+                );
+              },
+            ),
+          ),
+          AnimatedBuilder(
+            animation: _transform,
+            builder: (context, child) => CadStatusBar(
+              strings: s,
+              coords: _coords,
+              snap: _snap,
+              snapEnabled: _snapEnabled,
+              gridM: _gridM,
+              zoomScale: _transform.value.getMaxScaleOnAxis(),
+              activeLayerId: _activeLayer,
+              objectCount: _st.objectCount,
+              hintKey: _hintKey,
+              hintOverride: _hintOverride,
             ),
           ),
         ],
@@ -1180,329 +2691,4 @@ double _spaceU0(String useType) {
     if (st.id == useType) return st.u0Target;
   }
   return 0.6;
-}
-
-/// Scene-space constants shared by the painter and gesture handling
-/// (canvas pixels; plan metres map through [_toPlan]).
-const double _sceneScale = 60;
-const double _sceneOrigin = 40;
-
-/// Background segments parsed from a plan background map:
-/// [[x1, y1, x2, y2, layer], ...] in plan metres.
-List<(double, double, double, double)> _backgroundSegments(
-    Map<String, dynamic>? background) {
-  final raw = background?["segments"];
-  if (raw is! List) return const [];
-  return [
-    for (final e in raw)
-      if (e is List && e.length >= 4)
-        (
-          (e[0] as num).toDouble(),
-          (e[1] as num).toDouble(),
-          (e[2] as num).toDouble(),
-          (e[3] as num).toDouble(),
-        )
-  ];
-}
-
-/// Plan bounds (minX, minY, maxX, maxY) covering rooms and the DXF
-/// background, so imported drawings outside the room area stay visible.
-(double, double, double, double) _planBounds(
-    FloorPlan plan, Map<String, dynamic>? background) {
-  var minX = 0.0, minY = 0.0, maxX = 0.0, maxY = 0.0;
-  var seen = false;
-  void include(double x, double y) {
-    if (!seen) {
-      minX = x;
-      minY = y;
-      maxX = x;
-      maxY = y;
-      seen = true;
-      return;
-    }
-    minX = min(minX, x);
-    minY = min(minY, y);
-    maxX = max(maxX, x);
-    maxY = max(maxY, y);
-  }
-
-  for (final room in plan.rooms) {
-    for (final pt in room.points) {
-      include(pt.$1, pt.$2);
-    }
-  }
-  for (final (x1, y1, x2, y2) in _backgroundSegments(background)) {
-    include(x1, y1);
-    include(x2, y2);
-  }
-  if (!seen) return (0, 0, 1, 1);
-  return (minX, minY, maxX, maxY);
-}
-
-Offset _toPlan(Offset scene, (double, double, double, double) bounds) =>
-    Offset(
-      bounds.$1 + (scene.dx - _sceneOrigin) / _sceneScale,
-      bounds.$4 - (scene.dy - _sceneOrigin) / _sceneScale,
-    );
-
-class _PlanPainter extends CustomPainter {
-  final FloorPlan plan;
-  final Map<String, dynamic>? background;
-  final (double, double, double, double) bounds;
-  final String? selectedDeviceId;
-  final String? selectedPanelId;
-  final bool heatmap;
-  final bool isolux;
-  final CalcResult? route;
-  final Color textColor;
-  final Color gridColor;
-
-  const _PlanPainter({
-    required this.plan,
-    required this.background,
-    required this.bounds,
-    required this.selectedDeviceId,
-    required this.selectedPanelId,
-    required this.heatmap,
-    required this.isolux,
-    required this.route,
-    required this.textColor,
-    required this.gridColor,
-  });
-
-  static const double _scale = _sceneScale; // px per metre in scene space
-  static const double _origin = _sceneOrigin;
-
-  Offset _toScene(double x, double y, double maxY) => Offset(
-      _origin + (x - bounds.$1) * _scale, _origin + (maxY - y) * _scale);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final minX = bounds.$1;
-    final minY = bounds.$2;
-    final maxX = bounds.$3;
-    final maxY = bounds.$4;
-    // Grid (0.5 m).
-    final gridPaint = Paint()
-      ..color = gridColor.withValues(alpha: 0.35)
-      ..strokeWidth = 0.6;
-    for (var gx = minX; gx <= maxX + 1; gx += 0.5) {
-      final a = _toScene(gx, minY, maxY);
-      final b = _toScene(gx, maxY + 1, maxY);
-      canvas.drawLine(a, b, gridPaint);
-    }
-    for (var gy = minY; gy <= maxY + 1; gy += 0.5) {
-      final a = _toScene(minX, gy, maxY);
-      final b = _toScene(maxX + 1, gy, maxY);
-      canvas.drawLine(a, b, gridPaint);
-    }
-    // DXF background (grey, under rooms).
-    final bgPaint = Paint()
-      ..color = const Color(0xFF9E9E9E).withValues(alpha: 0.75)
-      ..strokeWidth = 1.1;
-    for (final (x1, y1, x2, y2) in _backgroundSegments(background)) {
-      canvas.drawLine(_toScene(x1, y1, maxY), _toScene(x2, y2, maxY), bgPaint);
-    }
-    // Heatmap.
-    if (heatmap) {
-      for (final room in plan.rooms) {
-        final outcome = roomLuxGrid(room, plan.devices);
-        if (outcome == null || outcome.grid.isEmpty) continue;
-        final flat = outcome.grid.expand((r) => r).toList();
-        final lo = flat.reduce(min);
-        final hi = flat.reduce(max);
-        final cellW = room.lengthM / outcome.gridX.length * _scale;
-        final cellH = room.widthM / outcome.gridY.length * _scale;
-        for (var j = 0; j < outcome.grid.length; j++) {
-          for (var i = 0; i < outcome.grid[j].length; i++) {
-            final t = hi > lo ? (outcome.grid[j][i] - lo) / (hi - lo) : 0.5;
-            final c = _toScene(
-                room.x + outcome.gridX[i], room.y + outcome.gridY[j], maxY);
-            canvas.drawRect(
-              Rect.fromCenter(center: c, width: cellW, height: cellH),
-              Paint()..color = _heat(t).withValues(alpha: 0.55),
-            );
-          }
-        }
-        // Isolux contours over the room heatmap (Phase 13).
-        if (isolux) {
-          final contours = isoluxSegments(
-              outcome.grid, outcome.gridX, outcome.gridY, isoluxLevels(lo, hi));
-          final under = Paint()
-            ..color = Colors.black.withValues(alpha: 0.35)
-            ..strokeWidth = 2.4
-            ..strokeCap = StrokeCap.round;
-          final line = Paint()
-            ..color = Colors.white
-            ..strokeWidth = 1.4
-            ..strokeCap = StrokeCap.round;
-          for (final contour in contours) {
-            (double, double, double, double)? longest;
-            var longestLen = -1.0;
-            for (final seg in contour.segments) {
-              final a = _toScene(room.x + seg.$1, room.y + seg.$2, maxY);
-              final b = _toScene(room.x + seg.$3, room.y + seg.$4, maxY);
-              canvas.drawLine(a, b, under);
-              canvas.drawLine(a, b, line);
-              final len = (b - a).distance;
-              if (len > longestLen) {
-                longestLen = len;
-                longest = seg;
-              }
-            }
-            if (longest != null) {
-              _drawText(
-                canvas,
-                contour.level.toStringAsFixed(0),
-                _toScene(
-                  room.x + (longest.$1 + longest.$3) / 2,
-                  room.y + (longest.$2 + longest.$4) / 2,
-                  maxY,
-                ),
-                size: 10,
-                color: Colors.white,
-                bold: true,
-              );
-            }
-          }
-        }
-      }
-    }
-    // Rooms.
-    final roomFill = Paint()..color = const Color(0xFFF4F6F8);
-    final roomStroke = Paint()
-      ..color = textColor
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2;
-    for (final room in plan.rooms) {
-      final path = Path();
-      final pts = room.points;
-      final first = _toScene(pts.first.$1, pts.first.$2, maxY);
-      path.moveTo(first.dx, first.dy);
-      for (final pt in pts.skip(1)) {
-        final o = _toScene(pt.$1, pt.$2, maxY);
-        path.lineTo(o.dx, o.dy);
-      }
-      path.close();
-      if (!heatmap) canvas.drawPath(path, roomFill);
-      canvas.drawPath(path, roomStroke);
-      _drawText(
-        canvas,
-        room.name,
-        _toScene(room.x + room.lengthM / 2, room.y + room.widthM / 2, maxY),
-        bold: true,
-        size: 15,
-      );
-      _drawText(
-        canvas,
-        "${room.lengthM.toStringAsFixed(1)} x ${room.widthM.toStringAsFixed(1)} m",
-        _toScene(room.x + room.lengthM / 2,
-            room.y + room.widthM / 2 - 0.45, maxY),
-        size: 11,
-      );
-    }
-    // Routed segments.
-    if (route != null) {
-      final circuits = (route!.details["circuits"] as List? ?? [])
-          .map((e) => Map<String, dynamic>.from(e as Map))
-          .toList();
-      final palette = [
-        Colors.blue, Colors.red, Colors.green, Colors.purple,
-        Colors.orange, Colors.teal,
-      ];
-      for (var ci = 0; ci < circuits.length; ci++) {
-        final paint = Paint()
-          ..color = palette[ci % palette.length].withValues(alpha: 0.8)
-          ..strokeWidth = 2.2;
-        for (final seg in (circuits[ci]["segments"] as List? ?? [])) {
-          final m = Map<String, dynamic>.from(seg as Map);
-          final a = _toScene((m["from_x"] as num).toDouble(),
-              (m["from_y"] as num).toDouble(), maxY);
-          final b = _toScene(
-              (m["to_x"] as num).toDouble(), (m["to_y"] as num).toDouble(), maxY);
-          // Manhattan elbow.
-          final elbow = Offset(b.dx, a.dy);
-          canvas.drawLine(a, elbow, paint);
-          canvas.drawLine(elbow, b, paint);
-        }
-      }
-    }
-    // Panels.
-    for (final panel in plan.panels) {
-      final c = _toScene(panel.x, panel.y, maxY);
-      canvas.drawRect(
-        Rect.fromCenter(center: c, width: 22, height: 22),
-        Paint()..color = textColor,
-      );
-      _drawText(canvas, panel.name, c + const Offset(16, -6),
-          bold: true, size: 13, alignLeft: true);
-    }
-    // Devices.
-    final circuits = {for (final c in plan.circuits) c.id: c};
-    for (final d in plan.devices) {
-      final c = _toScene(d.x, d.y, maxY);
-      final color = kindMaterialColor(d.kind);
-      canvas.drawCircle(c, 11, Paint()..color = color.withValues(alpha: 0.25));
-      canvas.drawCircle(
-          c,
-          11,
-          Paint()
-            ..color = color
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = d.id == selectedDeviceId ? 3.2 : 1.8);
-      _drawText(canvas, kindSymbol[d.kind]!, c + const Offset(0, -6),
-          size: 9, color: color, bold: true);
-      final circuitName =
-          d.circuitId != null ? circuits[d.circuitId]?.name : null;
-      _drawText(
-          canvas,
-          circuitName == null ? d.id : "${d.id} · $circuitName",
-          c + const Offset(14, -5),
-          size: 10,
-          alignLeft: true);
-    }
-  }
-
-  Color _heat(double t) {
-    final tt = t.clamp(0.0, 1.0);
-    if (tt < 0.33) {
-      return Color.lerp(Colors.blue, Colors.green, tt / 0.33)!;
-    }
-    if (tt < 0.66) {
-      return Color.lerp(Colors.green, Colors.yellow, (tt - 0.33) / 0.33)!;
-    }
-    return Color.lerp(Colors.yellow, Colors.red, (tt - 0.66) / 0.34)!;
-  }
-
-  void _drawText(Canvas canvas, String text, Offset center,
-      {bool bold = false,
-      double size = 12,
-      Color? color,
-      bool alignLeft = false}) {
-    final painter = TextPainter(
-      text: TextSpan(
-        text: text,
-        style: TextStyle(
-          color: color ?? textColor,
-          fontSize: size,
-          fontWeight: bold ? FontWeight.bold : FontWeight.normal,
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    final offset = alignLeft
-        ? center
-        : Offset(center.dx - painter.width / 2, center.dy - painter.height / 2);
-    painter.paint(canvas, offset);
-  }
-
-  @override
-  bool shouldRepaint(_PlanPainter old) =>
-      old.plan != plan ||
-      old.background != background ||
-      old.bounds != bounds ||
-      old.selectedDeviceId != selectedDeviceId ||
-      old.heatmap != heatmap ||
-      old.isolux != isolux ||
-      old.route != route;
 }

@@ -26,7 +26,7 @@ same order before submission (RELEASE_CHECKLIST.md §4).
 • الحريق والتيار الخفيف: توزيع كواشف، حلقات وبطاريات إنذار، كاميرات وتحكم دخول وكابلات شبكية
 • الموقع والاختبارات: تقييم العزل ومعاوقة الحلقة وRCD وشهادات اختبار PDF
 • المقايسات والتقارير: حصر كميات مسعّر بالجنيه، جداول كابلات، تقارير مشروع مجمعة وتصدير Excel
-• استوديو الرسم: ارسم المخطط وحط الكشافات والكواشف واللوحات — الكميات وأطوال الكابلات تطلع من الرسمة، مع تصدير DXF للأوتوكاد
+• استوديو الرسم الاحترافي: واجهة بأسلوب CAD — حوائط وأبواب ونوافذ وأبعاد وطبقات، كتالوج كشافات مع نتائج إضاءة مباشرة (Eavg/UGR)، عرض ثلاثي الأبعاد واقعي، وتصدير DXF للأوتوكاد
 • المهندس الذكي: اوصف المكان والأحمال بالعربي واحصل على تصميم كامل مترابط — كل رقم جاي من حاسبة وله مرجع كود
 • مكتبة الأكواد: أكواد مصرية وسعودية ودولية مرتبطة بالحاسبات
 • مدير المشاريع: مهام ومراحل وتقدم موقع وتقارير تقدم
@@ -57,7 +57,7 @@ Modules:
 • Fire & ELV: detector layout, alarm loops and batteries, CCTV and access-control budgets, structured cabling
 • Site & testing: insulation, loop-impedance and RCD evaluators with printable test certificates
 • BOQ & reports: priced bills of quantities in EGP, cable schedules, combined report packs, Excel export
-• Drawing Studio: draw the floor plan, place devices, and derive quantities and cable lengths from the drawing — with DXF export for AutoCAD
+• Drawing Studio Pro: a CAD-style workspace — walls, doors, windows, dimensions and layers, luminaire catalog with live lighting results (Eavg/UGR), realistic 3D view, DXF export for AutoCAD
 • AI Engineer: describe the space and loads in plain language and get a full linked design — every number traced to a calculator and a code reference
 • Codes Library: Egyptian, Saudi and international standards linked to the calculators
 • Project Manager: tasks, milestones, site progress and progress reports
@@ -79,7 +79,7 @@ dark-mode variant optional for #1. Order = store order.
 | 2 | AI Engineer design package | صمّم بالكلام… والمهندس الذكي يحسب | Describe it — the AI Engineer designs it | 02-ai-engineer-mockup.png |
 | 3 | Panel front result | لوحات مرسومة… دوس على القاطع | Drawn panel fronts — tap a breaker | 03-panel-front-mockup.png |
 | 4 | Lighting heatmap | خريطة إضاءة حرارية لكل غرفة | Lux heatmaps for every room | 04-lighting-heatmap-mockup.png |
-| 5 | Drawing Studio editor | ارسم المخطط… واحسب منه | Draw the plan — quantities follow | 05-drawing-studio-mockup.png |
+| 5 | Drawing Studio Pro (CAD workspace + 3D realistic) | ارسم زي الكاد… واحسب الإضاءة مباشرة | Draw like CAD — live lighting results | 05-drawing-studio-mockup.png |
 | 6 | BOQ table | مقايسة مسعّرة بالجنيه | Priced BOQ in EGP | 06-boq-mockup.png |
 | 7 | Codes Library | مكتبة أكواد مصرية ودولية | Egyptian & international codes library | 07-codes-library-mockup.png |
 | 8 | Verification status | شفافية كاملة في حالة الاعتماد | Full transparency on sign-off status | 08-verification-mockup.png |

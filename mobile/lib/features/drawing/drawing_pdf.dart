@@ -1,4 +1,5 @@
 import "dart:math";
+import "dart:typed_data" show Uint8List;
 
 import "package:material_ui/material_ui.dart" show Color;
 import "package:flutter/services.dart" show rootBundle;
@@ -73,6 +74,25 @@ pw.Widget _planDrawing(
     minY = min(minY, min(y1, y2));
     maxX = max(maxX, max(x1, x2));
     maxY = max(maxY, max(y1, y2));
+  }
+  // Phase 14 CAD geometry (walls, dimensions, labels) bounds too.
+  for (final w in planWalls(plan)) {
+    minX = min(minX, min(w.x1, w.x2));
+    minY = min(minY, min(w.y1, w.y2));
+    maxX = max(maxX, max(w.x1, w.x2));
+    maxY = max(maxY, max(w.y1, w.y2));
+  }
+  for (final d in plan.dimensions) {
+    minX = min(minX, min(d.x1, d.x2));
+    minY = min(minY, min(d.y1, d.y2));
+    maxX = max(maxX, max(d.x1, d.x2));
+    maxY = max(maxY, max(d.y1, d.y2));
+  }
+  for (final l in plan.labels) {
+    minX = min(minX, l.x);
+    minY = min(minY, l.y);
+    maxX = max(maxX, l.x);
+    maxY = max(maxY, l.y);
   }
   if (!minX.isFinite) {
     minX = 0;
@@ -170,9 +190,144 @@ pw.Widget _planDrawing(
       ),
     ));
   }
-  // Panels.
-  for (final panel in plan.panels) {
+  // Phase 14 CAD geometry: wall double lines, door swings, window
+  // triples and dimension lines (vector CustomPaint; value texts are
+  // positioned widgets below so Arabic shaping stays correct).
+  final layerColors = {
+    for (final l in plan.layers) l.id: _pdfLayerColor(l.color)
+  };
+  PdfColor layerColor(String id, PdfColor fallback) =>
+      layerColors[id] ?? fallback;
+  children.add(pw.CustomPaint(
+    size: PdfPoint(widthPt, heightPt),
+    painter: (canvas, size) {
+      double cy(double y) => heightPt - py(y);
+      void line(double x1, double y1, double x2, double y2) {
+        canvas.drawLine(px(x1), cy(y1), px(x2), cy(y2));
+        canvas.strokePath();
+      }
+
+      // Walls: two face lines offset ±thickness/2.
+      canvas.setStrokeColor(
+          layerColor("walls", const PdfColor.fromInt(0xFF212121)));
+      canvas.setLineWidth(1.1);
+      for (final w in planWalls(plan)) {
+        final dx = w.x2 - w.x1, dy = w.y2 - w.y1;
+        final len = sqrt(dx * dx + dy * dy);
+        if (len <= 0) continue;
+        final nx = -dy / len * w.thicknessM / 2;
+        final ny = dx / len * w.thicknessM / 2;
+        line(w.x1 + nx, w.y1 + ny, w.x2 + nx, w.y2 + ny);
+        line(w.x1 - nx, w.y1 - ny, w.x2 - nx, w.y2 - ny);
+      }
+      // Openings on rectangular rooms (edge convention of spec §3).
+      for (final room in plan.rooms) {
+        if (room.polygon != null) continue;
+        for (final op in room.openings) {
+          final (ex, ey, ux, uy, ix, iy) = _pdfEdge(room, op.wall);
+          final sx = ex + ux * op.offsetM, sy = ey + uy * op.offsetM;
+          final tx = sx + ux * op.widthM, ty = sy + uy * op.widthM;
+          if (op.kind == "window") {
+            canvas.setStrokeColor(
+                layerColor("openings", const PdfColor.fromInt(0xFF6D4C00)));
+            canvas.setLineWidth(0.8);
+            final t = room.wallThicknessM / 2;
+            line(sx + ix * t, sy + iy * t, tx + ix * t, ty + iy * t);
+            line(sx, sy, tx, ty);
+            line(sx - ix * t, sy - iy * t, tx - ix * t, ty - iy * t);
+          } else {
+            // Door: leaf perpendicular into the room + swing arc.
+            final hingeStart = op.hinge != "end";
+            final hx = hingeStart ? sx : tx, hy = hingeStart ? sy : ty;
+            final leafX = hx + ix * op.widthM, leafY = hy + iy * op.widthM;
+            canvas.setStrokeColor(
+                layerColor("openings", const PdfColor.fromInt(0xFF6D4C00)));
+            canvas.setLineWidth(0.9);
+            line(hx, hy, leafX, leafY);
+            final a0 = atan2(iy, ix);
+            final dirSign = hingeStart ? 1.0 : -1.0;
+            final sweep = op.swingDeg * pi / 180 * dirSign *
+                ((ux * iy - uy * ix) >= 0 ? 1.0 : -1.0);
+            var prevX = leafX, prevY = leafY;
+            for (var i = 1; i <= 12; i++) {
+              final a = a0 + sweep * i / 12;
+              final ax = hx + cos(a) * op.widthM;
+              final ay = hy + sin(a) * op.widthM;
+              line(prevX, prevY, ax, ay);
+              prevX = ax;
+              prevY = ay;
+            }
+          }
+        }
+      }
+      // Dimensions: extension lines, dimension line, 45° ticks.
+      canvas.setStrokeColor(
+          layerColor("dimensions", const PdfColor.fromInt(0xFF00838F)));
+      canvas.setLineWidth(0.7);
+      for (final d in plan.dimensions) {
+        final (q1x, q1y, q2x, q2y) = _pdfDimPoints(d);
+        final ddx = q2x - q1x, ddy = q2y - q1y;
+        final dlen = sqrt(ddx * ddx + ddy * ddy);
+        if (dlen <= 0) continue;
+        final ux = ddx / dlen, uy = ddy / dlen;
+        // Extension lines: measured point -> dim point, +0.2 m beyond.
+        for (final (mx, my, qx, qy) in [
+          (d.x1, d.y1, q1x, q1y),
+          (d.x2, d.y2, q2x, q2y)
+        ]) {
+          final ex = qx - mx, ey = qy - my;
+          final el = sqrt(ex * ex + ey * ey);
+          final bx = el > 0 ? qx + ex / el * 0.2 : qx;
+          final by = el > 0 ? qy + ey / el * 0.2 : qy;
+          line(mx, my, bx, by);
+        }
+        line(q1x, q1y, q2x, q2y);
+        for (final (qx, qy) in [(q1x, q1y), (q2x, q2y)]) {
+          final txv = (ux - uy) * 0.075, tyv = (ux + uy) * 0.075;
+          line(qx - txv, qy - tyv, qx + txv, qy + tyv);
+        }
+      }
+    },
+  ));
+  // Dimension value texts + labels (positioned widgets).
+  for (final d in plan.dimensions) {
+    final (q1x, q1y, q2x, q2y) = _pdfDimPoints(d);
     children.add(pw.Positioned(
+      left: px((q1x + q2x) / 2) - 20,
+      top: py((q1y + q2y) / 2) - 9,
+      child: pw.SizedBox(
+        width: 40,
+        child: pw.Text(dimensionTextOf(d),
+            textDirection: pw.TextDirection.ltr,
+            textAlign: pw.TextAlign.center,
+            style: pw.TextStyle(
+                font: fontBold,
+                fontSize: 7,
+                color: const PdfColor.fromInt(0xFF00838F))),
+      ),
+    ));
+  }
+  for (final l in plan.labels) {
+    children.add(pw.Positioned(
+      left: px(l.x) - 30,
+      top: py(l.y) - 6,
+      child: pw.Transform.rotate(
+        angle: -l.rotationDeg * pi / 180,
+        child: pw.SizedBox(
+          width: 60,
+          child: pw.Text(l.text,
+              textDirection: dir,
+              textAlign: pw.TextAlign.center,
+              style: pw.TextStyle(
+                  font: font,
+                  fontSize: 8,
+                  color: const PdfColor.fromInt(0xFF4A148C))),
+        ),
+      ),
+    ));
+  }
+  // Panels.
+  for (final panel in plan.panels) {    children.add(pw.Positioned(
       left: px(panel.x) - 6,
       top: py(panel.y) - 6,
       child: pw.Container(
@@ -220,6 +375,55 @@ pw.Widget _planDrawing(
           style: pw.TextStyle(font: font, fontSize: 6)),
     ));
   }
+  // North arrow + scale bar (CAD sheet furniture).
+  final barM = _pdfNiceBarLength(scale);
+  children.add(pw.Positioned(
+    left: widthPt - 34,
+    top: 6,
+    child: pw.Column(children: [
+      pw.Text("N",
+          textDirection: pw.TextDirection.ltr,
+          style: pw.TextStyle(font: fontBold, fontSize: 10)),
+      pw.CustomPaint(
+        size: const PdfPoint(14, 22),
+        painter: (canvas, size) {
+          canvas.setStrokeColor(PdfColors.black);
+          canvas.setFillColor(PdfColors.black);
+          canvas.setLineWidth(1);
+          canvas.drawLine(7, 0, 7, 18);
+          canvas.strokePath();
+          canvas.moveTo(3, 14);
+          canvas.lineTo(7, 22);
+          canvas.lineTo(11, 14);
+          canvas.closePath();
+          canvas.fillPath();
+        },
+      ),
+    ]),
+  ));
+  children.add(pw.Positioned(
+    left: 10,
+    top: heightPt - 26,
+    child: pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          pw.CustomPaint(
+            size: PdfPoint(barM * scale, 6),
+            painter: (canvas, size) {
+              canvas.setFillColor(PdfColors.black);
+              canvas.drawRect(0, 0, barM * scale / 2, 4);
+              canvas.fillPath();
+              canvas.setStrokeColor(PdfColors.black);
+              canvas.setLineWidth(0.7);
+              canvas.drawRect(barM * scale / 2, 0, barM * scale / 2, 4);
+              canvas.strokePath();
+            },
+          ),
+          pw.Text("0  ${barM / 2}  $barM m",
+              textDirection: pw.TextDirection.ltr,
+              style: pw.TextStyle(font: font, fontSize: 6.5)),
+        ]),
+  ));
   return pw.SizedBox(
     width: widthPt,
     height: heightPt,
@@ -227,7 +431,69 @@ pw.Widget _planDrawing(
   );
 }
 
+/// Layer hex color ("#RRGGBB") as a PdfColor; grey on parse failure.
+PdfColor _pdfLayerColor(String hex) {
+  final h = hex.replaceAll("#", "");
+  final v = int.tryParse(h, radix: 16);
+  if (v == null || h.length != 6) return PdfColors.grey700;
+  return PdfColor.fromInt(0xFF000000 | v);
+}
+
+/// Room edge geometry for openings: (startX, startY, unitX, unitY,
+/// inwardX, inwardY) per the Phase 14 spec §3 edge convention.
+(double, double, double, double, double, double) _pdfEdge(
+    PlanRoom room, String wall) {
+  switch (wall) {
+    case "north":
+      return (room.x, room.y + room.widthM, 1, 0, 0, -1);
+    case "west":
+      return (room.x, room.y, 0, 1, 1, 0);
+    case "east":
+      return (room.x + room.lengthM, room.y, 0, 1, -1, 0);
+    default: // south
+      return (room.x, room.y, 1, 0, 0, 1);
+  }
+}
+
+/// Dimension-line endpoints for a dimension (spec §3 offset geometry).
+(double, double, double, double) _pdfDimPoints(PlanDimension d) {
+  if (d.kind == "linear") {
+    if (d.axis == "y") {
+      return (d.x1 + d.offsetM, d.y1, d.x1 + d.offsetM, d.y2);
+    }
+    return (d.x1, d.y1 + d.offsetM, d.x2, d.y1 + d.offsetM);
+  }
+  final dx = d.x2 - d.x1, dy = d.y2 - d.y1;
+  final len = sqrt(dx * dx + dy * dy);
+  if (len <= 0) return (d.x1, d.y1, d.x2, d.y2);
+  final nx = -dy / len * d.offsetM, ny = dx / len * d.offsetM;
+  return (d.x1 + nx, d.y1 + ny, d.x2 + nx, d.y2 + ny);
+}
+
+/// Nice scale-bar length (m) whose drawn width lands near 70 pt.
+double _pdfNiceBarLength(double scalePtPerM) {
+  for (final m in [10.0, 5.0, 2.0, 1.0, 0.5]) {
+    if (m * scalePtPerM <= 90) return m;
+  }
+  return 0.5;
+}
+
 Future<void> sharePlanPdf(
+  FloorPlan plan,
+  AppStrings s, {
+  CalcResult? validation,
+  CalcResult? route,
+  bool a3 = false,
+  bool heatmap = false,
+}) async {
+  final bytes = await buildPlanPdfBytes(plan, s,
+      validation: validation, route: route, a3: a3, heatmap: heatmap);
+  await Printing.sharePdf(bytes: bytes, filename: "${plan.name}.pdf");
+}
+
+/// Build the plan PDF bytes (split out of [sharePlanPdf] so tests can
+/// assert a valid document without the printing platform channel).
+Future<Uint8List> buildPlanPdfBytes(
   FloorPlan plan,
   AppStrings s, {
   CalcResult? validation,
@@ -302,6 +568,12 @@ Future<void> sharePlanPdf(
                 ? "—"
                 : "${route.values["total_length_m"]!.toStringAsFixed(2)} m",
             ltr: true),
+      ]),
+      pw.TableRow(children: [
+        cell(s.t("cad_layer_walls"), bold: true),
+        cell("${planWalls(plan).length}", ltr: true),
+        cell(s.t("cad_layer_dimensions"), bold: true),
+        cell("${plan.dimensions.length}", ltr: true),
       ]),
       if (validation != null)
         pw.TableRow(children: [
@@ -381,8 +653,7 @@ Future<void> sharePlanPdf(
     );
   }
 
-  await Printing.sharePdf(
-      bytes: await doc.save(), filename: "${plan.name}.pdf");
+  return doc.save();
 }
 
 /// DXF background segments from the plan map ([[x1,y1,x2,y2,layer], ...]).

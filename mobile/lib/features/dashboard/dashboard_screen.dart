@@ -223,7 +223,7 @@ class DashboardScreen extends ConsumerWidget {
                                       : (m.key == "mod_ai"
                                       ? "phase10_badge"
                                       : (m.key == "mod_drawing"
-                                      ? "phase9_badge"
+                                      ? "phase14_badge"
                                       : (m.key == "mod_boq"
                                       ? "phase8_badge"
                                       : (m.key == "mod_site"

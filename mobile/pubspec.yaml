@@ -4,7 +4,7 @@ publish_to: 'none'
 # Launch versioning (Phase 12): app semver starts at 1.0.0; the
 # build number (+N) increments per store upload. The calculation
 # engine version (1.11.0) is independent and shown in About/PDFs.
-version: 1.0.0+1
+version: 1.1.0+2
 
 environment:
   sdk: ^3.5.0

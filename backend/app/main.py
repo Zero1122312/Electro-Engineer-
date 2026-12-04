@@ -86,7 +86,7 @@ from .store import LuminaireStore, ProjectStore  # noqa: E402
 
 app = FastAPI(
     title="Electro Engineer API",
-    version="0.13.0",
+    version="0.14.0",
     description=(
         "Knowledge Core backend: standards library (metadata + original "
         "summaries), projects, the shared calculation engine, the "
@@ -111,7 +111,9 @@ app = FastAPI(
         "(tasks, milestones, site progress, document register, "
         "multi-project dashboard, progress reports) and the Phase 12 "
         "launch API (licensed-table verification gate status, "
-        "structured JSON logging with request ids)."
+        "structured JSON logging with request ids) and the Phase 14 "
+        "Drawing Studio Pro CAD API (snap, dimensions, wall closure, "
+        "room walls, layer objects, transforms, CAD DXF round-trip)."
     ),
 )
 

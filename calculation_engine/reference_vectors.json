@@ -1818,11 +1818,15 @@
    "expected": {
     "circuit_count": 2,
     "device_count": 5,
-    "dxf_entity_count": 28,
-    "layer_count": 7,
+    "dimension_count": 0,
+    "dxf_entity_count": 36,
+    "label_count": 0,
+    "layer_count": 12,
     "ok": true,
+    "opening_count": 0,
     "panel_count": 1,
-    "room_count": 1
+    "room_count": 1,
+    "wall_count": 4
    },
    "id": "AW_drawing_export",
    "inputs": {
@@ -1994,643 +1998,645 @@
    }
   },
   {
-   "id": "BB_pm_project_status",
    "calculator": "pm_project_status",
-   "inputs": {
-    "project": {
-     "name": "Tower B",
-     "client": "C",
-     "site": "Cairo",
-     "tasks": [
-      {
-       "id": "t1",
-       "title_en": "Design",
-       "status": "done",
-       "due_date": "2026-12-01",
-       "weight": 1
-      },
-      {
-       "id": "t2",
-       "title_en": "Panels",
-       "status": "in_progress",
-       "due_date": "2026-12-20",
-       "weight": 2
-      },
-      {
-       "id": "t3",
-       "title_en": "Cables",
-       "status": "todo",
-       "due_date": "2026-12-05",
-       "weight": 1
-      },
-      {
-       "id": "t4",
-       "title_en": "Testing",
-       "status": "blocked",
-       "due_date": "2026-12-15",
-       "weight": 1
-      }
-     ],
-     "milestones": [
-      {
-       "id": "m1",
-       "name_en": "Design freeze",
-       "date": "2026-12-05",
-       "percent_complete": 100
-      },
-      {
-       "id": "m2",
-       "name_en": "Panels delivered",
-       "date": "2026-12-20",
-       "percent_complete": 50
-      },
-      {
-       "id": "m3",
-       "name_en": "First fix",
-       "date": "2026-11-30",
-       "percent_complete": 80
-      }
-     ],
-     "site_progress": [
-      {
-       "date": "2026-12-01",
-       "lighting_pct": 20,
-       "power_pct": 10,
-       "fire_pct": 0,
-       "earthing_pct": 0
-      },
-      {
-       "date": "2026-12-08",
-       "lighting_pct": 60,
-       "power_pct": 40,
-       "fire_pct": 20,
-       "earthing_pct": 80
-      }
-     ],
-     "calculations": [
-      {
-       "id": "c1",
-       "title": "Panel DB-1",
-       "created_at": "2026-12-02",
-       "result": {
-        "calculator": "panel_design",
-        "values": {
-         "circuits_failed": 2
-        },
-        "ok": false
-       }
-      },
-      {
-       "id": "c2",
-       "title": "Loads",
-       "created_at": "2026-12-02",
-       "result": {
-        "calculator": "load_schedule",
-        "values": {
-         "demand_kw": 12.5
-        },
-        "ok": true
-       }
-      },
-      {
-       "id": "c3",
-       "title": "BOQ",
-       "created_at": "2026-12-03",
-       "result": {
-        "calculator": "boq_pricing",
-        "values": {
-         "grand_total_egp": 100000
-        },
-        "ok": true
-       }
-      },
-      {
-       "id": "c4",
-       "title": "Tests",
-       "created_at": "2026-12-04",
-       "result": {
-        "calculator": "test_session",
-        "values": {
-         "failed_records": 3
-        },
-        "ok": false
-       }
-      }
-     ],
-     "pending_signoffs": [
-      53,
-      55
-     ]
-    },
-    "today": "2026-12-10"
-   },
    "expected": {
-    "overall_progress_pct": 45.0,
-    "task_progress_pct": 40.0,
-    "site_progress_pct": 50.0,
-    "tasks_total": 4,
-    "tasks_done": 1,
-    "tasks_overdue": 1,
-    "tasks_blocked": 1,
-    "milestones_total": 3,
-    "milestones_overdue": 1,
-    "milestones_at_risk": 1,
+    "boq_total_egp": 100000.0,
+    "demand_kw": 12.5,
     "failed_calculations": 2,
     "failed_circuits": 2,
     "failed_test_records": 3,
-    "pending_signoffs": 2,
-    "open_issues_total": 6,
     "health_code": 2,
-    "boq_total_egp": 100000.0,
-    "demand_kw": 12.5,
+    "milestones_at_risk": 1,
+    "milestones_overdue": 1,
+    "milestones_total": 3,
     "next_milestone_days": 10,
-    "ok": false
+    "ok": false,
+    "open_issues_total": 6,
+    "overall_progress_pct": 45.0,
+    "pending_signoffs": 2,
+    "site_progress_pct": 50.0,
+    "task_progress_pct": 40.0,
+    "tasks_blocked": 1,
+    "tasks_done": 1,
+    "tasks_overdue": 1,
+    "tasks_total": 4
+   },
+   "id": "BB_pm_project_status",
+   "inputs": {
+    "project": {
+     "calculations": [
+      {
+       "created_at": "2026-12-02",
+       "id": "c1",
+       "result": {
+        "calculator": "panel_design",
+        "ok": false,
+        "values": {
+         "circuits_failed": 2
+        }
+       },
+       "title": "Panel DB-1"
+      },
+      {
+       "created_at": "2026-12-02",
+       "id": "c2",
+       "result": {
+        "calculator": "load_schedule",
+        "ok": true,
+        "values": {
+         "demand_kw": 12.5
+        }
+       },
+       "title": "Loads"
+      },
+      {
+       "created_at": "2026-12-03",
+       "id": "c3",
+       "result": {
+        "calculator": "boq_pricing",
+        "ok": true,
+        "values": {
+         "grand_total_egp": 100000
+        }
+       },
+       "title": "BOQ"
+      },
+      {
+       "created_at": "2026-12-04",
+       "id": "c4",
+       "result": {
+        "calculator": "test_session",
+        "ok": false,
+        "values": {
+         "failed_records": 3
+        }
+       },
+       "title": "Tests"
+      }
+     ],
+     "client": "C",
+     "milestones": [
+      {
+       "date": "2026-12-05",
+       "id": "m1",
+       "name_en": "Design freeze",
+       "percent_complete": 100
+      },
+      {
+       "date": "2026-12-20",
+       "id": "m2",
+       "name_en": "Panels delivered",
+       "percent_complete": 50
+      },
+      {
+       "date": "2026-11-30",
+       "id": "m3",
+       "name_en": "First fix",
+       "percent_complete": 80
+      }
+     ],
+     "name": "Tower B",
+     "pending_signoffs": [
+      53,
+      55
+     ],
+     "site": "Cairo",
+     "site_progress": [
+      {
+       "date": "2026-12-01",
+       "earthing_pct": 0,
+       "fire_pct": 0,
+       "lighting_pct": 20,
+       "power_pct": 10
+      },
+      {
+       "date": "2026-12-08",
+       "earthing_pct": 80,
+       "fire_pct": 20,
+       "lighting_pct": 60,
+       "power_pct": 40
+      }
+     ],
+     "tasks": [
+      {
+       "due_date": "2026-12-01",
+       "id": "t1",
+       "status": "done",
+       "title_en": "Design",
+       "weight": 1
+      },
+      {
+       "due_date": "2026-12-20",
+       "id": "t2",
+       "status": "in_progress",
+       "title_en": "Panels",
+       "weight": 2
+      },
+      {
+       "due_date": "2026-12-05",
+       "id": "t3",
+       "status": "todo",
+       "title_en": "Cables",
+       "weight": 1
+      },
+      {
+       "due_date": "2026-12-15",
+       "id": "t4",
+       "status": "blocked",
+       "title_en": "Testing",
+       "weight": 1
+      }
+     ]
+    },
+    "today": "2026-12-10"
    }
   },
   {
-   "id": "BC_pm_document_register",
    "calculator": "pm_document_register",
+   "expected": {
+    "boq_count": 2,
+    "calculation_count": 1,
+    "certificate_count": 1,
+    "current_count": 5,
+    "design_package_count": 0,
+    "document_count": 6,
+    "ok": true,
+    "plan_count": 1,
+    "report_pack_count": 1
+   },
+   "id": "BC_pm_document_register",
    "inputs": {
     "calculations": [
      {
-      "id": "d1",
-      "title": "BOQ",
       "created_at": "2026-12-01",
+      "id": "d1",
       "result": {
        "calculator": "boq_pricing",
-       "values": {},
-       "ok": true
-      }
+       "ok": true,
+       "values": {}
+      },
+      "title": "BOQ"
      },
      {
-      "id": "d2",
-      "title": "BOQ",
       "created_at": "2026-12-03",
+      "id": "d2",
       "result": {
        "calculator": "boq_pricing",
-       "values": {},
-       "ok": true
-      }
+       "ok": true,
+       "values": {}
+      },
+      "title": "BOQ"
      },
      {
-      "id": "d3",
-      "title": "Pack",
       "created_at": "2026-12-04",
+      "id": "d3",
       "result": {
        "calculator": "report_pack",
-       "values": {},
-       "ok": true
-      }
+       "ok": true,
+       "values": {}
+      },
+      "title": "Pack"
      },
      {
-      "id": "d4",
-      "title": "Plan A",
       "created_at": "2026-12-02",
+      "id": "d4",
       "result": {
        "calculator": "drawing_export",
-       "values": {},
-       "ok": true
-      }
+       "ok": true,
+       "values": {}
+      },
+      "title": "Plan A"
      },
      {
-      "id": "d5",
-      "title": "Tests",
       "created_at": "2026-12-05",
+      "id": "d5",
       "result": {
        "calculator": "test_session",
-       "values": {},
-       "ok": true
-      }
+       "ok": true,
+       "values": {}
+      },
+      "title": "Tests"
      },
      {
-      "id": "d6",
-      "title": "Feeder",
       "created_at": "2026-12-02",
+      "id": "d6",
       "result": {
        "calculator": "size_cable",
-       "values": {},
-       "ok": true
-      }
+       "ok": true,
+       "values": {}
+      },
+      "title": "Feeder"
      }
     ]
-   },
-   "expected": {
-    "document_count": 6,
-    "report_pack_count": 1,
-    "boq_count": 2,
-    "plan_count": 1,
-    "certificate_count": 1,
-    "design_package_count": 0,
-    "calculation_count": 1,
-    "current_count": 5,
-    "ok": true
    }
   },
   {
-   "id": "BD_pm_dashboard",
    "calculator": "pm_dashboard",
+   "expected": {
+    "avg_progress_pct": 72.5,
+    "ok": false,
+    "project_count": 2,
+    "projects_at_risk": 0,
+    "projects_overdue": 1,
+    "total_boq_egp": 150000.0,
+    "total_demand_kw": 17.5,
+    "total_open_issues": 6
+   },
+   "id": "BD_pm_dashboard",
    "inputs": {
     "projects": [
      {
-      "name": "Tower B",
-      "client": "C",
-      "site": "Cairo",
-      "tasks": [
+      "calculations": [
        {
-        "id": "t1",
-        "title_en": "Design",
-        "status": "done",
-        "due_date": "2026-12-01",
-        "weight": 1
+        "created_at": "2026-12-02",
+        "id": "c1",
+        "result": {
+         "calculator": "panel_design",
+         "ok": false,
+         "values": {
+          "circuits_failed": 2
+         }
+        },
+        "title": "Panel DB-1"
        },
        {
-        "id": "t2",
-        "title_en": "Panels",
-        "status": "in_progress",
-        "due_date": "2026-12-20",
-        "weight": 2
+        "created_at": "2026-12-02",
+        "id": "c2",
+        "result": {
+         "calculator": "load_schedule",
+         "ok": true,
+         "values": {
+          "demand_kw": 12.5
+         }
+        },
+        "title": "Loads"
        },
        {
-        "id": "t3",
-        "title_en": "Cables",
-        "status": "todo",
-        "due_date": "2026-12-05",
-        "weight": 1
+        "created_at": "2026-12-03",
+        "id": "c3",
+        "result": {
+         "calculator": "boq_pricing",
+         "ok": true,
+         "values": {
+          "grand_total_egp": 100000
+         }
+        },
+        "title": "BOQ"
        },
        {
-        "id": "t4",
-        "title_en": "Testing",
-        "status": "blocked",
-        "due_date": "2026-12-15",
-        "weight": 1
+        "created_at": "2026-12-04",
+        "id": "c4",
+        "result": {
+         "calculator": "test_session",
+         "ok": false,
+         "values": {
+          "failed_records": 3
+         }
+        },
+        "title": "Tests"
        }
       ],
+      "client": "C",
       "milestones": [
        {
+        "date": "2026-12-05",
         "id": "m1",
         "name_en": "Design freeze",
-        "date": "2026-12-05",
         "percent_complete": 100
        },
        {
+        "date": "2026-12-20",
         "id": "m2",
         "name_en": "Panels delivered",
-        "date": "2026-12-20",
         "percent_complete": 50
        },
        {
+        "date": "2026-11-30",
         "id": "m3",
         "name_en": "First fix",
-        "date": "2026-11-30",
         "percent_complete": 80
        }
       ],
-      "site_progress": [
-       {
-        "date": "2026-12-01",
-        "lighting_pct": 20,
-        "power_pct": 10,
-        "fire_pct": 0,
-        "earthing_pct": 0
-       },
-       {
-        "date": "2026-12-08",
-        "lighting_pct": 60,
-        "power_pct": 40,
-        "fire_pct": 20,
-        "earthing_pct": 80
-       }
-      ],
-      "calculations": [
-       {
-        "id": "c1",
-        "title": "Panel DB-1",
-        "created_at": "2026-12-02",
-        "result": {
-         "calculator": "panel_design",
-         "values": {
-          "circuits_failed": 2
-         },
-         "ok": false
-        }
-       },
-       {
-        "id": "c2",
-        "title": "Loads",
-        "created_at": "2026-12-02",
-        "result": {
-         "calculator": "load_schedule",
-         "values": {
-          "demand_kw": 12.5
-         },
-         "ok": true
-        }
-       },
-       {
-        "id": "c3",
-        "title": "BOQ",
-        "created_at": "2026-12-03",
-        "result": {
-         "calculator": "boq_pricing",
-         "values": {
-          "grand_total_egp": 100000
-         },
-         "ok": true
-        }
-       },
-       {
-        "id": "c4",
-        "title": "Tests",
-        "created_at": "2026-12-04",
-        "result": {
-         "calculator": "test_session",
-         "values": {
-          "failed_records": 3
-         },
-         "ok": false
-        }
-       }
-      ],
+      "name": "Tower B",
       "pending_signoffs": [
        53,
        55
+      ],
+      "site": "Cairo",
+      "site_progress": [
+       {
+        "date": "2026-12-01",
+        "earthing_pct": 0,
+        "fire_pct": 0,
+        "lighting_pct": 20,
+        "power_pct": 10
+       },
+       {
+        "date": "2026-12-08",
+        "earthing_pct": 80,
+        "fire_pct": 20,
+        "lighting_pct": 60,
+        "power_pct": 40
+       }
+      ],
+      "tasks": [
+       {
+        "due_date": "2026-12-01",
+        "id": "t1",
+        "status": "done",
+        "title_en": "Design",
+        "weight": 1
+       },
+       {
+        "due_date": "2026-12-20",
+        "id": "t2",
+        "status": "in_progress",
+        "title_en": "Panels",
+        "weight": 2
+       },
+       {
+        "due_date": "2026-12-05",
+        "id": "t3",
+        "status": "todo",
+        "title_en": "Cables",
+        "weight": 1
+       },
+       {
+        "due_date": "2026-12-15",
+        "id": "t4",
+        "status": "blocked",
+        "title_en": "Testing",
+        "weight": 1
+       }
       ]
      },
      {
-      "name": "Villa",
-      "tasks": [
+      "calculations": [
        {
-        "id": "x",
-        "title_en": "All",
-        "status": "done",
-        "due_date": "2026-12-01"
+        "created_at": "2026-12-01",
+        "result": {
+         "calculator": "load_schedule",
+         "ok": true,
+         "values": {
+          "demand_kw": 5
+         }
+        },
+        "title": "L"
+       },
+       {
+        "created_at": "2026-12-01",
+        "result": {
+         "calculator": "boq_pricing",
+         "ok": true,
+         "values": {
+          "grand_total_egp": 50000
+         }
+        },
+        "title": "B"
        }
       ],
       "milestones": [
        {
+        "date": "2027-01-01",
         "id": "y",
         "name_en": "Done",
-        "date": "2027-01-01",
         "percent_complete": 100
        }
       ],
+      "name": "Villa",
       "site_progress": [
        {
         "date": "2026-12-09",
-        "lighting_pct": 100,
-        "power_pct": 100,
+        "earthing_pct": 100,
         "fire_pct": 100,
-        "earthing_pct": 100
+        "lighting_pct": 100,
+        "power_pct": 100
        }
       ],
-      "calculations": [
+      "tasks": [
        {
-        "title": "L",
-        "created_at": "2026-12-01",
-        "result": {
-         "calculator": "load_schedule",
-         "values": {
-          "demand_kw": 5
-         },
-         "ok": true
-        }
-       },
-       {
-        "title": "B",
-        "created_at": "2026-12-01",
-        "result": {
-         "calculator": "boq_pricing",
-         "values": {
-          "grand_total_egp": 50000
-         },
-         "ok": true
-        }
+        "due_date": "2026-12-01",
+        "id": "x",
+        "status": "done",
+        "title_en": "All"
        }
       ]
      }
     ],
     "today": "2026-12-10"
-   },
-   "expected": {
-    "project_count": 2,
-    "total_boq_egp": 150000.0,
-    "total_demand_kw": 17.5,
-    "total_open_issues": 6,
-    "projects_overdue": 1,
-    "projects_at_risk": 0,
-    "avg_progress_pct": 72.5,
-    "ok": false
    }
   },
   {
-   "id": "BE_pm_progress_report",
    "calculator": "pm_progress_report",
+   "expected": {
+    "document_count": 4,
+    "health_code": 2,
+    "milestone_count": 3,
+    "ok": false,
+    "open_issues_total": 6,
+    "overall_progress_pct": 45.0,
+    "site_progress_pct": 50.0,
+    "task_count": 4,
+    "task_progress_pct": 40.0
+   },
+   "id": "BE_pm_progress_report",
    "inputs": {
     "project": {
-     "name": "Tower B",
-     "client": "C",
-     "site": "Cairo",
-     "tasks": [
+     "calculations": [
       {
-       "id": "t1",
-       "title_en": "Design",
-       "status": "done",
-       "due_date": "2026-12-01",
-       "weight": 1
+       "created_at": "2026-12-02",
+       "id": "c1",
+       "result": {
+        "calculator": "panel_design",
+        "ok": false,
+        "values": {
+         "circuits_failed": 2
+        }
+       },
+       "title": "Panel DB-1"
       },
       {
-       "id": "t2",
-       "title_en": "Panels",
-       "status": "in_progress",
-       "due_date": "2026-12-20",
-       "weight": 2
+       "created_at": "2026-12-02",
+       "id": "c2",
+       "result": {
+        "calculator": "load_schedule",
+        "ok": true,
+        "values": {
+         "demand_kw": 12.5
+        }
+       },
+       "title": "Loads"
       },
       {
-       "id": "t3",
-       "title_en": "Cables",
-       "status": "todo",
-       "due_date": "2026-12-05",
-       "weight": 1
+       "created_at": "2026-12-03",
+       "id": "c3",
+       "result": {
+        "calculator": "boq_pricing",
+        "ok": true,
+        "values": {
+         "grand_total_egp": 100000
+        }
+       },
+       "title": "BOQ"
       },
       {
-       "id": "t4",
-       "title_en": "Testing",
-       "status": "blocked",
-       "due_date": "2026-12-15",
-       "weight": 1
+       "created_at": "2026-12-04",
+       "id": "c4",
+       "result": {
+        "calculator": "test_session",
+        "ok": false,
+        "values": {
+         "failed_records": 3
+        }
+       },
+       "title": "Tests"
       }
      ],
+     "client": "C",
      "milestones": [
       {
+       "date": "2026-12-05",
        "id": "m1",
        "name_en": "Design freeze",
-       "date": "2026-12-05",
        "percent_complete": 100
       },
       {
+       "date": "2026-12-20",
        "id": "m2",
        "name_en": "Panels delivered",
-       "date": "2026-12-20",
        "percent_complete": 50
       },
       {
+       "date": "2026-11-30",
        "id": "m3",
        "name_en": "First fix",
-       "date": "2026-11-30",
        "percent_complete": 80
       }
      ],
-     "site_progress": [
-      {
-       "date": "2026-12-01",
-       "lighting_pct": 20,
-       "power_pct": 10,
-       "fire_pct": 0,
-       "earthing_pct": 0
-      },
-      {
-       "date": "2026-12-08",
-       "lighting_pct": 60,
-       "power_pct": 40,
-       "fire_pct": 20,
-       "earthing_pct": 80
-      }
-     ],
-     "calculations": [
-      {
-       "id": "c1",
-       "title": "Panel DB-1",
-       "created_at": "2026-12-02",
-       "result": {
-        "calculator": "panel_design",
-        "values": {
-         "circuits_failed": 2
-        },
-        "ok": false
-       }
-      },
-      {
-       "id": "c2",
-       "title": "Loads",
-       "created_at": "2026-12-02",
-       "result": {
-        "calculator": "load_schedule",
-        "values": {
-         "demand_kw": 12.5
-        },
-        "ok": true
-       }
-      },
-      {
-       "id": "c3",
-       "title": "BOQ",
-       "created_at": "2026-12-03",
-       "result": {
-        "calculator": "boq_pricing",
-        "values": {
-         "grand_total_egp": 100000
-        },
-        "ok": true
-       }
-      },
-      {
-       "id": "c4",
-       "title": "Tests",
-       "created_at": "2026-12-04",
-       "result": {
-        "calculator": "test_session",
-        "values": {
-         "failed_records": 3
-        },
-        "ok": false
-       }
-      }
-     ],
+     "name": "Tower B",
      "pending_signoffs": [
       53,
       55
+     ],
+     "site": "Cairo",
+     "site_progress": [
+      {
+       "date": "2026-12-01",
+       "earthing_pct": 0,
+       "fire_pct": 0,
+       "lighting_pct": 20,
+       "power_pct": 10
+      },
+      {
+       "date": "2026-12-08",
+       "earthing_pct": 80,
+       "fire_pct": 20,
+       "lighting_pct": 60,
+       "power_pct": 40
+      }
+     ],
+     "tasks": [
+      {
+       "due_date": "2026-12-01",
+       "id": "t1",
+       "status": "done",
+       "title_en": "Design",
+       "weight": 1
+      },
+      {
+       "due_date": "2026-12-20",
+       "id": "t2",
+       "status": "in_progress",
+       "title_en": "Panels",
+       "weight": 2
+      },
+      {
+       "due_date": "2026-12-05",
+       "id": "t3",
+       "status": "todo",
+       "title_en": "Cables",
+       "weight": 1
+      },
+      {
+       "due_date": "2026-12-15",
+       "id": "t4",
+       "status": "blocked",
+       "title_en": "Testing",
+       "weight": 1
+      }
      ]
     },
     "today": "2026-12-10"
-   },
-   "expected": {
-    "overall_progress_pct": 45.0,
-    "task_progress_pct": 40.0,
-    "site_progress_pct": 50.0,
-    "health_code": 2,
-    "open_issues_total": 6,
-    "task_count": 4,
-    "milestone_count": 3,
-    "document_count": 4,
-    "ok": false
    }
   },
   {
-   "id": "BF_verification_status_all",
    "calculator": "verification_status",
-   "inputs": {},
    "expected": {
-    "total_rows": 60,
-    "signed_rows": 8,
-    "open_rows": 52,
     "blocking_open": 10,
     "high_open": 17,
-    "signed_pct": 13.333333333333334,
+    "ok": false,
+    "open_rows": 53,
     "release_gate_open": 0,
-    "ok": false
-   }
+    "signed_pct": 13.114754098360656,
+    "signed_rows": 8,
+    "total_rows": 61
+   },
+   "id": "BF_verification_status_all",
+   "inputs": {}
   },
   {
-   "id": "BG_verification_status_cables",
    "calculator": "verification_status",
-   "inputs": {
-    "module": "cables"
-   },
    "expected": {
-    "total_rows": 10,
-    "signed_rows": 0,
-    "open_rows": 10,
     "blocking_open": 10,
     "high_open": 0,
-    "signed_pct": 0.0,
+    "ok": false,
+    "open_rows": 10,
     "release_gate_open": 0,
-    "ok": false
+    "signed_pct": 0.0,
+    "signed_rows": 0,
+    "total_rows": 10
+   },
+   "id": "BG_verification_status_cables",
+   "inputs": {
+    "module": "cables"
    }
   },
   {
-   "id": "BH_photometry_import_ies",
    "calculator": "photometry_import",
-   "inputs": {
-    "text": "IESNA:LM-63-2002\n[TEST] SYNTHETIC sample generated by Electro Engineer tests - not manufacturer data\n[MANUFAC] Electro Engineer (synthetic)\n[LUMINAIRE] Synthetic panel 600x600\n[LAMP] LED module\nTILT=NONE\n1 3600 1.0 5 1 1 2 0.595 0.595 0.01\n1.0 1.0 36\n0 30 45 60 90\n0\n318.3 275.6 225.1 159.2 0.0\n",
-    "filename": "synthetic_panel.ies"
-   },
    "expected": {
-    "total_flux_lm": 3391.2549120449794,
     "downward_fraction": 1.0,
     "i0_cd": 1145.88,
+    "input_watts": 36,
     "n_c_planes": 1,
     "n_gamma_angles": 5,
-    "input_watts": 36,
-    "ok": true
+    "ok": true,
+    "total_flux_lm": 3391.2549120449794
+   },
+   "id": "BH_photometry_import_ies",
+   "inputs": {
+    "filename": "synthetic_panel.ies",
+    "text": "IESNA:LM-63-2002\n[TEST] SYNTHETIC sample generated by Electro Engineer tests - not manufacturer data\n[MANUFAC] Electro Engineer (synthetic)\n[LUMINAIRE] Synthetic panel 600x600\n[LAMP] LED module\nTILT=NONE\n1 3600 1.0 5 1 1 2 0.595 0.595 0.01\n1.0 1.0 36\n0 30 45 60 90\n0\n318.3 275.6 225.1 159.2 0.0\n"
    }
   },
   {
-   "id": "BI_lighting_ugr_single",
    "calculator": "lighting_ugr",
+   "expected": {
+    "background_luminance_cd_m2": 3.1434946573057942,
+    "observer_count": 1,
+    "ok": true,
+    "ugr_max": 8.251047166714022
+   },
+   "id": "BI_lighting_ugr_single",
    "inputs": {
-    "length_m": 4,
-    "width_m": 3,
     "ceiling_height_m": 3.0,
+    "length_m": 4,
     "luminaire": {
-     "id": "ugr-test",
-     "name_en": "UGR test",
-     "name_ar": "UGR test",
-     "luminaire_type": "custom",
-     "lumens": 1000,
-     "watts": 10,
      "cct_k": 4000,
      "cri": 80,
+     "custom": true,
      "distribution": "custom_table",
+     "height_mm": 10,
+     "id": "ugr-test",
      "intensity_table": [
       {
        "angle_deg": 0,
@@ -2642,19 +2648,16 @@
       }
      ],
      "length_mm": 600,
-     "width_mm": 600,
-     "height_mm": 10,
+     "lumens": 1000,
+     "luminaire_type": "custom",
      "mounting": "surface",
+     "name_ar": "UGR test",
+     "name_en": "UGR test",
      "shr_max": 1.5,
      "verification_status": "user_defined",
-     "custom": true
+     "watts": 10,
+     "width_mm": 600
     },
-    "positions": [
-     [
-      2,
-      1.5
-     ]
-    ],
     "observers": [
      [
       0.5,
@@ -2662,52 +2665,59 @@
       0
      ]
     ],
-    "ugr_limit": 19
-   },
-   "expected": {
-    "ugr_max": 8.251047166714022,
-    "background_luminance_cd_m2": 3.1434946573057942,
-    "observer_count": 1,
-    "ok": true
+    "positions": [
+     [
+      2,
+      1.5
+     ]
+    ],
+    "ugr_limit": 19,
+    "width_m": 3
    }
   },
   {
-   "id": "BJ_lighting_daylight_office",
    "calculator": "lighting_daylight",
+   "expected": {
+    "annual_kwh": 388.8,
+    "area_total_m2": 108.0,
+    "df_avg_pct": 2.2109462486002243,
+    "leni_kwh_m2_yr": 16.2,
+    "ok": true,
+    "rho_avg": 0.47777777777777775
+   },
+   "id": "BJ_lighting_daylight_office",
    "inputs": {
+    "ceiling_height_m": 3.0,
+    "installed_power_w": 216,
     "length_m": 6,
     "width_m": 4,
-    "ceiling_height_m": 3.0,
-    "window_area_m2": 4.5,
-    "installed_power_w": 216
-   },
-   "expected": {
-    "df_avg_pct": 2.2109462486002243,
-    "rho_avg": 0.47777777777777775,
-    "area_total_m2": 108.0,
-    "leni_kwh_m2_yr": 16.2,
-    "annual_kwh": 388.8,
-    "ok": true
+    "window_area_m2": 4.5
    }
   },
   {
-   "id": "BK_drawing_dxf_import_mm",
    "calculator": "drawing_dxf_import",
+   "expected": {
+    "insunits": 4,
+    "ok": true,
+    "room_count": 1,
+    "scale": 0.001,
+    "segment_count": 4
+   },
+   "id": "BK_drawing_dxf_import_mm",
    "inputs": {
     "dxf_text": "0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n4\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nLWPOLYLINE\n8\nA-WALL\n90\n4\n70\n1\n10\n0\n20\n0\n10\n6000\n20\n0\n10\n6000\n20\n4000\n10\n0\n20\n4000\n0\nENDSEC\n0\nEOF\n",
     "filename": "office_mm.dxf"
-   },
-   "expected": {
-    "room_count": 1,
-    "segment_count": 4,
-    "scale": 0.001,
-    "insunits": 4,
-    "ok": true
    }
   },
   {
-   "id": "BL_lighting_isolux_2x2",
    "calculator": "lighting_isolux",
+   "expected": {
+    "e_max_lux": 20,
+    "e_min_lux": 0,
+    "ok": true,
+    "total_segments": 2
+   },
+   "id": "BL_lighting_isolux_2x2",
    "inputs": {
     "grid_lux": [
      [
@@ -2731,17 +2741,589 @@
      5,
      15
     ]
-   },
+   }
+  },
+  {
+   "calculator": "drawing_snap_point",
    "expected": {
-    "total_segments": 2,
-    "e_min_lux": 0,
-    "e_max_lux": 20,
+    "distance_m": 0.1118033989,
+    "ok": true,
+    "snapped": true,
+    "x": 6,
+    "y": 4
+   },
+   "id": "BM_drawing_snap_endpoint",
+   "inputs": {
+    "grid_m": 0.25,
+    "plan": {
+     "rooms": [
+      {
+       "ceiling_height_m": 3.0,
+       "id": "R1",
+       "length_m": 6,
+       "name": "Office",
+       "use_type": "office",
+       "width_m": 4,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    },
+    "tolerance_m": 0.3,
+    "x": 6.1,
+    "y": 4.05
+   }
+  },
+  {
+   "calculator": "drawing_snap_point",
+   "expected": {
+    "distance_m": 0.1697056275,
+    "ok": true,
+    "snapped": true,
+    "x": 2.25,
+    "y": 1.75
+   },
+   "id": "BN_drawing_snap_grid",
+   "inputs": {
+    "grid_m": 0.25,
+    "plan": {
+     "rooms": [
+      {
+       "ceiling_height_m": 3.0,
+       "id": "R1",
+       "length_m": 6,
+       "name": "Office",
+       "use_type": "office",
+       "width_m": 4,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    },
+    "tolerance_m": 0.3,
+    "x": 2.13,
+    "y": 1.87
+   }
+  },
+  {
+   "calculator": "drawing_dimension_value",
+   "expected": {
+    "dx_m": 3,
+    "dy_m": 4,
+    "ok": true,
+    "value_m": 5
+   },
+   "id": "BO_drawing_dimension_aligned",
+   "inputs": {
+    "dimension": {
+     "id": "DM1",
+     "kind": "aligned",
+     "x1": 0,
+     "x2": 3,
+     "y1": 0,
+     "y2": 4
+    }
+   }
+  },
+  {
+   "calculator": "drawing_dimension_value",
+   "expected": {
+    "dx_m": 3,
+    "dy_m": 2,
+    "ok": true,
+    "value_m": 3
+   },
+   "id": "BP_drawing_dimension_linear",
+   "inputs": {
+    "dimension": {
+     "axis": "x",
+     "id": "DM1",
+     "kind": "linear",
+     "x1": 1,
+     "x2": 4,
+     "y1": 1,
+     "y2": 3
+    }
+   }
+  },
+  {
+   "calculator": "drawing_close_walls",
+   "expected": {
+    "area_m2": 24,
+    "closed": true,
+    "ok": true,
+    "perimeter_m": 20,
+    "point_count": 4,
+    "wall_count": 4
+   },
+   "id": "BQ_drawing_close_walls",
+   "inputs": {
+    "walls": [
+     {
+      "id": "W1",
+      "x1": 0,
+      "x2": 6,
+      "y1": 0,
+      "y2": 0
+     },
+     {
+      "id": "W2",
+      "x1": 6,
+      "x2": 6,
+      "y1": 0,
+      "y2": 4
+     },
+     {
+      "id": "W3",
+      "x1": 6,
+      "x2": 0,
+      "y1": 4,
+      "y2": 4
+     },
+     {
+      "id": "W4",
+      "x1": 0,
+      "x2": 0,
+      "y1": 4,
+      "y2": 0
+     }
+    ]
+   }
+  },
+  {
+   "calculator": "drawing_close_walls",
+   "expected": {
+    "area_m2": 0,
+    "closed": false,
+    "ok": false,
+    "point_count": 0
+   },
+   "id": "BR_drawing_close_walls_open",
+   "inputs": {
+    "walls": [
+     {
+      "id": "W1",
+      "x1": 0,
+      "x2": 6,
+      "y1": 0,
+      "y2": 0
+     },
+     {
+      "id": "W2",
+      "x1": 6,
+      "x2": 6,
+      "y1": 0,
+      "y2": 4
+     },
+     {
+      "id": "W3",
+      "x1": 6,
+      "x2": 0,
+      "y1": 4,
+      "y2": 4
+     }
+    ]
+   }
+  },
+  {
+   "calculator": "drawing_room_walls",
+   "expected": {
+    "ok": true,
+    "thickness_m": 0.2,
+    "total_length_m": 20,
+    "wall_count": 4
+   },
+   "id": "BS_drawing_room_walls",
+   "inputs": {
+    "room": {
+     "ceiling_height_m": 3.0,
+     "id": "R1",
+     "length_m": 6,
+     "name": "Office",
+     "use_type": "office",
+     "width_m": 4,
+     "x": 0,
+     "y": 0
+    },
+    "thickness_m": 0.2
+   }
+  },
+  {
+   "calculator": "drawing_layer_objects",
+   "expected": {
+    "locked": false,
+    "object_count": 2,
+    "ok": true,
+    "visible": true
+   },
+   "id": "BT_drawing_layer_objects",
+   "inputs": {
+    "layer_id": "lighting",
+    "plan": {
+     "circuits": [
+      {
+       "breaker_in_a": 10,
+       "cable_size_mm2": 1.5,
+       "id": "C1",
+       "name": "Lighting R1",
+       "panel_id": "P1",
+       "pf": 0.9,
+       "phases": 1
+      },
+      {
+       "breaker_in_a": 16,
+       "cable_size_mm2": 2.5,
+       "id": "C2",
+       "name": "Sockets R1",
+       "panel_id": "P1",
+       "pf": 0.9,
+       "phases": 1
+      }
+     ],
+     "devices": [
+      {
+       "circuit_id": "C1",
+       "id": "L1",
+       "kind": "luminaire",
+       "luminaire_id": "led_panel_600x600_36w",
+       "room_id": "R1",
+       "x": 2,
+       "y": 2
+      },
+      {
+       "circuit_id": "C1",
+       "id": "L2",
+       "kind": "luminaire",
+       "luminaire_id": "led_panel_600x600_36w",
+       "room_id": "R1",
+       "x": 4,
+       "y": 2
+      },
+      {
+       "circuit_id": "C2",
+       "id": "S1",
+       "kind": "socket",
+       "room_id": "R1",
+       "x": 5.5,
+       "y": 0.3
+      },
+      {
+       "circuit_id": "C1",
+       "detector_type": "smoke",
+       "id": "D1",
+       "kind": "detector",
+       "room_id": "R1",
+       "x": 1.5,
+       "y": 2
+      },
+      {
+       "circuit_id": "C1",
+       "detector_type": "smoke",
+       "id": "D2",
+       "kind": "detector",
+       "room_id": "R1",
+       "x": 4.5,
+       "y": 2
+      }
+     ],
+     "name": "Sample",
+     "panels": [
+      {
+       "id": "P1",
+       "ik_ka": 6,
+       "mounting_height_m": 1.6,
+       "name": "DB-1",
+       "x": 0.5,
+       "y": 0.5
+      }
+     ],
+     "rooms": [
+      {
+       "ceiling_height_m": 3.0,
+       "id": "R1",
+       "length_m": 6,
+       "name": "Office",
+       "use_type": "retail",
+       "width_m": 4,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    }
+   }
+  },
+  {
+   "calculator": "drawing_layer_objects",
+   "expected": {
+    "object_count": 2,
     "ok": true
+   },
+   "id": "BU_drawing_layer_objects_power",
+   "inputs": {
+    "layer_id": "power",
+    "plan": {
+     "circuits": [
+      {
+       "breaker_in_a": 10,
+       "cable_size_mm2": 1.5,
+       "id": "C1",
+       "name": "Lighting R1",
+       "panel_id": "P1",
+       "pf": 0.9,
+       "phases": 1
+      },
+      {
+       "breaker_in_a": 16,
+       "cable_size_mm2": 2.5,
+       "id": "C2",
+       "name": "Sockets R1",
+       "panel_id": "P1",
+       "pf": 0.9,
+       "phases": 1
+      }
+     ],
+     "devices": [
+      {
+       "circuit_id": "C1",
+       "id": "L1",
+       "kind": "luminaire",
+       "luminaire_id": "led_panel_600x600_36w",
+       "room_id": "R1",
+       "x": 2,
+       "y": 2
+      },
+      {
+       "circuit_id": "C1",
+       "id": "L2",
+       "kind": "luminaire",
+       "luminaire_id": "led_panel_600x600_36w",
+       "room_id": "R1",
+       "x": 4,
+       "y": 2
+      },
+      {
+       "circuit_id": "C2",
+       "id": "S1",
+       "kind": "socket",
+       "room_id": "R1",
+       "x": 5.5,
+       "y": 0.3
+      },
+      {
+       "circuit_id": "C1",
+       "detector_type": "smoke",
+       "id": "D1",
+       "kind": "detector",
+       "room_id": "R1",
+       "x": 1.5,
+       "y": 2
+      },
+      {
+       "circuit_id": "C1",
+       "detector_type": "smoke",
+       "id": "D2",
+       "kind": "detector",
+       "room_id": "R1",
+       "x": 4.5,
+       "y": 2
+      }
+     ],
+     "name": "Sample",
+     "panels": [
+      {
+       "id": "P1",
+       "ik_ka": 6,
+       "mounting_height_m": 1.6,
+       "name": "DB-1",
+       "x": 0.5,
+       "y": 0.5
+      }
+     ],
+     "rooms": [
+      {
+       "ceiling_height_m": 3.0,
+       "id": "R1",
+       "length_m": 6,
+       "name": "Office",
+       "use_type": "retail",
+       "width_m": 4,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    }
+   }
+  },
+  {
+   "calculator": "drawing_transform",
+   "expected": {
+    "ok": true,
+    "x": 0.0,
+    "y": 2
+   },
+   "id": "BV_drawing_transform_rotate",
+   "inputs": {
+    "angle_deg": 90,
+    "cx": 0,
+    "cy": 0,
+    "op": "rotate",
+    "x": 2,
+    "y": 0
+   }
+  },
+  {
+   "calculator": "drawing_transform",
+   "expected": {
+    "ok": true,
+    "x": -1,
+    "y": 1
+   },
+   "id": "BW_drawing_transform_mirror",
+   "inputs": {
+    "at": 1,
+    "axis": "vertical",
+    "op": "mirror",
+    "x": 3,
+    "y": 1
+   }
+  },
+  {
+   "calculator": "drawing_transform",
+   "expected": {
+    "count": 6,
+    "first_x": 1,
+    "first_y": 1,
+    "last_x": 5,
+    "last_y": 2.5,
+    "ok": true
+   },
+   "id": "BX_drawing_transform_array",
+   "inputs": {
+    "cols": 3,
+    "dx_m": 2,
+    "dy_m": 1.5,
+    "op": "array",
+    "rows": 2,
+    "x": 1,
+    "y": 1
+   }
+  },
+  {
+   "calculator": "drawing_export",
+   "expected": {
+    "circuit_count": 1,
+    "device_count": 1,
+    "dimension_count": 1,
+    "dxf_entity_count": 36,
+    "label_count": 1,
+    "layer_count": 12,
+    "ok": true,
+    "opening_count": 2,
+    "panel_count": 1,
+    "room_count": 1,
+    "wall_count": 4
+   },
+   "id": "BY_drawing_export_cad",
+   "inputs": {
+    "plan": {
+     "circuits": [
+      {
+       "breaker_in_a": 10,
+       "id": "C1",
+       "name": "Lighting R1",
+       "panel_id": "P1",
+       "pf": 0.9,
+       "phases": 1
+      }
+     ],
+     "devices": [
+      {
+       "circuit_id": "C1",
+       "id": "L1",
+       "kind": "luminaire",
+       "luminaire_id": "led_panel_600x600_36w",
+       "room_id": "R1",
+       "x": 2,
+       "y": 2
+      }
+     ],
+     "dimensions": [
+      {
+       "axis": "x",
+       "id": "DM1",
+       "kind": "aligned",
+       "offset_m": 0.6,
+       "x1": 0,
+       "x2": 6,
+       "y1": 0,
+       "y2": 0
+      }
+     ],
+     "labels": [
+      {
+       "id": "T1",
+       "text": "Office",
+       "x": 3,
+       "y": 2
+      }
+     ],
+     "name": "BY",
+     "panels": [
+      {
+       "id": "P1",
+       "name": "DB-1",
+       "x": 0.5,
+       "y": 0.5
+      }
+     ],
+     "rooms": [
+      {
+       "ceiling_height_m": 3.0,
+       "id": "R1",
+       "length_m": 6,
+       "name": "Office",
+       "openings": [
+        {
+         "hinge": "start",
+         "kind": "door",
+         "offset_m": 1.0,
+         "wall": "south",
+         "width_m": 0.9
+        },
+        {
+         "kind": "window",
+         "offset_m": 2.0,
+         "wall": "north",
+         "width_m": 1.2
+        }
+       ],
+       "use_type": "office",
+       "width_m": 4,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    }
+   }
+  },
+  {
+   "calculator": "drawing_dxf_import",
+   "expected": {
+    "arc_count": 1,
+    "dimension_count": 1,
+    "ok": true,
+    "opening_count": 1,
+    "room_count": 1,
+    "wall_count": 1
+   },
+   "id": "BZ_drawing_dxf_import_cad",
+   "inputs": {
+    "dxf_text": "0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n6\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nLINE\n8\nA-ROOM\n10\n0\n20\n0\n30\n0.0\n11\n6\n21\n0\n31\n0.0\n0\nLINE\n8\nA-ROOM\n10\n6\n20\n0\n30\n0.0\n11\n6\n21\n4\n31\n0.0\n0\nLINE\n8\nA-ROOM\n10\n6\n20\n4\n30\n0.0\n11\n0\n21\n4\n31\n0.0\n0\nLINE\n8\nA-ROOM\n10\n0\n20\n4\n30\n0.0\n11\n0\n21\n0\n31\n0.0\n0\nLINE\n8\nA-WALL\n10\n0\n20\n-0.1\n30\n0.0\n11\n6\n21\n-0.1\n31\n0.0\n0\nLINE\n8\nA-WALL\n10\n0\n20\n0.1\n30\n0.0\n11\n6\n21\n0.1\n31\n0.0\n0\nARC\n8\nA-DOOR\n10\n1\n20\n0\n30\n0.0\n40\n0.9\n50\n0\n51\n90\n0\nLINE\n8\nA-DIMS\n10\n0\n20\n-0.6\n30\n0.0\n11\n6\n21\n-0.6\n31\n0.0\n0\nTEXT\n8\nA-DIMS\n10\n3\n20\n-0.5\n30\n0.0\n40\n0.2\n1\n6.00\n0\nENDSEC\n0\nEOF\n"
    }
   }
  ],
  "description": "Shared reference test vectors for the Electro Engineer calculation engine. Expected values were hand-computed from the specification formulas (independent of the engine implementation). The Dart mirror must reproduce them within the stated relative tolerance.",
- "engine_version": "1.12.0",
+ "engine_version": "1.13.0",
  "tolerance": {
   "relative": 0.001
  }

@@ -108,7 +108,7 @@ def test_snap_to_grid():
 def test_suggest_layout_office():
     r = drawing_suggest_layout(room=OFFICE_ROOM,
                                luminaire_id="led_panel_600x600_36w")
-    assert r.engine_version == "1.12.0"
+    assert r.engine_version == "1.13.0"
     assert r.values["luminaire_count"] == 8
     assert r.values["rows"] == 2 and r.values["cols"] == 4
     assert r.values["detector_count"] == 2
@@ -201,11 +201,19 @@ def test_export_svg_and_dxf_structure():
     assert "DB-1" in svg and "Lighting R1" in svg
     dxf = e.values["dxf"]
     assert "SECTION" in dxf and "ENTITIES" in dxf and dxf.rstrip().endswith("EOF")
-    for layer in ("A-ROOM", "E-LIGHT", "E-FIRE", "E-POWER", "E-CIRCUIT"):
+    for layer in ("A-ROOM", "A-WALL", "A-DOOR", "A-WINDOW", "A-DIMS",
+                  "A-LABEL", "E-LITE", "E-FIRE", "E-POWER", "E-CIRCUIT"):
         assert layer in dxf
-    # 1 room (4 lines + 2 texts) + panel (4 lines + 1 text)
-    # + 5 devices (circle + symbol text + label text) + 2 title texts = 28
-    assert e.values["dxf_entity_count"] == 28
+    assert "E-LIGHT" not in dxf
+    # 1 room (4 lines + 2 texts) + derived walls (4 x 2 lines)
+    # + panel (4 lines + 1 text)
+    # + 5 devices (circle + symbol text + label text) + 2 title texts = 36
+    assert e.values["dxf_entity_count"] == 36
+    assert e.values["wall_count"] == 4
+    assert e.values["dimension_count"] == 0
+    assert e.values["label_count"] == 0
+    assert e.values["opening_count"] == 0
+    assert e.values["layer_count"] == 12
     assert plan_to_svg(SAMPLE_PLAN, language="ar").count("الدليل") == 1
     assert plan_to_dxf(SAMPLE_PLAN) == dxf
 

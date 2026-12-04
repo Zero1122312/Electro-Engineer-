@@ -618,7 +618,34 @@ releases are preliminary/educational only (Roadmap §7).
   drawings from a real project (units, block-exploded walls,
   room detection).
 
-### 2.40 Verification gate as data (Phase 12)
+### 2.40 CAD conventions + realistic-mode shading approximations (Phase 14)
+
+- **Current source:** original Drawing Studio Pro CAD model
+  (ENGINEERING_RULES §13) built from published conventions only —
+  DXF R12 ASCII entity/layer practice, CAD object-snap priority
+  (endpoint > midpoint > center > grid), aligned/linear dimension
+  geometry, wall-loop closure (every node degree 2, one cycle),
+  door leaf + swing-arc and window triple-line symbols, and the
+  DXF layer map (A-WALL/A-DOOR/A-WINDOW/A-ROOM/A-DIMS/A-LABEL,
+  E-LITE/E-FIRE/E-POWER/E-ELV/E-CIRCUIT/E-TEXT). No AutoCAD or
+  DIALux assets, blocks or code.
+- **Realistic 3D mode** is a visualisation approximation, not a
+  lighting calculation: Lambert-shaded solid faces with brightness
+  from face mean illuminance (floor from the lux-grid mean, walls
+  from wall band means, normalised 0–1000 lx → 0.25–1.0 factor),
+  radial-gradient luminaire glow sprites scaled by flux, light-grey
+  ceiling. It reuses the same point-by-point numbers as the
+  false-colour view; it is not ray-traced and must never be quoted
+  as a lux result.
+- **Verify against:** office CAD practice on a real project —
+  snap priorities and tolerances while drafting, dimension
+  extension/tick/text placement, wall pairing and door/window
+  attachment on imported architectural DXF files, layer naming
+  when the exported DXF lands in AutoCAD, and that the realistic
+  shading reads honestly (no face brighter than its computed
+  illuminance justifies) next to the false-colour view.
+
+### 2.41 Verification gate as data (Phase 12)
 
 - The §4 checklist is mirrored in
   `calculation_engine/verification.py` (rows, module, priority,
@@ -633,7 +660,7 @@ releases are preliminary/educational only (Roadmap §7).
   `docs/SIGNOFF_DASHBOARD.md` is the burn-down view.
 - Signing procedure: §4 record → engine update + tests →
   flip the row in verification.py → regenerate Dart data +
-  dashboard (ENGINEERING_RULES §15.1).
+  dashboard (ENGINEERING_RULES §16.1).
 
 ## 3. What "verified" changes in the product
 
@@ -710,6 +737,7 @@ releases are preliminary/educational only (Roadmap §7).
 | 58 | Daylight factor BRE split-flux fractions + depth-ratio uniformity guidance vs EN 17037 (§2.37) | | | | |
 | 59 | LENI DF-binned F_D factors + occupancy/hours defaults vs EN 15193-1 (§2.38) | | | | |
 | 60 | IES/LDT parsing conventions (scaling, symmetry, tilt) + DXF import subset/room detection vs manufacturer files and real CAD drawings (§2.39) | | | | |
+| 61 | CAD/DIALux-style UI conventions + realistic-mode shading approximations (§2.40) | | | | |
 
 **Sign-off:** ______________________  **Date:** ____________
 

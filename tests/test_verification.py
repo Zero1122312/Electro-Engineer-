@@ -9,13 +9,13 @@ from calculation_engine.verification import (
 
 
 def test_engine_version_bumped():
-    assert ENGINE_VERSION == "1.12.0"
-    assert verification_status().engine_version == "1.12.0"
+    assert ENGINE_VERSION == "1.13.0"
+    assert verification_status().engine_version == "1.13.0"
 
 
-def test_rows_cover_1_to_60_exactly_once():
+def test_rows_cover_1_to_61_exactly_once():
     rows = verification_rows()
-    assert [r["row"] for r in rows] == list(range(1, 61))
+    assert [r["row"] for r in rows] == list(range(1, 62))
 
 
 def test_elsewedy_rows_signed_rest_open():
@@ -24,7 +24,7 @@ def test_elsewedy_rows_signed_rest_open():
     assert all(r["signed_date"] == "2026-12-04" for r in signed)
     assert all(r["module"] == "elsewedy" for r in signed)
     open_rows = verification_rows(status="open")
-    assert len(open_rows) == 52
+    assert len(open_rows) == 53
 
 
 def test_blocking_rows_are_1_to_10():
@@ -37,12 +37,12 @@ def test_blocking_rows_are_1_to_10():
 def test_status_all_values():
     r = verification_status()
     v = r.values
-    assert v["total_rows"] == 60
+    assert v["total_rows"] == 61
     assert v["signed_rows"] == 8
-    assert v["open_rows"] == 52
+    assert v["open_rows"] == 53
     assert v["blocking_open"] == 10
     assert v["high_open"] == 17
-    assert v["signed_pct"] == 100.0 * 8 / 60
+    assert v["signed_pct"] == 100.0 * 8 / 61
     assert v["release_gate_open"] == 0
     assert r.ok is False
     assert "warn_verification_blocking" in r.warnings
@@ -53,9 +53,10 @@ def test_status_by_module_sums_to_total():
     v = verification_status().values
     by_module = v["by_module"]
     assert set(by_module) == set(MODULES)
-    assert sum(b["total"] for b in by_module.values()) == 60
+    assert sum(b["total"] for b in by_module.values()) == 61
     assert by_module["elsewedy"] == {"total": 8, "signed": 8, "open": 0}
     assert by_module["cables"]["total"] == 10
+    assert by_module["drawing"] == {"total": 2, "signed": 0, "open": 2}
 
 
 def test_status_module_filter():

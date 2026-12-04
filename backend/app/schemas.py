@@ -96,7 +96,10 @@ class CalculationRequest(BaseModel):
             "|pm_project_status|pm_document_register|pm_dashboard"
             "|pm_progress_report|verification_status"
             "|photometry_import|lighting_ugr|lighting_daylight"
-            "|lighting_isolux|drawing_dxf_import)$"
+            "|lighting_isolux|drawing_dxf_import"
+            "|drawing_snap_point|drawing_dimension_value"
+            "|drawing_close_walls|drawing_room_walls"
+            "|drawing_layer_objects|drawing_transform)$"
         )
     )
     inputs: dict[str, Any]

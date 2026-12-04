@@ -26,18 +26,18 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group("verification gate (vectors BF/BG)", () {
-    test("engine version is 1.11.0", () {
-      expect(engineVersion, "1.12.0");
+    test("engine version is 1.13.0", () {
+      expect(engineVersion, "1.13.0");
     });
 
     test("BF all modules", () {
       final r = verificationStatus();
-      expect(r.values["total_rows"], closeTo(60, 1e-9));
+      expect(r.values["total_rows"], closeTo(61, 1e-9));
       expect(r.values["signed_rows"], closeTo(8, 1e-9));
-      expect(r.values["open_rows"], closeTo(52, 1e-9));
+      expect(r.values["open_rows"], closeTo(53, 1e-9));
       expect(r.values["blocking_open"], closeTo(10, 1e-9));
       expect(r.values["high_open"], closeTo(17, 1e-9));
-      expect(r.values["signed_pct"], closeTo(13.333333333333334, 1e-9));
+      expect(r.values["signed_pct"], closeTo(13.114754098360657, 1e-9));
       expect(r.values["release_gate_open"], closeTo(0, 1e-9));
       expect(r.ok, isFalse);
       expect(r.warningKeys, contains("warn_verification_blocking"));
@@ -58,9 +58,9 @@ void main() {
       expect(r.warningKeys, isEmpty);
     });
 
-    test("rows 1-60 exactly once, signed are 39-46", () {
+    test("rows 1-61 exactly once, signed are 39-46", () {
       expect(verificationRowsData.map((r) => r.row).toList(),
-          List.generate(60, (i) => i + 1));
+          List.generate(61, (i) => i + 1));
       expect(
           verificationRows(signed: true).map((r) => r.row).toList(),
           List.generate(8, (i) => i + 39));
@@ -132,7 +132,7 @@ void main() {
         engineVersion: engineVersion,
       );
       expect(text, contains("1.0.0+1"));
-      expect(text, contains("1.12.0"));
+      expect(text, contains("1.13.0"));
       expect(text, contains("(zone) x"));
     });
 
@@ -257,7 +257,7 @@ void main() {
         (tester) async {
       await pumpApp(tester, const VerificationScreen());
       expect(find.textContaining("حالة التحقق"), findsWidgets);
-      expect(find.textContaining("8/60"), findsOneWidget);
+      expect(find.textContaining("8/61"), findsOneWidget);
       await tester.scrollUntilVisible(find.textContaining("السويدي"), 300);
       expect(find.textContaining("معتمد"), findsWidgets);
     });

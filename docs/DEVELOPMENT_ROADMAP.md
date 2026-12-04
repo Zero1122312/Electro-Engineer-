@@ -712,3 +712,40 @@ errors/warnings.
   grids, UGR table method per luminaire family, daylight
   hourly simulation, DXF blocks/splines, real device
   screenshots of the 3D view for the store listing.
+
+## 21. Phase 14 — Drawing Studio Pro (CAD + DIALux-style UI)
+
+- **Status:** delivered (engine 1.12.0 → 1.13.0, API 0.13.0 →
+  0.14.0, app 1.0.0+1 → 1.1.0+2; Python tests green incl.
+  vectors BM–BZ, Dart mirror + UI per PHASE14_REPORT.md).
+  Mohamed's request: rebuild the drawing experience as a
+  CAD/DIALux-evo-style workspace.
+- **Delivered (engine/backend):** CAD plan model (layers, walls,
+  dimensions, labels, rotation/scale, door hinge/swing) with
+  six new calculators — snap (endpoint > midpoint > center >
+  grid), dimension values, wall-loop closure, room walls, layer
+  objects, rotate/mirror/array transforms; DXF round-trip
+  upgrade (A-WALL double lines, A-DOOR leaf + swing ARC,
+  A-WINDOW triple lines, A-DIMS full dimension geometry,
+  A-LABEL rotated text, E-LIGHT renamed E-LITE; import
+  reconstructs walls/openings/dimensions); SVG CAD rendering;
+  `/drawing/snap|dimension|close-walls|room-walls|layer-objects|transform`
+  API routes + dispatch; sign-off row 61 (CAD conventions +
+  realistic-mode shading approximations, §2.40).
+- **Delivered (app):** Drawing Studio Pro workspace — ribbon
+  tool groups, layers + object tree, properties inspector,
+  canvas snap markers/selection/drag-box, wall/door/window/
+  dimension/label tools, undo/redo, live Eavg/U0/UGR/LENI
+  strip, luminaire catalog + array placement, room templates,
+  rulers/status bar/north arrow/scale bar/print frame; 3D
+  realistic mode (Lambert shading from computed illuminance,
+  glow sprites, orbit/viewpoints, wall-height + section
+  controls) alongside the false-colour view.
+- **Not AutoCAD/DIALux:** original implementation from published
+  conventions (DXF R12 ASCII, EN 12464-1, CIE 117, EN 15193)
+  only; realistic shading is a visualisation approximation, not
+  ray tracing; plans remain design-assist, not
+  issued-for-construction.
+- **Backlog:** DXF blocks/splines, IFC, furniture shading,
+  multi-room wall networks with T-junctions, dimension styles,
+  real device screenshots for the store listing.
