@@ -1,6 +1,6 @@
 import "package:flutter/material.dart";
 import "package:flutter_riverpod/flutter_riverpod.dart";
-import "package:intl/intl.dart";
+import "package:intl/intl.dart" hide TextDirection;
 import "../../core/l10n/app_strings.dart";
 import "../../core/storage/saved_results_provider.dart";
 import "../calculators/cable_sizing_screen.dart";
