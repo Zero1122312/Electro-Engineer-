@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
 
-ENGINE_VERSION = "1.15.0"
+ENGINE_VERSION = "1.16.0"
 
 
 def add_warning(warnings: list[str], warning_codes: list[str],

@@ -122,6 +122,13 @@ class CadCanvas extends StatefulWidget {
   /// Phase 15B2 cable-tray run being placed (committed points).
   final List<(double, double)> trayPoints;
   final (double, double)? trayCursor;
+
+  /// Phase 16 room-trace corners being placed (committed points).
+  final List<(double, double)> tracePoints;
+  final (double, double)? traceCursor;
+
+  /// Phase 16 scale-calibration points picked so far (0-2).
+  final List<(double, double)> calibPoints;
   final bool heatmap;
   final bool isolux;
   final bool printFrame;
@@ -155,6 +162,9 @@ class CadCanvas extends StatefulWidget {
     this.modelGhostTint,
     this.trayPoints = const [],
     this.trayCursor,
+    this.tracePoints = const [],
+    this.traceCursor,
+    this.calibPoints = const [],
     required this.heatmap,
     required this.isolux,
     required this.printFrame,
@@ -315,6 +325,9 @@ class _CadCanvasState extends State<CadCanvas> {
                         modelGhostTint: widget.modelGhostTint,
                         trayPoints: widget.trayPoints,
                         trayCursor: widget.trayCursor,
+                        tracePoints: widget.tracePoints,
+                        traceCursor: widget.traceCursor,
+                        calibPoints: widget.calibPoints,
                         arabicLabels: widget.strings
                             .t("app_title")
                             .contains("المهندس"),
@@ -584,6 +597,13 @@ class CadPainter extends CustomPainter {
   final List<(double, double)> trayPoints;
   final (double, double)? trayCursor;
 
+  /// Phase 16 room-trace corners being placed.
+  final List<(double, double)> tracePoints;
+  final (double, double)? traceCursor;
+
+  /// Phase 16 scale-calibration points picked so far (0-2).
+  final List<(double, double)> calibPoints;
+
   /// Draw placed-model labels in Arabic (UI locale).
   final bool arabicLabels;
   final bool heatmap;
@@ -612,6 +632,9 @@ class CadPainter extends CustomPainter {
     this.modelGhostTint,
     this.trayPoints = const [],
     this.trayCursor,
+    this.tracePoints = const [],
+    this.traceCursor,
+    this.calibPoints = const [],
     this.arabicLabels = false,
     required this.heatmap,
     required this.isolux,
@@ -1021,6 +1044,20 @@ class CadPainter extends CustomPainter {
     }
   }
 
+  void _drawDashedLine(Canvas canvas, Offset a, Offset b, Paint paint) {
+    const dashLen = 7.0;
+    const gapLen = 5.0;
+    final total = (b - a).distance;
+    if (total <= 0) return;
+    final dir = (b - a) / total;
+    var t = 0.0;
+    while (t < total) {
+      final end = min(t + dashLen, total);
+      canvas.drawLine(a + dir * t, a + dir * end, paint);
+      t = end + gapLen;
+    }
+  }
+
   void _drawDashedRect(Canvas canvas, Rect rect, Paint paint) {
     const dashLen = 6.0;
     const gapLen = 4.0;
@@ -1137,6 +1174,59 @@ class CadPainter extends CustomPainter {
       for (final p in trayPoints) {
         canvas.drawCircle(
             _s(p.$1, p.$2), 4, Paint()..color = modelGhostTint ?? accentColor);
+      }
+    }
+    // Phase 16 room-trace polyline + closing edge (dashed) + fill.
+    if (tracePoints.isNotEmpty) {
+      final pts = [...tracePoints, if (traceCursor != null) traceCursor!];
+      if (pts.length >= 3) {
+        final path = Path();
+        final first = _s(pts.first.$1, pts.first.$2);
+        path.moveTo(first.dx, first.dy);
+        for (final p in pts.skip(1)) {
+          final o = _s(p.$1, p.$2);
+          path.lineTo(o.dx, o.dy);
+        }
+        path.close();
+        canvas.drawPath(
+            path, Paint()..color = accentColor.withValues(alpha: 0.12));
+      }
+      for (var i = 0; i + 1 < pts.length; i++) {
+        canvas.drawLine(
+            _s(pts[i].$1, pts[i].$2), _s(pts[i + 1].$1, pts[i + 1].$2), paint);
+      }
+      if (pts.length >= 3) {
+        _drawDashedLine(canvas, _s(pts.last.$1, pts.last.$2),
+            _s(pts.first.$1, pts.first.$2), paint);
+      }
+      for (final p in tracePoints) {
+        canvas.drawCircle(_s(p.$1, p.$2), 4.5, Paint()..color = accentColor);
+        canvas.drawCircle(
+            _s(p.$1, p.$2),
+            4.5,
+            Paint()
+              ..color = Colors.white
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1.4);
+      }
+    }
+    // Phase 16 scale-calibration points.
+    if (calibPoints.isNotEmpty) {
+      final calibPaint = Paint()
+        ..color = const Color(0xFFC62828)
+        ..strokeWidth = 1.8
+        ..style = PaintingStyle.stroke;
+      if (calibPoints.length == 2) {
+        canvas.drawLine(_s(calibPoints[0].$1, calibPoints[0].$2),
+            _s(calibPoints[1].$1, calibPoints[1].$2), calibPaint);
+      }
+      for (final p in calibPoints) {
+        final c = _s(p.$1, p.$2);
+        canvas.drawCircle(c, 7, calibPaint);
+        canvas.drawLine(
+            c + const Offset(-9, 0), c + const Offset(9, 0), calibPaint);
+        canvas.drawLine(
+            c + const Offset(0, -9), c + const Offset(0, 9), calibPaint);
       }
     }
     // Phase 15B placement ghost.
@@ -1302,6 +1392,9 @@ class CadPainter extends CustomPainter {
       old.modelGhostTint != modelGhostTint ||
       old.trayPoints != trayPoints ||
       old.trayCursor != trayCursor ||
+      old.tracePoints != tracePoints ||
+      old.traceCursor != traceCursor ||
+      old.calibPoints != calibPoints ||
       old.arabicLabels != arabicLabels ||
       old.heatmap != heatmap ||
       old.isolux != isolux ||

@@ -112,6 +112,24 @@ class Luminaire {
   /// analytic photometry.
   final PhotometryData? photometry;
 
+  /// Catalog brand id (Phase 16: "generic", "philips", ...).
+  final String brand;
+
+  /// Published datasheet/product source for the specs ("" unknown).
+  final String sourceUrl;
+
+  /// Published beam angle in degrees (0 = not published).
+  final double beamAngleDeg;
+
+  /// Published ingress-protection rating ("" unknown).
+  final String ipRating;
+
+  /// Published CCT options in K (empty = single [cctK]).
+  final List<double> cctOptionsK;
+
+  /// Manufacturer UGR rating/limit (0 = not rated).
+  final double ugrRating;
+
   const Luminaire({
     required this.id,
     required this.nameEn,
@@ -133,6 +151,12 @@ class Luminaire {
     this.noteEn = "",
     this.noteAr = "",
     this.photometry,
+    this.brand = "generic",
+    this.sourceUrl = "",
+    this.beamAngleDeg = 0,
+    this.ipRating = "",
+    this.cctOptionsK = const [],
+    this.ugrRating = 0,
   });
 
   double get efficacyLmPerW => lumens / watts;
@@ -240,6 +264,12 @@ class Luminaire {
     String? noteEn,
     String? noteAr,
     Object? photometry = _unset,
+    String? brand,
+    String? sourceUrl,
+    double? beamAngleDeg,
+    String? ipRating,
+    List<double>? cctOptionsK,
+    double? ugrRating,
   }) =>
       Luminaire(
         id: id ?? this.id,
@@ -264,6 +294,12 @@ class Luminaire {
         photometry: identical(photometry, _unset)
             ? this.photometry
             : photometry as PhotometryData?,
+        brand: brand ?? this.brand,
+        sourceUrl: sourceUrl ?? this.sourceUrl,
+        beamAngleDeg: beamAngleDeg ?? this.beamAngleDeg,
+        ipRating: ipRating ?? this.ipRating,
+        cctOptionsK: cctOptionsK ?? this.cctOptionsK,
+        ugrRating: ugrRating ?? this.ugrRating,
       );
 
   static const Object _unset = Object();
@@ -293,6 +329,12 @@ class Luminaire {
         "note_en": noteEn,
         "note_ar": noteAr,
         "photometry": photometry?.toJson(),
+        "brand": brand,
+        "source_url": sourceUrl,
+        "beam_angle_deg": beamAngleDeg,
+        "ip_rating": ipRating,
+        "cct_options_k": cctOptionsK,
+        "ugr_rating": ugrRating,
       };
 
   factory Luminaire.fromJson(Map<String, dynamic> j) {
@@ -357,6 +399,15 @@ class Luminaire {
       noteEn: j["note_en"] as String? ?? "",
       noteAr: j["note_ar"] as String? ?? "",
       photometry: photometry,
+      brand: j["brand"] as String? ?? "generic",
+      sourceUrl: j["source_url"] as String? ?? "",
+      beamAngleDeg: (j["beam_angle_deg"] as num?)?.toDouble() ?? 0,
+      ipRating: j["ip_rating"] as String? ?? "",
+      cctOptionsK: [
+        for (final v in (j["cct_options_k"] as List? ?? const []))
+          (v as num).toDouble()
+      ],
+      ugrRating: (j["ugr_rating"] as num?)?.toDouble() ?? 0,
     );
   }
 }
@@ -374,6 +425,31 @@ const Map<String, double> spaceTypeUgrLimits = {
   "workshop": 22,
   "parking_indoor": 25,
   "hospital_ward": 19,
+  "kitchen": 22,
+  "bathroom": 22,
+  "living_room": 22,
+  "bedroom": 22,
+  "clinic_exam": 19,
+};
+
+/// EN 12464-1 minimum colour rendering index Ra per space type
+/// (metadata level — mirrors Python SPACE_TYPES ra_min).
+const Map<String, double> spaceTypeRaMins = {
+  "office": 80,
+  "classroom": 80,
+  "lecture_hall": 80,
+  "corridor": 40,
+  "stairs": 40,
+  "warehouse": 60,
+  "retail": 80,
+  "workshop": 60,
+  "parking_indoor": 40,
+  "hospital_ward": 80,
+  "kitchen": 80,
+  "bathroom": 80,
+  "living_room": 80,
+  "bedroom": 80,
+  "clinic_exam": 90,
 };
 
 /// Space-type lighting guidance (EN 12464-1 metadata level).
@@ -384,6 +460,7 @@ class SpaceType {
   final double targetLux;
   final double u0Target;
   final double _ugrLimit;
+  final double _raMin;
 
   const SpaceType({
     required this.id,
@@ -392,10 +469,17 @@ class SpaceType {
     required this.targetLux,
     required this.u0Target,
     double ugrLimit = 0,
-  }) : _ugrLimit = ugrLimit;
+    double raMin = 0,
+  })  : _ugrLimit = ugrLimit,
+        _raMin = raMin;
 
   /// UGR limit for the task/area; seed entries resolve via
   /// [spaceTypeUgrLimits] unless an explicit value was supplied.
   double get ugrLimit =>
       _ugrLimit > 0 ? _ugrLimit : (spaceTypeUgrLimits[id] ?? 19);
+
+  /// Minimum colour rendering index Ra for the task/area (Phase 16);
+  /// resolves via [spaceTypeRaMins] unless an explicit value was
+  /// supplied, defaulting to 80 for unknown space types.
+  double get raMin => _raMin > 0 ? _raMin : (spaceTypeRaMins[id] ?? 80);
 }

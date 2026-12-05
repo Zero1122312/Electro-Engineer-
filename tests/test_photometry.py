@@ -388,3 +388,36 @@ def test_plan_with_inline_imported_luminaire_validates():
     normalised = _validate_plan(plan)
     assert normalised["devices"][0]["luminaire"]["id"] == lum["id"]
     assert normalised["devices"][0]["luminaire"]["photometry"]["format"] == "ies"
+
+
+def test_ies_absolute_candela_with_positive_lumens_detected():
+    """Signify LM-63-2002 style: absolute candela, lumens field = 3609.
+
+    A cosine emitter with I0 = 3609/pi integrates to 3609 lm as
+    absolute candela. Read as relative cd/klm it would integrate to
+    3609 * 3.609 lm (LORL 361%, impossible), so the parser must keep
+    the absolute candela (Phase 16 real-file fix).
+    """
+    i0 = 3609.0 / math.pi
+    gammas = list(range(0, 181, 5))
+    candela = [
+        i0 * math.cos(math.radians(g)) if g <= 90 else 0.0 for g in gammas
+    ]
+    ies = "\n".join([
+        "IESNA:LM-63-2002",
+        "[MANUFAC] Signify-style test",
+        "[LUMINAIRE] Absolute candela panel",
+        "TILT=NONE",
+        f"1 3609 1.0 {len(gammas)} 1 1 2 0.554 0.554 0.0",
+        "1.0 1.0 26.0",
+        " ".join(str(g) for g in gammas),
+        "0",
+        " ".join(f"{c:.4f}" for c in candela),
+    ])
+    photo = parse_ies(ies)
+    assert photo["ies_scaling"] == "absolute_detected"
+    assert photo["absolute_photometry"] is True
+    assert photo["total_flux_lm"] == pytest.approx(3609.0, rel=0.01)
+    assert photometry_intensity_cd(photo, 0.0) == pytest.approx(i0, rel=1e-6)
+    # The synthetic relative SAMPLE_IES stays relative (LORL < 100%).
+    assert parse_ies(SAMPLE_IES)["ies_scaling"] == "relative"

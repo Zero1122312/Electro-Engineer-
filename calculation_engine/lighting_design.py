@@ -87,6 +87,7 @@ SPACE_TYPES: dict[str, dict[str, Any]] = {
         "target_lux": 500.0,
         "u0_target": 0.6,
         "ugr_limit": 19.0,
+        "ra_min": 80.0,
     },
     "classroom": {
         "name_en": "Classroom (daytime)",
@@ -94,6 +95,7 @@ SPACE_TYPES: dict[str, dict[str, Any]] = {
         "target_lux": 300.0,
         "u0_target": 0.6,
         "ugr_limit": 19.0,
+        "ra_min": 80.0,
     },
     "lecture_hall": {
         "name_en": "Lecture hall / classroom (adult evening)",
@@ -101,6 +103,7 @@ SPACE_TYPES: dict[str, dict[str, Any]] = {
         "target_lux": 500.0,
         "u0_target": 0.6,
         "ugr_limit": 19.0,
+        "ra_min": 80.0,
     },
     "corridor": {
         "name_en": "Corridor / circulation",
@@ -108,6 +111,7 @@ SPACE_TYPES: dict[str, dict[str, Any]] = {
         "target_lux": 100.0,
         "u0_target": 0.4,
         "ugr_limit": 25.0,
+        "ra_min": 40.0,
     },
     "stairs": {
         "name_en": "Stairs",
@@ -115,6 +119,7 @@ SPACE_TYPES: dict[str, dict[str, Any]] = {
         "target_lux": 100.0,
         "u0_target": 0.4,
         "ugr_limit": 25.0,
+        "ra_min": 40.0,
     },
     "warehouse": {
         "name_en": "Warehouse (storage aisles)",
@@ -122,6 +127,7 @@ SPACE_TYPES: dict[str, dict[str, Any]] = {
         "target_lux": 200.0,
         "u0_target": 0.4,
         "ugr_limit": 25.0,
+        "ra_min": 60.0,
     },
     "retail": {
         "name_en": "Retail sales area",
@@ -129,6 +135,7 @@ SPACE_TYPES: dict[str, dict[str, Any]] = {
         "target_lux": 300.0,
         "u0_target": 0.6,
         "ugr_limit": 22.0,
+        "ra_min": 80.0,
     },
     "workshop": {
         "name_en": "Workshop (medium machining/assembly)",
@@ -136,6 +143,7 @@ SPACE_TYPES: dict[str, dict[str, Any]] = {
         "target_lux": 300.0,
         "u0_target": 0.6,
         "ugr_limit": 22.0,
+        "ra_min": 60.0,
     },
     "parking_indoor": {
         "name_en": "Indoor car park",
@@ -143,6 +151,7 @@ SPACE_TYPES: dict[str, dict[str, Any]] = {
         "target_lux": 75.0,
         "u0_target": 0.4,
         "ugr_limit": 25.0,
+        "ra_min": 40.0,
     },
     "hospital_ward": {
         "name_en": "Hospital ward (general)",
@@ -150,6 +159,47 @@ SPACE_TYPES: dict[str, dict[str, Any]] = {
         "target_lux": 100.0,
         "u0_target": 0.6,
         "ugr_limit": 19.0,
+        "ra_min": 80.0,
+    },
+    "kitchen": {
+        "name_en": "Kitchen (general)",
+        "name_ar": "مطبخ (عام)",
+        "target_lux": 300.0,
+        "u0_target": 0.6,
+        "ugr_limit": 22.0,
+        "ra_min": 80.0,
+    },
+    "bathroom": {
+        "name_en": "Bathroom (general)",
+        "name_ar": "حمام (عام)",
+        "target_lux": 200.0,
+        "u0_target": 0.6,
+        "ugr_limit": 22.0,
+        "ra_min": 80.0,
+    },
+    "living_room": {
+        "name_en": "Living room (general)",
+        "name_ar": "غرفة معيشة (عام)",
+        "target_lux": 100.0,
+        "u0_target": 0.6,
+        "ugr_limit": 22.0,
+        "ra_min": 80.0,
+    },
+    "bedroom": {
+        "name_en": "Bedroom (general)",
+        "name_ar": "غرفة نوم (عام)",
+        "target_lux": 100.0,
+        "u0_target": 0.6,
+        "ugr_limit": 22.0,
+        "ra_min": 80.0,
+    },
+    "clinic_exam": {
+        "name_en": "Clinic examination room",
+        "name_ar": "غرفة كشف طبي",
+        "target_lux": 500.0,
+        "u0_target": 0.6,
+        "ugr_limit": 19.0,
+        "ra_min": 90.0,
     },
 }
 

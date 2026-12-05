@@ -79,7 +79,7 @@ class CalculationRequest(BaseModel):
     calculator: str = Field(
         pattern=(
             "^(size_cable|voltage_drop|load_schedule|lumen_method"
-            "|lighting_point_grid|lighting_layout|emergency_lighting"
+            "|lighting_point_grid|lighting_layout|lighting_advisor|room_geometry|emergency_lighting"
             "|fault_level|panel_design"
             "|transformer_sizing|generator_sizing|ups_sizing"
             "|pf_correction|earthing|sld_generation"
@@ -164,6 +164,19 @@ class BoqRequest(BaseModel):
 
 class DrawingRequest(BaseModel):
     inputs: dict[str, Any]
+
+
+# -- DWG conversion (Phase 16) ---------------------------------------------
+# Conversion utility, not a calculator: the client uploads the DWG
+# file base64-encoded and receives DXF text it can feed to
+# /drawing/import-dxf. The engine validates the DWG header/size and
+# the LibreDWG converter availability; its {field, message, code}
+# errors surface as HTTP 422.
+
+
+class DwgConvertRequest(BaseModel):
+    filename: str = ""
+    data_base64: str
 
 
 # -- Lighting (Phase 3) ---------------------------------------------------

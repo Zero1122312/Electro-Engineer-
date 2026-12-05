@@ -8,13 +8,54 @@ Three version lines move independently:
 | **Engine** (Python + Dart mirror) | `calculation_engine/` + Dart `engineVersion` | Every calculation result, PDF reports |
 | **API** (FastAPI backend) | `backend/` | `GET /health`, OpenAPI docs |
 
-## Current state (2026-12-05, Phase 15B2)
+## Current state (2026-12-05, Phase 16)
 
-- App **1.4.0+7** · Engine **1.15.0** · API **0.16.0**
-- Tests: 793 Python, 557 Dart — all passing;
-  `flutter analyze` 0 errors / 0 warnings (141 info lints)
+- App **1.5.0+8** · Engine **1.16.0** · API **0.17.0**
+- Tests: 860 Python, 604 Dart — all passing;
+  `flutter analyze` 0 errors / 0 warnings (144 info lints)
 - Sign-off gate: 61 rows, 8 signed (Elsewedy 39–46), 10 release-blocking open;
   review-by targets set for all 27 blocking/high rows (2026-12-21 → 2027-01-25)
+
+## App 1.5.0+8 · Engine 1.16.0 · API 0.17.0 — 2026-12-05 (Phase 16, Lighting Studio Pro)
+
+Full report: `PHASE16_REPORT.md`. Mohamed's request: pick the
+luminaire and the app studies the lighting and answers — fine,
+add another luminaire, change the type, or another computed fix.
+
+- **CAD room definition**: DXF import gains a file picker
+  (DXF/DWG/IES/LDT, paste fallback kept); DWG files are detected
+  by header/version and converted server-side via LibreDWG
+  `dwg2dxf` when available (`POST /drawing/dwg/convert`), with a
+  clear in-app message otherwise. A trace tool taps room corners
+  (snapping to CAD background endpoints/intersections), computes
+  area/perimeter/wall lengths/room index K, and assigns an
+  EN 12464-1 space type (target lux, U0, UGR, Ra — kitchen,
+  bathroom, living room, bedroom and clinic exam added). Two-point
+  scale calibration on the imported drawing rescales the plan.
+- **Philips (Signify) catalog**: 18 real models (downlights,
+  panels, battens/trunking, high-bays, floodlights, street, spot,
+  track) with published lumens/W/lm-per-W/CCT/CRI/beam/IP/
+  dimensions and a Signify source URL per model
+  (`docs/PHILIPS_SOURCES.md`). 15 carry the manufacturer IES file;
+  3 carry an analytic distribution fitted to the published beam
+  spread, flagged "import manufacturer IES for certified
+  results". Brand filter (Philips / Generic / Imported), search,
+  detail sheet with polar preview and "Use in design".
+- **Automatic lighting advisor** (`lighting_advisor` +
+  `room_geometry`, Python/Dart parity): lumen-method count with
+  photometric UF, regular layout, point-by-point verification
+  (Eavg/Emin/U0/UGR/LENI) and a verdict engine — PASS, NEED MORE,
+  OVERLIT, UNIFORMITY FAIL, GLARE FAIL, RA FAIL, EFFICACY TIP —
+  where every suggestion is computed by re-running the engine on
+  the candidate layout/model and can be applied in one tap.
+  Advisor panel in Drawing Studio plus a per-room lighting
+  report PDF (inputs, datasheet values with source, layout, lux
+  grid, EN 12464-1 pass/fail table, verdict, LENI), AR/EN.
+- **IES scaling fix**: LM-63-2002 LED files storing absolute
+  candela with a positive lumens field (Signify) are now detected
+  (relative cd/klm data cannot integrate above 1000 lm/klm) in
+  both parsers; synthetic relative files are unchanged.
+- Reference vectors grow to 163 cases (P16 room/advisor series).
 
 ## App 1.4.0+7 · Engine 1.15.0 · API 0.16.0 — 2026-12-05 (Phase 15B2, 3D library completion)
 

@@ -61,8 +61,8 @@ PROJECT = {
 
 
 def test_engine_version():
-    assert ENGINE_VERSION == "1.15.0"
-    assert project_status(project=PROJECT, today=TODAY).engine_version == "1.15.0"
+    assert ENGINE_VERSION == "1.16.0"
+    assert project_status(project=PROJECT, today=TODAY).engine_version == "1.16.0"
 
 
 def test_status_hand_computed():

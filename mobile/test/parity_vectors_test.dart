@@ -21,6 +21,9 @@ import "package:electro_engineer/core/calc/cable_sizing.dart";
 import "package:electro_engineer/core/calc/drawing.dart";
 import "package:electro_engineer/core/calc/calc_result.dart";
 import "package:electro_engineer/core/calc/lighting.dart";
+import "package:electro_engineer/core/calc/lighting_advisor.dart";
+import "package:electro_engineer/core/lighting/luminaire_models.dart";
+import "package:electro_engineer/core/lighting/luminaire_seed.dart";
 import "package:electro_engineer/core/calc/load_schedule.dart";
 import "package:electro_engineer/core/calc/models3d.dart";
 import "package:electro_engineer/core/calc/panel_design.dart";
@@ -320,6 +323,136 @@ CalcResult _model3dCollisions(Map<String, dynamic> i) =>
 CalcResult _verification(Map<String, dynamic> i) =>
     verificationStatus(module: _s(i, "module"));
 
+// ---------------------------------------------------------------------------
+// Phase 16 — room geometry + lighting advisor
+// ---------------------------------------------------------------------------
+
+double _pointCoord(dynamic v, String field) {
+  if (v == null) {
+    throw CalcValidationException(field, "err_required", "$field is required");
+  }
+  if (v is! num) {
+    throw CalcValidationException(
+        field, "err_number", "$field must be a finite number");
+  }
+  return v.toDouble();
+}
+
+List<(double, double)>? _points(Map<String, dynamic> i) {
+  final raw = i["points"];
+  if (raw == null) return null;
+  if (raw is! List) {
+    throw const CalcValidationException(
+        "points", "err_validation", "a room polygon needs at least 3 points");
+  }
+  final pts = <(double, double)>[];
+  for (var idx = 0; idx < raw.length; idx++) {
+    final entry = raw[idx];
+    final dynamic x, y;
+    if (entry is Map) {
+      x = entry["x_m"] ?? entry["x"];
+      y = entry["y_m"] ?? entry["y"];
+    } else if (entry is List && entry.length >= 2) {
+      x = entry[0];
+      y = entry[1];
+    } else {
+      throw CalcValidationException(
+          "points[$idx]", "err_validation", "must be [x, y]");
+    }
+    pts.add((
+      _pointCoord(x, "points[$idx].x_m"),
+      _pointCoord(y, "points[$idx].y_m"),
+    ));
+  }
+  return pts;
+}
+
+Luminaire _seedLuminaire(String id) {
+  if (id.trim().isEmpty) {
+    throw const CalcValidationException(
+        "luminaire_id", "err_required", "luminaire_id is required");
+  }
+  final lum = seedLuminaireById[id];
+  if (lum == null) {
+    throw CalcValidationException(
+        "luminaire_id", "err_validation", "unknown luminaire $id");
+  }
+  return lum;
+}
+
+Luminaire _resolveLuminaire(Map<String, dynamic> i) {
+  final hasDict = i["luminaire"] != null;
+  final hasId = i["luminaire_id"] != null;
+  if (hasDict && hasId) {
+    throw const CalcValidationException("luminaire", "err_validation",
+        "give either luminaire or luminaire_id, not both");
+  }
+  if (hasDict) {
+    return Luminaire.fromJson(
+        Map<String, dynamic>.from(i["luminaire"] as Map));
+  }
+  if (hasId) return _seedLuminaire(i["luminaire_id"] as String);
+  throw const CalcValidationException("luminaire_id", "err_validation",
+      "is required (or pass an inline luminaire object)");
+}
+
+List<Luminaire> _alternatives(Map<String, dynamic> i) {
+  final raw = i["alternatives"];
+  if (raw == null) return const [];
+  if (raw is! List) {
+    throw const CalcValidationException(
+        "alternatives", "err_validation", "must be a list of luminaires");
+  }
+  final out = <Luminaire>[];
+  for (final entry in raw) {
+    if (entry is String) {
+      out.add(_seedLuminaire(entry));
+    } else if (entry is Map) {
+      final map = Map<String, dynamic>.from(entry);
+      if (map.length == 1 && map.containsKey("id")) {
+        out.add(_seedLuminaire(map["id"] as String));
+      } else {
+        out.add(Luminaire.fromJson(map));
+      }
+    } else {
+      throw const CalcValidationException(
+          "alternatives", "err_validation", "must be a list of luminaires");
+    }
+  }
+  return out;
+}
+
+CalcResult _roomGeometry(Map<String, dynamic> i) => roomGeometryCalc(
+      points: _points(i) ?? const [],
+      ceilingHeightM: _d(i, "ceiling_height_m") ?? double.nan,
+      workingPlaneHeightM: _d(i, "working_plane_height_m") ?? 0.8,
+    );
+
+CalcResult _lightingAdvisor(Map<String, dynamic> i) => lightingAdvisorCalc(
+      lengthM: _d(i, "length_m"),
+      widthM: _d(i, "width_m"),
+      points: _points(i),
+      ceilingHeightM: _d(i, "ceiling_height_m") ?? double.nan,
+      workingPlaneHeightM: _d(i, "working_plane_height_m") ?? 0.8,
+      luminaire: _resolveLuminaire(i),
+      alternatives: _alternatives(i),
+      spaceType: _s(i, "space_type"),
+      targetLux: _d(i, "target_lux"),
+      u0Target: _d(i, "u0_target"),
+      ugrLimit: _d(i, "ugr_limit"),
+      raMin: _d(i, "ra_min"),
+      rows: _i(i, "rows"),
+      cols: _i(i, "cols"),
+      maintenanceFactor: _d(i, "maintenance_factor") ?? 0.8,
+      reflectanceSet: _s(i, "reflectance_set") ?? "70/50/20",
+      rhoCeiling: _d(i, "rho_ceiling"),
+      rhoWall: _d(i, "rho_wall"),
+      rhoFloor: _d(i, "rho_floor"),
+      operatingHours: _d(i, "operating_hours") ?? 2500,
+      occupancyFactor: _d(i, "occupancy_factor") ?? 1.0,
+      daylightFactor: _d(i, "daylight_factor") ?? 1.0,
+    );
+
 final Map<String, CalcResult Function(Map<String, dynamic>)> _adapters = {
   "voltage_drop": _voltageDrop,
   "size_cable": _sizeCable,
@@ -336,6 +469,8 @@ final Map<String, CalcResult Function(Map<String, dynamic>)> _adapters = {
   "model3d_geometry": _model3d,
   "model3d_collisions": _model3dCollisions,
   "verification_status": _verification,
+  "room_geometry": _roomGeometry,
+  "lighting_advisor": _lightingAdvisor,
 };
 
 /// Python expected key -> Dart value key (identity unless listed).
@@ -376,6 +511,40 @@ const Map<String, Map<String, String>> _keyMap = {
 const Map<String, Map<String, double>> _scaleMap = {
   "load_schedule": {"connected_kw": 0.001}, // Dart connected_w
 };
+
+void _expectDetailList(
+    CalcResult result, String key, List<dynamic> exp, double relTol, String id) {
+  final actual = result.details[key];
+  expect(actual, isA<List<dynamic>>(), reason: "$id: $key missing in details");
+  final actualList = actual as List<dynamic>;
+  expect(actualList.length, exp.length, reason: "$id: $key length");
+  for (var i = 0; i < exp.length; i++) {
+    final e = exp[i];
+    final a = actualList[i];
+    if (e is Map) {
+      expect(a, isA<Map<dynamic, dynamic>>(), reason: "$id: $key[$i]");
+      final aMap = a as Map<dynamic, dynamic>;
+      for (final entry in e.entries) {
+        final ev = entry.value;
+        final av = aMap[entry.key];
+        if (ev == null) {
+          expect(av == null || av == 0, isTrue,
+              reason: "$id: $key[$i].${entry.key} expected null, got $av");
+        } else if (ev is num) {
+          expect(av, isA<num>(), reason: "$id: $key[$i].${entry.key}");
+          final tol = relTol * ev.abs() + 1e-9;
+          expect(((av as num).toDouble() - ev.toDouble()).abs(),
+              lessThanOrEqualTo(tol),
+              reason: "$id: $key[$i].${entry.key} dart=$av py=$ev");
+        } else {
+          expect(av, ev, reason: "$id: $key[$i].${entry.key}");
+        }
+      }
+    } else {
+      expect(a, e, reason: "$id: $key[$i]");
+    }
+  }
+}
 
 void main() {
   final file = File("../calculation_engine/reference_vectors.json");
@@ -434,6 +603,17 @@ void main() {
           if (exp is bool) {
             expect(result.values[dartKey], exp ? 1 : 0,
                 reason: "${c["id"]}: $key");
+            continue;
+          }
+          if (exp is String) {
+            // Structured payloads (e.g. advisor verdict) live in details.
+            expect(result.details[key], exp, reason: "${c["id"]}: $key");
+            continue;
+          }
+          if (exp is List) {
+            // Structured lists (findings, suggestions, walls) live in
+            // details; numeric leaves use the same relative tolerance.
+            _expectDetailList(result, key, exp, relTol, c["id"] as String);
             continue;
           }
           final scale = _scaleMap[calc]?[key] ?? 1.0;

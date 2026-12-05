@@ -13,8 +13,13 @@ IES LM-63 parsing
     ``lumens_per_lamp = -1`` is absolute photometry (candela values
     are absolute cd); otherwise values are relative photometry in
     cd per 1000 lamp lumens and are scaled by
-    multiplier * ballast * lamp_lumens / 1000. Luminaire flux is the
-    integrated flux of the resulting distribution.
+    multiplier * ballast * lamp_lumens / 1000. One manufacturer
+    variant is detected (Phase 16): LM-63-2002 LED files that store
+    absolute candela with a positive lumens field — recognised
+    because relative cd/klm data cannot integrate above 1000 lm
+    per 1000 lamp lumens (LORL <= 100%), while their unscaled flux
+    is the luminaire lumens. Luminaire flux is the integrated flux
+    of the resulting distribution.
 
 EULUMDAT (.ldt) parsing
     Symmetry indicator (0 none, 1 axial, 2 C0-C180 plane,
@@ -200,14 +205,12 @@ def parse_ies(text: str, *, source_file: str = "") -> dict[str, Any]:
     unit_scale = 0.3048 if units_type == 1 else 1.0  # 1 = feet, 2 = metres
     absolute = lumens_per_lamp < 0
     lamp_lumens = 0.0 if absolute else n_lamps * lumens_per_lamp
-    scale = multiplier * ballast_factor * tilt_factor
-    if not absolute:
-        scale *= lamp_lumens / 1000.0
+    base_scale = multiplier * ballast_factor * tilt_factor
 
     candela: list[list[float]] = []
     for h in range(n_horizontal):
         row = candela_flat[h * n_vertical : (h + 1) * n_vertical]
-        candela.append([v * scale for v in row])
+        candela.append([v * base_scale for v in row])
 
     if n_horizontal == 1:
         symmetry = "axial"
@@ -217,6 +220,30 @@ def parse_ies(text: str, *, source_file: str = "") -> dict[str, Any]:
         symmetry = "half"
     else:
         symmetry = "full"
+
+    # Relative vs absolute candela (Phase 16, real Signify files):
+    # relative photometry stores cd/klm, whose integrated flux cannot
+    # exceed 1000 lm per 1000 lamp lumens (LORL <= 100%). Several
+    # manufacturers (Signify LM-63-2002 LED files) store absolute
+    # candela while still carrying a positive lumens-per-lamp field;
+    # their unscaled integrated flux is the luminaire lumens
+    # (> 1000 lm here). Detect that case and keep the absolute
+    # candela; otherwise apply the relative lamp-lumens scaling.
+    ies_scaling = "absolute" if absolute else "relative"
+    if not absolute:
+        probe = {
+            "symmetry": symmetry,
+            "vertical_angles_deg": gammas,
+            "horizontal_angles_deg": phis,
+            "candela_cd": candela,
+        }
+        _pd, _pu, flux_base = photometry_flux(probe)
+        if flux_base > 1000.0 * (1.0 + _EPS):
+            absolute = True
+            ies_scaling = "absolute_detected"
+        else:
+            rel_scale = lamp_lumens / 1000.0
+            candela = [[v * rel_scale for v in row] for row in candela]
 
     name = keywords.get("LUMINAIRE") or keywords.get("LAMP") or "Imported luminaire"
     photometry: dict[str, Any] = {
@@ -233,6 +260,7 @@ def parse_ies(text: str, *, source_file: str = "") -> dict[str, Any]:
         "cct_k": 0.0,
         "cri": 0.0,
         "absolute_photometry": absolute,
+        "ies_scaling": ies_scaling,
         "candela_multiplier": multiplier,
         "ballast_factor": ballast_factor,
         "tilt_factor": tilt_factor,
@@ -479,7 +507,7 @@ def import_photometry(
         },
         steps=steps,
         assumptions=[
-            "IES: relative photometry scaled by multiplier x ballast x lamp lumens/1000; absolute photometry (lumens = -1) taken as absolute candela; TILT=INCLUDE factor applied at 0 deg tilt.",
+            "IES: relative photometry scaled by multiplier x ballast x lamp lumens/1000; absolute photometry (lumens = -1, or detected when unscaled flux exceeds 1000 lm per 1000 lamp lumens) taken as absolute candela; TILT=INCLUDE factor applied at 0 deg tilt.",
             "LDT: candela in cd/klm scaled by conversion factor x lamp flux/1000; symmetry per EULUMDAT indicator.",
             "Flux integration: trapezoidal 2*pi*Iavg(gamma)*sin(gamma) over stored gamma nodes with phi-averaged intensity.",
         ],

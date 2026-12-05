@@ -13,7 +13,7 @@ client = TestClient(app)
 
 def test_health_engine_version():
     body = client.get("/health").json()
-    assert body["engine_version"] == "1.15.0"
+    assert body["engine_version"] == "1.16.0"
 
 
 def test_suggest_layout_endpoint():
@@ -164,7 +164,7 @@ def test_cad_transform_endpoint_and_dispatch():
             "calculator": calculator, "inputs": inputs})
         assert r.status_code == 200, calculator
         assert r.json()["values"][key] == expected, calculator
-        assert r.json()["engine_version"] == "1.15.0"
+        assert r.json()["engine_version"] == "1.16.0"
 
 
 def test_cad_export_import_round_trip_endpoints():

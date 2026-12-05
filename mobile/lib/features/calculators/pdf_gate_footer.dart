@@ -30,6 +30,7 @@ pw.Widget pdfGateFooter(
         textDirection: dir,
         style: pw.TextStyle(
           font: gate.gateOpen ? font : fontBold,
+          fontFallback: [pw.Font.helvetica(), pw.Font.helveticaBold()],
           fontSize: 8,
         ),
       ),
@@ -51,6 +52,10 @@ pw.Widget pdfGateStatusLine(
   return pw.Text(
     "$label$suffix",
     textDirection: dir,
-    style: pw.TextStyle(font: fontBold, fontSize: 10),
+    style: pw.TextStyle(
+      font: fontBold,
+      fontFallback: [pw.Font.helveticaBold()],
+      fontSize: 10,
+    ),
   );
 }

@@ -35,6 +35,7 @@ from calculation_engine import (
     emergency_lighting_check,
     earth_fault_loop,
     fault_level,
+    lighting_advisor,
     lighting_layout,
     lighting_point_grid,
     load_schedule,
@@ -77,6 +78,7 @@ from calculation_engine import (
     daylight_calculation,
     lighting_isolux,
     drawing_dxf_import,
+    room_geometry,
 )
 
 CALCULATORS = {
@@ -86,6 +88,8 @@ CALCULATORS = {
     "lumen_method": lumen_method,
     "lighting_point_grid": lighting_point_grid,
     "lighting_layout": lighting_layout,
+    "lighting_advisor": lighting_advisor,
+    "room_geometry": room_geometry,
     "emergency_lighting": emergency_lighting_check,
     "fault_level": fault_level,
     "panel_design": design_panel,

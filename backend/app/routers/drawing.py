@@ -10,6 +10,8 @@ HTTP 422.
 
 from __future__ import annotations
 
+import base64
+import binascii
 from typing import Any
 
 from fastapi import APIRouter, HTTPException
@@ -17,6 +19,7 @@ from fastapi.responses import PlainTextResponse
 
 from calculation_engine import (
     ValidationError,
+    convert_dwg_to_dxf,
     drawing_close_walls,
     drawing_dimension_value,
     drawing_dxf_import,
@@ -28,6 +31,7 @@ from calculation_engine import (
     drawing_suggest_layout,
     drawing_transform,
     drawing_validate_plan,
+    dwg_version,
     model3d_catalog,
     model3d_collisions,
     model3d_geometry,
@@ -35,7 +39,7 @@ from calculation_engine import (
     plan_to_svg,
 )
 
-from ..schemas import DrawingRequest
+from ..schemas import DrawingRequest, DwgConvertRequest
 
 router = APIRouter(prefix="/drawing", tags=["drawing"])
 
@@ -129,6 +133,37 @@ def models3d_collisions_endpoint(payload: DrawingRequest) -> dict[str, Any]:
 def drawing_import_dxf(payload: DrawingRequest) -> dict[str, Any]:
     """Import DXF linework as tracing background + detected rooms."""
     return _run(drawing_dxf_import, payload.inputs)
+
+
+@router.post("/dwg/convert")
+def drawing_dwg_convert(payload: DwgConvertRequest) -> dict[str, Any]:
+    """Convert an uploaded DWG file to DXF text (Phase 16).
+
+    Conversion utility, not a calculator: the returned ``dxf_text``
+    feeds ``/drawing/import-dxf``. Engine validation errors (not a
+    DWG file, too large, converter unavailable, conversion failed)
+    surface as HTTP 422 with the engine ``code``.
+    """
+    try:
+        data = base64.b64decode(payload.data_base64, validate=True)
+    except (binascii.Error, ValueError) as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={"field": "data_base64",
+                    "message": "must be valid base64-encoded DWG data",
+                    "code": "dwg_invalid_base64"}) from exc
+    try:
+        dxf_text = convert_dwg_to_dxf(data)
+    except ValidationError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={"field": exc.field, "message": exc.message,
+                    "code": exc.code}) from exc
+    return {
+        "dxf_text": dxf_text,
+        "dwg_version": dwg_version(data),
+        "filename": payload.filename,
+    }
 
 
 @router.post("/export")

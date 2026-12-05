@@ -12,6 +12,7 @@ import "../../../core/l10n/app_strings.dart";
 import "../../../core/lighting/luminaire_models.dart";
 import "../../../core/lighting/luminaire_repository.dart";
 import "../../../core/lighting/luminaire_seed.dart";
+import "advisor_panel.dart";
 import "cad_tools.dart";
 
 // ---------------------------------------------------------------------------
@@ -168,6 +169,149 @@ class CadObjectTree extends StatelessWidget {
               selObject(o.id),
               Icons.chair_outlined,
               "${o.id} · ${o.label ?? (s.t("app_title").contains("المهندس") ? (model3dDefById(o.modelId)?.nameAr ?? o.modelId) : (model3dDefById(o.modelId)?.nameEn ?? o.modelId))}"),
+      ],
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Rooms list (Phase 16): every room with area, room index K, target
+// lux and the advisor status chip for the selected luminaire.
+// ---------------------------------------------------------------------------
+
+class CadRoomsPanel extends StatefulWidget {
+  final AppStrings strings;
+  final CadState state;
+  final Set<String> selection;
+
+  /// Currently selected luminaire for the advisor status chips.
+  final Luminaire? luminaire;
+  final List<Luminaire> luminaires;
+  final void Function(String roomId) onSelectRoom;
+
+  const CadRoomsPanel({
+    super.key,
+    required this.strings,
+    required this.state,
+    required this.selection,
+    required this.luminaire,
+    required this.luminaires,
+    required this.onSelectRoom,
+  });
+
+  @override
+  State<CadRoomsPanel> createState() => _CadRoomsPanelState();
+}
+
+class _CadRoomsPanelState extends State<CadRoomsPanel> {
+  // Advisor results cached by room+device signature so hover
+  // rebuilds do not re-run the advisor for every room.
+  final Map<String, CalcResult?> _cache = {};
+
+  String _signature(PlanRoom room, Luminaire lum) {
+    final devs = widget.state.plan.devices
+        .where((d) => d.roomId == room.id && d.kind == "luminaire")
+        .map((d) =>
+            "${d.id}:${d.x},${d.y}:${d.luminaire?.id ?? d.luminaireId ?? ""}")
+        .toList()
+      ..sort();
+    final shape = room.polygon == null
+        ? "${room.lengthM}x${room.widthM}"
+        : room.polygon!.map((p) => "${p.$1},${p.$2}").join(";");
+    return [
+      room.id,
+      shape,
+      room.ceilingHeightM,
+      room.workingPlaneHeightM,
+      room.useType,
+      room.targetLux,
+      room.u0Target,
+      lum.id,
+      devs.join("|"),
+    ].join("#");
+  }
+
+  CalcResult? _advisorFor(PlanRoom room) {
+    final lum = widget.luminaire;
+    if (lum == null) return null;
+    final sig = _signature(room, lum);
+    if (_cache.containsKey(sig)) return _cache[sig];
+    CalcResult? result;
+    try {
+      result = runRoomAdvisor(
+        room: room,
+        luminaire: lum,
+        allLuminaires: widget.luminaires,
+        devices: widget.state.plan.devices,
+      );
+    } on CalcValidationException {
+      result = null;
+    }
+    if (_cache.length > 64) _cache.clear();
+    _cache[sig] = result;
+    return result;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.strings;
+    final theme = Theme.of(context);
+    final rooms = widget.state.plan.rooms;
+    return Column(
+      key: const Key("cad_rooms_panel"),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(10, 8, 10, 4),
+          child: Text(s.t("cad_rooms_title"),
+              style: theme.textTheme.titleSmall),
+        ),
+        if (rooms.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Text(s.t("cad_rooms_empty"),
+                style: theme.textTheme.bodySmall),
+          ),
+        for (final room in rooms)
+          () {
+            final advisor = _advisorFor(room);
+            final verdict =
+                advisor == null ? null : advisorVerdictOf(advisor);
+            final k = advisor?.values["room_index_k"];
+            return ListTile(
+              key: Key("cad_room_tile_${room.id}"),
+              dense: true,
+              visualDensity: VisualDensity.compact,
+              selected: widget.selection.contains(selRoom(room.id)),
+              leading: const Icon(Icons.meeting_room_outlined, size: 18),
+              title: Text(room.name, style: theme.textTheme.bodySmall),
+              subtitle: Text(
+                "${s.t("cad_rooms_area")} ${room.areaM2.toStringAsFixed(1)} m²"
+                "${k == null ? "" : " · ${s.t("cad_rooms_k")} ${k.toStringAsFixed(2)}"}"
+                "${room.targetLux == null ? "" : " · ${s.t("cad_rooms_target")} ${room.targetLux!.toStringAsFixed(0)} lx"}",
+                style: theme.textTheme.bodySmall,
+                textDirection: TextDirection.ltr,
+              ),
+              trailing: verdict == null
+                  ? null
+                  : Chip(
+                      key: Key("cad_room_status_${room.id}"),
+                      label: Text(
+                        s.t("advisor_verdict_$verdict") ==
+                                "advisor_verdict_$verdict"
+                            ? verdict.toUpperCase()
+                            : s.t("advisor_verdict_$verdict"),
+                        style: TextStyle(
+                            fontSize: 10,
+                            color: advisorVerdictColor(verdict),
+                            fontWeight: FontWeight.bold),
+                      ),
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                    ),
+              onTap: () => widget.onSelectRoom(room.id),
+            );
+          }(),
       ],
     );
   }

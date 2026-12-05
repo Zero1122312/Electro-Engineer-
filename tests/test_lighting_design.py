@@ -95,7 +95,11 @@ def test_seed_tables_normalised_to_1000_lm():
     from calculation_engine import SEED_LUMINAIRES
 
     assert len(SEED_LUMINAIRES) >= 12
-    for lum in SEED_LUMINAIRES.values():
+    # Generic typical seeds only; Philips manufacturer/analytic
+    # entries are validated in tests/test_philips_catalog.py.
+    generic = [l for l in SEED_LUMINAIRES.values() if l.brand == "generic"]
+    assert len(generic) == 13
+    for lum in generic:
         down, up, total = lum.flux_fractions()
         assert total == pytest.approx(1000, abs=15), lum.id
         assert down == pytest.approx(1.0, abs=1e-9), lum.id
@@ -499,7 +503,7 @@ def test_result_serialisation_round_trip():
     )
     doc = result.to_dict()
     assert doc["calculator"] == "lighting_point_grid"
-    assert doc["engine_version"] == "1.15.0"
+    assert doc["engine_version"] == "1.16.0"
     assert len(doc["values"]["grid_lux"]) == 2
     assert len(doc["values"]["grid_lux"][0]) == 4
     assert doc["inputs"]["luminaire"]["id"] == "custom-test"

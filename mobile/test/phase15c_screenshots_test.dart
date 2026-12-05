@@ -7,7 +7,6 @@ import "dart:io";
 import "dart:typed_data";
 import "dart:ui" as ui;
 
-import "package:flutter/material.dart" as fm;
 import "package:flutter/rendering.dart";
 import "package:flutter/services.dart" show FontLoader, rootBundle;
 import "package:material_ui/material_ui.dart";
@@ -115,7 +114,7 @@ void main() {
       (tester) async {
     await _pump(tester, const VerificationScreen(), "ar");
     expect(find.text("بوابة الإصدار"), findsOneWidget);
-    expect(find.text("نسخة تجريبية — بنود اعتماد مانعة مفتوحة"), findsOneWidget);
+    expect(find.text("نسخة تجريبية - بنود اعتماد مانعة مفتوحة"), findsOneWidget);
     await _capture(tester, "01-verification-release-gate-ar.png");
   });
 
@@ -123,7 +122,7 @@ void main() {
       (tester) async {
     await _pump(tester, const VerificationScreen(), "en");
     expect(find.text("Release gate"), findsOneWidget);
-    expect(find.text("Preliminary — blocking verification items open"),
+    expect(find.text("Preliminary - blocking verification items open"),
         findsOneWidget);
     await _capture(tester, "02-verification-release-gate-en.png");
   });

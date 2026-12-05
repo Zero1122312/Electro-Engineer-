@@ -55,6 +55,13 @@ from .drawing import (
     plan_to_svg,
     snap_to_grid,
 )
+from .dwg import (
+    DWG_RELEASES,
+    MAX_DWG_BYTES,
+    convert_dwg_to_dxf,
+    dwg_converter_available,
+    dwg_version,
+)
 from .fire_elv import (
     access_control_budget,
     cctv_budget,
@@ -65,6 +72,7 @@ from .fire_elv import (
     structured_cabling,
 )
 from .lighting import lumen_method
+from .lighting_advisor import lighting_advisor, room_geometry
 from .lighting_design import (
     SPACE_TYPES,
     emergency_lighting_check,
@@ -120,6 +128,11 @@ from .photometry import (
     ugr_calculation,
     wall_illuminance_direct,
 )
+from .philips_seed import PHILIPS_LUMINAIRES
+
+# Phase 16: Philips (Signify) catalog entries join the seed database
+# (generic typical entries stay first for stable picker order).
+SEED_LUMINAIRES.update({lum.id: lum for lum in PHILIPS_LUMINAIRES})
 from .project_manager import (
     HEALTH_CODES,
     PM_DISCLAIMER,
@@ -185,12 +198,15 @@ __all__ = [
     "lumen_method",
     "lighting_point_grid",
     "lighting_layout",
+    "lighting_advisor",
+    "room_geometry",
     "emergency_lighting_check",
     "photometric_uf",
     "point_illuminance_direct",
     "SPACE_TYPES",
     "Luminaire",
     "SEED_LUMINAIRES",
+    "PHILIPS_LUMINAIRES",
     "get_seed_luminaire",
     "resolve_luminaire",
     "insulation_resistance_test",
@@ -222,6 +238,11 @@ __all__ = [
     "drawing_room_walls",
     "drawing_layer_objects",
     "drawing_transform",
+    "dwg_version",
+    "convert_dwg_to_dxf",
+    "dwg_converter_available",
+    "DWG_RELEASES",
+    "MAX_DWG_BYTES",
     "model3d_geometry",
     "model3d_catalog",
     "model3d_collisions",

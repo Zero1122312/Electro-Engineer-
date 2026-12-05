@@ -15,7 +15,7 @@ client = TestClient(app)
 
 def test_health_versions():
     body = client.get("/health").json()
-    assert body["engine_version"] == "1.15.0"
+    assert body["engine_version"] == "1.16.0"
     assert body["codes_dataset_version"] == "phase13-seed-1"
 
 

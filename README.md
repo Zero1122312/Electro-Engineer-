@@ -13,7 +13,7 @@ electro-engineer/
 ├── calculation_engine/    Python engine (zero runtime deps) + reference_vectors.json
 ├── knowledge_core/        Codes Library seed dataset + search (Phase 2)
 ├── backend/               FastAPI backend: standards, projects, calculations, lighting, panels, power, fire/ELV (Phases 2-6)
-├── tests/                 pytest suite (793 tests)
+├── tests/                 pytest suite (860 tests)
 ├── mobile/                Flutter app (Riverpod, ar/en, dark/light, calculators, PDF export)
 ├── .github/workflows/     CI: Python tests + Flutter analyze/test/APK build
 └── PHASE1_REPORT.md       Phase reports: PHASE1-6_REPORT.md (+ PHASE2-6_NOTES.md)
@@ -30,13 +30,13 @@ electro-engineer/
 - PDF export of any calculation result (Arabic font bundled: Noto Sans Arabic, OFL).
 - Projects and AI tabs are honest placeholders in Phase 1 (data model in Phase 2; AI Engineer in Phase 6).
 
-## Current versions and test state (2026-12-05, Phase 15B2)
+## Current versions and test state (2026-12-05, Phase 16)
 
-- App **1.4.0+7** · Engine **1.15.0** · API **0.16.0** — the single
+- App **1.5.0+8** · Engine **1.16.0** · API **0.17.0** — the single
   version ledger is `CHANGELOG.md`.
-- Python: **793 passed** (pytest, incl. backend API tests).
-- Dart: **557 passed**, `flutter analyze` 0 errors / 0 warnings
-  (141 pre-existing info lints).
+- Python: **860 passed, 2 skipped** (pytest, incl. backend API tests; skips are DWG-converter-dependent).
+- Dart: **604 passed**, `flutter analyze` 0 errors / 0 warnings
+  (144 pre-existing info lints).
 - Sign-off gate: 61 rows, 8 signed (Elsewedy 39–46), 10
   release-blocking open; review-by targets in
   `docs/SIGNOFF_DASHBOARD.md`.
@@ -50,7 +50,7 @@ electro-engineer/
 cd electro-engineer
 python3 -m venv .venv && .venv/bin/pip install pytest pytest-cov fastapi httpx pydantic
 .venv/bin/python tools/check_seed_parity.py
-.venv/bin/python -m pytest tests -q     # 793 passed
+.venv/bin/python -m pytest tests -q     # 860 passed
 ```
 
 The Flutter app ships a generated copy of the Codes Library seed
@@ -136,5 +136,9 @@ The Dart calculators mirror the Python engine formula-for-formula. Both are lock
 - **Phase 15A — Build hardening (2026-12-05):** response to an external code review (Claude): Noto Sans Arabic fonts vendored in-repo with the OFL license file (no CI download from a moving branch), seed-parity check script + CI gate, review-by target dates for all blocking/high sign-off rows with a generated dashboard (`tools/generate_signoff_dashboard.py`), per-result verification badges on cable/lighting result headers, truth-passed test counts/versions, and a CI v2 workflow ready to paste (`docs/CI_WORKFLOW_V2.md`). See `PHASE15A_REPORT.md` and `CLAUDE_REVIEW_RESPONSE.md`.
 
 - **Phase 15B1 — Parametric 3D library core (2026-12-05):** code-drawn model engine (boxes/cylinders/prisms from metre parameters; footprint + mesh from the same parameters) with five models (desk, office chair, double bed, surface panel, AC indoor unit), `placed_objects` plan schema v2 (backward-compatible), Drawing Studio placement (catalog sheet, ghost, R-key rotate, inspector dimension editing), realistic-3D mesh rendering at true dimensions, and the layout-only photometrics caveat (furniture never changes lux calculations). See `PHASE15B1_REPORT.md`. 15B2 adds the full catalog incl. kitchen/bathroom, collisions and wall snap; 15B3 adds DXF BLOCK/INSERT and BOQ links.
+
+- **Phase 15B2 — 3D library completion (2026-12-05):** 25 parametric models (kitchen and bathroom included), collision findings, cable-tray runs, wall/flush snap placement, socket mounting-height presets, luminaire bodies + device plates in 3D, false-colour furniture toggle, PDF furniture export. See `PHASE15B2_REPORT.md`.
+- **Phase 15C — Engineering reliability (2026-12-05):** Python/Dart warning-code parity hardening, independent photometry reference tests, preliminary release gate in exports, save/reopen round-trip, completed earth-fault-loop Zs. See `PHASE15C_REPORT.md`.
+- **Phase 16 — Lighting Studio Pro (2026-12-05):** CAD room tracing on DXF backgrounds with snap, computed area/perimeter/room index and EN 12464-1 space types; two-point scale calibration; DWG detection with LibreDWG backend conversion; an 18-model Philips (Signify) catalog with published specs, sources and 15 manufacturer IES files; and an automatic lighting advisor (PASS / NEED MORE / OVERLIT / UNIFORMITY / GLARE / RA / EFFICACY) whose every suggestion is engine-verified and one-tap applicable, plus a per-room lighting report PDF. See `PHASE16_REPORT.md`.
 
 Licensed-table verification remains gated on reviewer sign-off (`docs/TABLE_VERIFICATION.md`).

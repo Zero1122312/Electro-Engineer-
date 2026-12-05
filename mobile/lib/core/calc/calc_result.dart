@@ -77,7 +77,7 @@ class CalcValidationException implements Exception {
   String toString() => "CalcValidationException($field): $message";
 }
 
-const String engineVersion = "1.15.0";
+const String engineVersion = "1.16.0";
 
 const Map<String, String> warningTextsEn = {
   "warn_low_pf": "Low power factor (< 0.8) — consider power-factor correction.",
@@ -359,4 +359,17 @@ const Map<String, String> warningTextsEn = {
       "No closed rooms detected (closed polylines or A-ROOM rectangles); trace rooms manually over the background layer.",
   "warn_dxf_no_units":
       "DXF header carries no \$INSUNITS — file units assumed to be metres; calibrate with two known points if dimensions look wrong.",
+  // Phase 16 — Lighting Studio Pro (advisor + room geometry)
+  "warn_advisor_need_more":
+      "Average illuminance is below the target — add luminaires (see the computed suggestion).",
+  "warn_advisor_uniformity":
+      "Uniformity U0 is below the required value — closer spacing or a wider distribution (see the computed suggestion).",
+  "warn_advisor_glare":
+      "UGR exceeds the limit — swap to a lower-luminance/shielded model (see the computed suggestion).",
+  "warn_advisor_ra":
+      "Luminaire colour rendering Ra is below the required value — swap model (see the computed suggestion).",
+  "warn_advisor_overlit":
+      "Average illuminance exceeds 1.3x the target — fewer units save energy (see the computed suggestion).",
+  "warn_photometry_published_specs":
+      "Photometry is an analytic distribution fitted to the manufacturer's published lumens and beam angle — import the manufacturer IES/LDT file for certified results.",
 };

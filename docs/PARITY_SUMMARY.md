@@ -41,6 +41,7 @@ field + error code. See `docs/PARITY.md` for the contract.
 | fire_loop | 1 | 0 | 0 |
 | generator_sizing | 4 | 3 | 1 |
 | insulation_test | 1 | 0 | 0 |
+| lighting_advisor | 5 | 5 | 0 |
 | lighting_daylight | 1 | 0 | 0 |
 | lighting_isolux | 1 | 0 | 0 |
 | lighting_layout | 1 | 0 | 0 |
@@ -60,6 +61,7 @@ field + error code. See `docs/PARITY.md` for the contract.
 | pm_project_status | 1 | 0 | 0 |
 | quantity_takeoff | 1 | 0 | 0 |
 | rcd_test | 1 | 0 | 0 |
+| room_geometry | 3 | 2 | 1 |
 | size_cable | 18 | 14 | 4 |
 | sld_generation | 1 | 0 | 0 |
 | sounder_coverage | 1 | 0 | 0 |
@@ -69,4 +71,4 @@ field + error code. See `docs/PARITY.md` for the contract.
 | ups_sizing | 1 | 1 | 0 |
 | verification_status | 2 | 0 | 0 |
 | voltage_drop | 10 | 7 | 3 |
-| **Total** | **155** | **71** | **24** |
+| **Total** | **163** | **78** | **25** |

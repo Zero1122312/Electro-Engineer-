@@ -5,6 +5,8 @@ import "../../core/l10n/app_strings.dart";
 import "../../core/lighting/luminaire_models.dart";
 import "../../core/lighting/luminaire_repository.dart";
 import "../../core/visuals/device_illustrations.dart";
+import "../drawing/cad/luminaire_catalog.dart"
+    show catalogBrandFilters, catalogBrandMatches, showLuminaireDetailSheet;
 import "luminaire_detail_screen.dart";
 import "luminaire_form_screen.dart";
 import "photometry_import_screen.dart";
@@ -28,6 +30,7 @@ class _LuminairePickerScreenState
     extends ConsumerState<LuminairePickerScreen> {
   String _query = "";
   String? _typeFilter;
+  String _brandFilter = "all";
 
   @override
   Widget build(BuildContext context) {
@@ -37,6 +40,7 @@ class _LuminairePickerScreenState
     final types = <String>{for (final l in all) l.luminaireType}.toList()
       ..sort();
     final filtered = all.where((l) {
+      if (!catalogBrandMatches(l, _brandFilter)) return false;
       if (_typeFilter != null && l.luminaireType != _typeFilter) {
         return false;
       }
@@ -99,6 +103,24 @@ class _LuminairePickerScreenState
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 12),
               children: [
+                for (final f in catalogBrandFilters) ...[
+                  ChoiceChip(
+                    key: Key("picker_brand_$f"),
+                    label: Text(s.t("cad_catalog_filter_$f")),
+                    selected: _brandFilter == f,
+                    onSelected: (_) => setState(() => _brandFilter = f),
+                  ),
+                  const SizedBox(width: 6),
+                ],
+              ],
+            ),
+          ),
+          SizedBox(
+            height: 44,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              children: [
                 ChoiceChip(
                   label: Text(s.t("codes_all")),
                   selected: _typeFilter == null,
@@ -151,6 +173,12 @@ class _LuminairePickerScreenState
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
+                        if (lum.brand == "philips" && !lum.custom)
+                          Chip(
+                            label: const Text("Philips",
+                                style: TextStyle(fontSize: 10)),
+                            visualDensity: VisualDensity.compact,
+                          ),
                         if (lum.photometry != null)
                           Chip(
                             label: Text(s.t("photometry_manufacturer_file"),
@@ -166,14 +194,28 @@ class _LuminairePickerScreenState
                         if (selected)
                           const Icon(Icons.check_circle, color: Colors.green),
                         IconButton(
+                          key: Key("picker_info_${lum.id}"),
                           icon: const Icon(Icons.info_outline),
-                          onPressed: () => Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) =>
-                                  LuminaireDetailScreen(luminaire: lum),
-                            ),
+                          tooltip: s.t("cad_catalog_info"),
+                          onPressed: () => showLuminaireDetailSheet(
+                            context,
+                            strings: s,
+                            luminaire: lum,
+                            onUse: (picked) =>
+                                Navigator.of(context).pop(picked),
                           ),
                         ),
+                        if (lum.custom)
+                          IconButton(
+                            key: Key("picker_edit_${lum.id}"),
+                            icon: const Icon(Icons.edit_outlined),
+                            onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) =>
+                                    LuminaireDetailScreen(luminaire: lum),
+                              ),
+                            ),
+                          ),
                       ],
                     ),
                     onTap: () => Navigator.of(context).pop(lum),

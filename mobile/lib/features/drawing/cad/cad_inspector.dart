@@ -5,7 +5,9 @@ library;
 
 import "package:material_ui/material_ui.dart";
 
+import "../../../core/calc/calc_result.dart";
 import "../../../core/calc/drawing.dart";
+import "../../../core/calc/lighting_advisor.dart";
 import "../../../core/calc/models3d.dart";
 import "../../../core/drawing/model3d_seed.dart";
 import "../../../core/l10n/app_strings.dart";
@@ -695,11 +697,58 @@ class CadInspector extends StatelessWidget {
               (v) => onRoomChanged(patched({"x": v}), wt)),
           _num(context, "cad_insp_y", s.t("cad_prop_y"), r.y,
               (v) => onRoomChanged(patched({"y": v}), wt)),
-        ] else
+        ] else ...[
           _readonly(context, s.t("cad_prop_length"),
               "${r.lengthM.toStringAsFixed(2)} × ${r.widthM.toStringAsFixed(2)} m"),
+          // Phase 16: traced-room geometry (area, perimeter, room
+          // index K and per-wall lengths from roomGeometryCalc).
+          ..._polygonGeometry(context, r),
+        ],
       ],
     );
+  }
+
+  List<Widget> _polygonGeometry(BuildContext context, PlanRoom r) {
+    final s = strings;
+    CalcResult geo;
+    try {
+      geo = roomGeometryCalc(
+        points: r.polygon!,
+        ceilingHeightM: r.ceilingHeightM,
+        workingPlaneHeightM: r.workingPlaneHeightM,
+      );
+    } on CalcValidationException catch (e) {
+      return [
+        _readonly(context, s.t("cad_insp_geometry"),
+            "${s.t("cad_trace_invalid")}: ${e.message}"),
+      ];
+    }
+    final walls = [
+      for (final e in (geo.details["walls"] as List? ?? const []))
+        Map<String, dynamic>.from(e as Map)
+    ];
+    return [
+      Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Text(s.t("cad_insp_geometry"),
+            key: const Key("cad_insp_geometry_title"),
+            style: Theme.of(context).textTheme.titleSmall),
+      ),
+      _readonly(context, s.t("cad_insp_area"),
+          "${geo.values["area_m2"]!.toStringAsFixed(2)} m²"),
+      _readonly(context, s.t("cad_insp_perimeter"),
+          "${geo.values["perimeter_m"]!.toStringAsFixed(2)} m"),
+      _readonly(context, s.t("cad_insp_room_index"),
+          geo.values["room_index_k"]!.toStringAsFixed(3)),
+      _readonly(context, s.t("cad_insp_wall_lengths"),
+          "${walls.length}"),
+      for (final w in walls)
+        _readonly(
+            context,
+            s.t("cad_insp_wall_n")
+                .replaceAll("{n}", "${(w["index"] as num).round()}"),
+            "${(w["length_m"] as num).toStringAsFixed(2)} m"),
+    ];
   }
 
   Widget _wall(BuildContext context, String id) {

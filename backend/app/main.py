@@ -86,7 +86,7 @@ from .store import LuminaireStore, ProjectStore  # noqa: E402
 
 app = FastAPI(
     title="Electro Engineer API",
-    version="0.16.0",
+    version="0.17.0",
     description=(
         "Knowledge Core backend: standards library (metadata + original "
         "summaries), projects, the shared calculation engine, the "

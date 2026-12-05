@@ -541,15 +541,14 @@ PhotometryData parseIes(String text, {String sourceFile = ""}) {
   final candelaFlat = take(nVertical * nHorizontal, "candela values");
 
   final unitScale = unitsType == 1 ? 0.3048 : 1.0;
-  final absolute = lumensPerLamp < 0;
+  var absolute = lumensPerLamp < 0;
   final lampLumens = absolute ? 0.0 : nLamps * lumensPerLamp;
-  var scale = multiplier * ballastFactor * tiltFactor;
-  if (!absolute) scale *= lampLumens / 1000.0;
-  final candela = [
+  final baseScale = multiplier * ballastFactor * tiltFactor;
+  var candela = [
     for (var h = 0; h < nHorizontal; h++)
       [
         for (var v = 0; v < nVertical; v++)
-          candelaFlat[h * nVertical + v] * scale
+          candelaFlat[h * nVertical + v] * baseScale
       ]
   ];
   final String symmetry;
@@ -561,6 +560,31 @@ PhotometryData parseIes(String text, {String sourceFile = ""}) {
     symmetry = "half";
   } else {
     symmetry = "full";
+  }
+  // Relative vs absolute candela (Phase 16, real Signify files):
+  // relative cd/klm data cannot integrate above 1000 lm per 1000
+  // lamp lumens (LORL <= 100%); LM-63-2002 LED files storing
+  // absolute candela with a positive lumens field integrate to the
+  // luminaire lumens instead. Mirror of the Python parser.
+  var iesScaling = absolute ? "absolute" : "relative";
+  if (!absolute) {
+    final probe = PhotometryData(
+      format: "ies",
+      symmetry: symmetry,
+      verticalAnglesDeg: gammas,
+      horizontalAnglesDeg: phis,
+      candelaCd: candela,
+    );
+    final fluxBase = photometryFlux(probe).$3;
+    if (fluxBase > 1000.0 * (1.0 + _eps)) {
+      absolute = true;
+      iesScaling = "absolute_detected";
+    } else {
+      final relScale = lampLumens / 1000.0;
+      candela = [
+        for (final row in candela) [for (final v in row) v * relScale]
+      ];
+    }
   }
   final name = keywords["LUMINAIRE"] ?? keywords["LAMP"] ?? "Imported luminaire";
   var data = PhotometryData(
@@ -581,6 +605,7 @@ PhotometryData parseIes(String text, {String sourceFile = ""}) {
     luminaireWidthM: width * unitScale,
     luminaireHeightM: height * unitScale,
     extras: {
+      "ies_scaling": iesScaling,
       "candela_multiplier": multiplier,
       "ballast_factor": ballastFactor,
       "tilt_factor": tiltFactor,
@@ -825,7 +850,7 @@ CalcResult calculatePhotometryImport({
       "Point-by-point calculations now use interpolated I(theta, phi) from this file; the photometric UF uses the file's zonal (down/up) flux split.",
     ],
     assumptions: const [
-      "IES: relative photometry scaled by multiplier x ballast x lamp lumens/1000; absolute photometry (lumens = -1) taken as absolute candela; TILT=INCLUDE factor applied at 0 deg tilt.",
+      "IES: relative photometry scaled by multiplier x ballast x lamp lumens/1000; absolute photometry (lumens = -1, or detected when unscaled flux exceeds 1000 lm per 1000 lamp lumens) taken as absolute candela; TILT=INCLUDE factor applied at 0 deg tilt.",
       "LDT: candela in cd/klm scaled by conversion factor x lamp flux/1000; symmetry per EULUMDAT indicator.",
       "Flux integration: trapezoidal 2*pi*Iavg(gamma)*sin(gamma) over stored gamma nodes with phi-averaged intensity.",
     ],

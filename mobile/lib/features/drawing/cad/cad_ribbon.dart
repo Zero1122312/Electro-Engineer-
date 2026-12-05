@@ -27,6 +27,10 @@ class CadRibbon extends StatelessWidget {
   final VoidCallback onRoute;
   final VoidCallback onSaveToProject;
   final VoidCallback onDxfImport;
+
+  /// Phase 16: two-point scale calibration mode toggle.
+  final VoidCallback onCalibrate;
+  final bool calibrating;
   final VoidCallback onAddRoom;
   final VoidCallback onAddPanel;
   final VoidCallback onAddCircuit;
@@ -62,6 +66,8 @@ class CadRibbon extends StatelessWidget {
     required this.onRoute,
     required this.onSaveToProject,
     required this.onDxfImport,
+    required this.onCalibrate,
+    this.calibrating = false,
     required this.onAddRoom,
     required this.onAddPanel,
     required this.onAddCircuit,
@@ -114,6 +120,9 @@ class CadRibbon extends StatelessWidget {
               _btn(context, Icons.file_upload_outlined, s.t("dxf_import"),
                   onDxfImport,
                   keyName: "drawing_dxf_import"),
+              _btn(context, Icons.straighten, s.t("cad_calibrate"),
+                  onCalibrate,
+                  keyName: "cad_calibrate", selected: calibrating),
               _btn(context, Icons.cable, s.t("drawing_add_circuit"),
                   onAddCircuit),
             ]),
@@ -122,6 +131,10 @@ class CadRibbon extends StatelessWidget {
                   context, CadTool.wall, Icons.fence, s.t("cad_tool_wall")),
               _toolBtn(context, CadTool.room, Icons.crop_square,
                   s.t("cad_tool_room")),
+              _btn(context, Icons.polyline_outlined,
+                  s.t("cad_tool_trace_room"), () => onTool(CadTool.traceRoom),
+                  keyName: "cad_tool_trace_room",
+                  selected: tool == CadTool.traceRoom),
               _btn(context, Icons.meeting_room, s.t("drawing_add_room"),
                   onAddRoom),
               _toolBtn(context, CadTool.door, Icons.door_front_door_outlined,

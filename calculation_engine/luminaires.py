@@ -301,9 +301,19 @@ class Luminaire:
             ``highbay`` / ``wall`` / ``pole``.
         shr_max: Maximum spacing-to-height ratio guidance for uniformity.
         verification_status: ``typical_photometry`` for seed data,
-            ``user_defined`` for custom entries.
+            ``user_defined`` for custom entries, ``published_specs``
+            for manufacturer models whose photometry is an analytic
+            distribution fitted to published lumens/beam angle, and
+            ``manufacturer_file`` when a real IES/LDT file is attached.
         custom: True for user-added luminaires.
         note_en / note_ar: Free-text notes (e.g. asymmetry caveat).
+        brand: Catalog brand id (``generic``, ``philips``, ...).
+        source_url: Published datasheet/product source for the specs
+            (required for manufacturer catalog entries).
+        beam_angle_deg: Published beam angle (0 = not published).
+        ip_rating: Published ingress-protection rating ("" unknown).
+        cct_options_k: Published CCT options (empty = single cct_k).
+        ugr_rating: Manufacturer UGR rating/limit (0 = not rated).
     """
 
     id: str
@@ -326,6 +336,12 @@ class Luminaire:
     note_en: str = ""
     note_ar: str = ""
     photometry: dict[str, Any] | None = None
+    brand: str = "generic"
+    source_url: str = ""
+    beam_angle_deg: float = 0.0
+    ip_rating: str = ""
+    cct_options_k: tuple[float, ...] = ()
+    ugr_rating: float = 0.0
 
     @property
     def efficacy_lm_per_w(self) -> float:
@@ -447,6 +463,12 @@ class Luminaire:
             "note_en": self.note_en,
             "note_ar": self.note_ar,
             "photometry": self.photometry,
+            "brand": self.brand,
+            "source_url": self.source_url,
+            "beam_angle_deg": self.beam_angle_deg,
+            "ip_rating": self.ip_rating,
+            "cct_options_k": list(self.cct_options_k),
+            "ugr_rating": self.ugr_rating,
         }
 
     @classmethod
@@ -468,6 +490,19 @@ class Luminaire:
         cct = require_range(f("cct_k"), data.get("cct_k", 4000), 1000, 12000)
         cri = require_range(f("cri"), data.get("cri", 80), 0, 100)
         shr_max = require_positive(f("shr_max"), data.get("shr_max", 1.5))
+        beam_angle = require_range(
+            f("beam_angle_deg"), data.get("beam_angle_deg", 0), 0, 360
+        )
+        ugr_rating = require_range(
+            f("ugr_rating"), data.get("ugr_rating", 0), 0, 40
+        )
+        raw_cct_options = data.get("cct_options_k") or []
+        if not isinstance(raw_cct_options, (list, tuple)):
+            raise ValidationError(f("cct_options_k"), "must be a list of CCT values")
+        cct_options = tuple(
+            require_range(f("cct_options_k[{i}]"), v, 1000, 12000)
+            for i, v in enumerate(raw_cct_options)
+        )
 
         distribution = data.get("distribution", "custom_table")
         raw_table = data.get("intensity_table")
@@ -512,6 +547,12 @@ class Luminaire:
             note_en=str(data.get("note_en", "")),
             note_ar=str(data.get("note_ar", "")),
             photometry=photometry,
+            brand=str(data.get("brand", "generic")),
+            source_url=str(data.get("source_url", "")),
+            beam_angle_deg=beam_angle,
+            ip_rating=str(data.get("ip_rating", "")),
+            cct_options_k=cct_options,
+            ugr_rating=ugr_rating,
         )
 
 
@@ -625,6 +666,14 @@ def _seed(
     shr_max: float = 1.5,
     note_en: str = "",
     note_ar: str = "",
+    brand: str = "generic",
+    source_url: str = "",
+    beam_angle_deg: float = 0.0,
+    ip_rating: str = "",
+    cct_options_k: tuple[float, ...] = (),
+    ugr_rating: float = 0.0,
+    verification_status: str = "typical_photometry",
+    photometry: dict | None = None,
 ) -> Luminaire:
     return Luminaire(
         id=luminaire_id,
@@ -642,10 +691,17 @@ def _seed(
         height_mm=height_mm,
         mounting=mounting,
         shr_max=shr_max,
-        verification_status="typical_photometry",
+        verification_status=verification_status,
         custom=False,
         note_en=note_en,
         note_ar=note_ar,
+        brand=brand,
+        source_url=source_url,
+        beam_angle_deg=beam_angle_deg,
+        ip_rating=ip_rating,
+        cct_options_k=cct_options_k,
+        ugr_rating=ugr_rating,
+        photometry=photometry,
     )
 
 

@@ -19,7 +19,7 @@ def test_health_has_request_id_header():
     r = client.get("/health")
     assert r.status_code == 200
     assert r.headers.get("x-request-id")
-    assert r.json()["engine_version"] == "1.15.0"
+    assert r.json()["engine_version"] == "1.16.0"
 
 
 def test_request_id_echoed_when_supplied():

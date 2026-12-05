@@ -19,10 +19,12 @@ import "package:flutter/services.dart"
         KeyEvent,
         KeyRepeatEvent,
         LogicalKeyboardKey;
+import "package:file_picker/file_picker.dart";
 import "package:flutter_riverpod/flutter_riverpod.dart";
 
 import "../../core/calc/calc_result.dart";
 import "../../core/calc/drawing.dart";
+import "../../core/calc/lighting_advisor.dart";
 import "../../core/calc/models3d.dart";
 import "../../core/drawing/plan_repository.dart";
 import "../../core/l10n/app_strings.dart";
@@ -34,6 +36,7 @@ import "../../core/ui/responsive.dart";
 import "../calculators/widgets/result_view.dart";
 import "../lighting/photometry_import_screen.dart";
 import "../lighting/widgets/room3d_view.dart";
+import "cad/advisor_panel.dart";
 import "cad/cad_canvas.dart";
 import "cad/model_catalog.dart";
 import "cad/cad_inspector.dart";
@@ -86,6 +89,11 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
   CadSnap? _snap;
   List<(double, double)> _wallPoints = [];
   (double, double)? _wallCursor;
+
+  /// Phase 16 room-trace corners + scale-calibration mode.
+  List<(double, double)> _tracePoints = [];
+  bool _calibrating = false;
+  List<(double, double)> _calibPoints = [];
   (double, double)? _dimStart;
   (double, double)? _dimCursor;
   (double, double, double, double)? _dragBox;
@@ -1186,11 +1194,18 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
       _hintOverride = null;
     });
     final sp = Offset(snap.x, snap.y);
+    if (_calibrating) {
+      _tapCalibrate(p);
+      _scheduleLive();
+      return;
+    }
     switch (_tool) {
       case CadTool.select || CadTool.move:
         _tapSelect(p, s);
       case CadTool.wall:
         _tapWall(sp);
+      case CadTool.traceRoom:
+        _tapTrace(p);
       case CadTool.room:
         break; // room is drag-drawn
       case CadTool.door:
@@ -1318,6 +1333,315 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
   }
 
   void _cancelTray() => setState(() => _trayPoints = []);
+
+  // ---------------------------------------------------------------------
+  // Phase 16: room tracing + scale calibration
+  // ---------------------------------------------------------------------
+
+  (double, double)? get _traceCursor {
+    if (_tool != CadTool.traceRoom) return null;
+    final at = _coords;
+    if (at == null) return null;
+    final pt = traceSnapPoint(_st, at.dx, at.dy,
+        gridM: _gridM, snapEnabled: _snapEnabled);
+    if (_tracePoints.isNotEmpty && _tracePoints.last == pt) return null;
+    return pt;
+  }
+
+  void _tapTrace(Offset p) {
+    final pt = traceSnapPoint(_st, p.dx, p.dy,
+        gridM: _gridM, snapEnabled: _snapEnabled);
+    if (_tracePoints.isNotEmpty && _tracePoints.last == pt) return;
+    setState(() => _tracePoints = [..._tracePoints, pt]);
+  }
+
+  void _cancelTrace() => setState(() => _tracePoints = []);
+
+  Future<void> _finishTrace() async {
+    final s = ref.read(stringsProvider);
+    if (_tracePoints.length < 3) return;
+    try {
+      // Validate the outline before asking for room data.
+      roomGeometryCalc(
+          points: _tracePoints,
+          ceilingHeightM: 3.0,
+          workingPlaneHeightM: 0.75);
+    } on CalcValidationException catch (e) {
+      _snack("${s.t("cad_trace_invalid")}: ${e.message}");
+      return;
+    }
+    await _traceRoomDialog(s);
+  }
+
+  Future<void> _traceRoomDialog(AppStrings s) async {
+    final points = _tracePoints;
+    final nameC =
+        TextEditingController(text: "Room ${_st.plan.rooms.length + 1}");
+    final ceilC = TextEditingController(text: "3.0");
+    final workC = TextEditingController(text: "0.75");
+    var spaceId = "office";
+    String? dialogError;
+    final isArabic = s.t("app_title").contains("المهندس");
+
+    SpaceType space() =>
+        spaceTypes.firstWhere((e) => e.id == spaceId, orElse: () => spaceTypes.first);
+
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) {
+          CalcResult? geo;
+          try {
+            geo = roomGeometryCalc(
+              points: points,
+              ceilingHeightM: double.tryParse(ceilC.text) ?? 3.0,
+              workingPlaneHeightM: double.tryParse(workC.text) ?? 0.75,
+            );
+          } on CalcValidationException {
+            geo = null;
+          }
+          final sp = space();
+          return AlertDialog(
+            key: const Key("cad_trace_dialog"),
+            title: Text(s.t("cad_trace_title")),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextField(
+                    key: const Key("cad_trace_name"),
+                    controller: nameC,
+                    decoration:
+                        InputDecoration(labelText: s.t("drawing_room_name")),
+                  ),
+                  DropdownButtonFormField<String>(
+                    key: const Key("cad_trace_space_type"),
+                    initialValue: spaceId,
+                    isExpanded: true,
+                    decoration:
+                        InputDecoration(labelText: s.t("cad_trace_space_type")),
+                    items: [
+                      for (final e in spaceTypes)
+                        DropdownMenuItem(
+                          value: e.id,
+                          child: Text(
+                            "${isArabic ? e.nameAr : e.nameEn} · ${e.targetLux.toStringAsFixed(0)} lx · U0 ${e.u0Target.toStringAsFixed(2)} · UGR ${e.ugrLimit.toStringAsFixed(0)} · Ra ${e.raMin.toStringAsFixed(0)}",
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                    ],
+                    onChanged: (v) => setLocal(() => spaceId = v ?? spaceId),
+                  ),
+                  TextField(
+                    key: const Key("cad_trace_ceiling"),
+                    controller: ceilC,
+                    keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true),
+                    textDirection: TextDirection.ltr,
+                    decoration:
+                        InputDecoration(labelText: s.t("drawing_ceiling")),
+                    onChanged: (_) => setLocal(() {}),
+                  ),
+                  TextField(
+                    key: const Key("cad_trace_workplane"),
+                    controller: workC,
+                    keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true),
+                    textDirection: TextDirection.ltr,
+                    decoration: InputDecoration(
+                        labelText: s.t("cad_trace_workplane")),
+                    onChanged: (_) => setLocal(() {}),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    geo == null
+                        ? s.t("cad_trace_invalid")
+                        : "${s.t("cad_trace_geometry")}: ${geo.values["area_m2"]!.toStringAsFixed(2)} m² · K ${geo.values["room_index_k"]!.toStringAsFixed(3)} · ${sp.targetLux.toStringAsFixed(0)} lx",
+                    key: const Key("cad_trace_geometry_text"),
+                    style: Theme.of(ctx).textTheme.bodySmall,
+                    textDirection: TextDirection.ltr,
+                  ),
+                  if (dialogError != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(dialogError!,
+                          style: TextStyle(
+                              color: Theme.of(ctx).colorScheme.error)),
+                    ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  child: Text(s.t("close"))),
+              FilledButton(
+                key: const Key("cad_trace_create"),
+                onPressed: () {
+                  final ceiling = double.tryParse(ceilC.text.trim());
+                  final workplane = double.tryParse(workC.text.trim());
+                  if (ceiling == null || workplane == null) {
+                    setLocal(() => dialogError = s.t("cad_trace_invalid"));
+                    return;
+                  }
+                  try {
+                    roomGeometryCalc(
+                        points: points,
+                        ceilingHeightM: ceiling,
+                        workingPlaneHeightM: workplane);
+                  } on CalcValidationException catch (e) {
+                    setLocal(() =>
+                        dialogError = "${s.t("cad_trace_invalid")}: ${e.message}");
+                    return;
+                  }
+                  Navigator.pop(ctx, true);
+                },
+                child: Text(s.t("cad_trace_create")),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final sp = space();
+    var minX = points.first.$1, minY = points.first.$2;
+    var maxX = minX, maxY = minY;
+    for (final p in points) {
+      minX = min(minX, p.$1);
+      minY = min(minY, p.$2);
+      maxX = max(maxX, p.$1);
+      maxY = max(maxY, p.$2);
+    }
+    final room = PlanRoom(
+      id: _nextId("R"),
+      name: nameC.text.trim().isEmpty
+          ? "Room ${_st.plan.rooms.length + 1}"
+          : nameC.text.trim(),
+      x: minX,
+      y: minY,
+      lengthM: maxX - minX,
+      widthM: maxY - minY,
+      ceilingHeightM: double.tryParse(ceilC.text.trim()) ?? 3.0,
+      workingPlaneHeightM: double.tryParse(workC.text.trim()) ?? 0.75,
+      useType: sp.id,
+      targetLux: sp.targetLux,
+      u0Target: sp.u0Target,
+      polygon: points,
+    );
+    _mutate(() {
+      _st.plan = _st.plan.copyWith(rooms: [..._st.plan.rooms, room]);
+      _selection = {selRoom(room.id)};
+      _tracePoints = [];
+    });
+    _snack(s.t("cad_room_created"));
+  }
+
+  void _toggleCalibrate() {
+    final s = ref.read(stringsProvider);
+    setState(() {
+      _calibrating = !_calibrating;
+      _calibPoints = [];
+      _hintOverride =
+          _calibrating ? s.t("cad_hint_calibrate_first") : null;
+    });
+  }
+
+  void _cancelCalibrate() => setState(() {
+        _calibrating = false;
+        _calibPoints = [];
+        _hintOverride = null;
+      });
+
+  void _tapCalibrate(Offset p) {
+    final s = ref.read(stringsProvider);
+    final pt = traceSnapPoint(_st, p.dx, p.dy,
+        gridM: _gridM, snapEnabled: _snapEnabled);
+    if (_calibPoints.isNotEmpty && _calibPoints.last == pt) return;
+    final next = [..._calibPoints, pt];
+    setState(() {
+      _calibPoints = next;
+      _hintOverride = s.t("cad_hint_calibrate_second");
+    });
+    if (next.length == 2) _calibrateDialog(s, next);
+  }
+
+  Future<void> _calibrateDialog(
+      AppStrings s, List<(double, double)> pts) async {
+    final current = sqrt(
+        pow(pts[1].$1 - pts[0].$1, 2) + pow(pts[1].$2 - pts[0].$2, 2));
+    final distC = TextEditingController(text: current.toStringAsFixed(2));
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        key: const Key("cad_calibrate_dialog"),
+        title: Text(s.t("cad_calibrate_title")),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              "${s.t("cad_calibrate_current")}: ${current.toStringAsFixed(3)} m",
+              textDirection: TextDirection.ltr,
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              key: const Key("cad_calibrate_distance"),
+              controller: distC,
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              textDirection: TextDirection.ltr,
+              decoration:
+                  InputDecoration(labelText: s.t("cad_calibrate_distance")),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(s.t("close"))),
+          FilledButton(
+            key: const Key("cad_calibrate_apply"),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(s.t("cad_calibrate_apply")),
+          ),
+        ],
+      ),
+    );
+    _cancelCalibrate();
+    if (ok != true || !mounted) return;
+    final real = double.tryParse(distC.text.trim());
+    if (real == null || real <= 0 || current <= 0) {
+      _snack(s.t("cad_calibrate_invalid"));
+      return;
+    }
+    final factor = real / current;
+    _mutate(() => rescaleCadState(_st, factor));
+    _snack(s
+        .t("cad_calibrate_done")
+        .replaceAll("{factor}", factor.toStringAsFixed(3)));
+  }
+
+  /// Advisor Apply: replace the room's luminaire devices with the
+  /// suggestion layout and select the suggestion model.
+  void _applyAdvisorSuggestion(PlanRoom room, Luminaire luminaire,
+      List<(double, double)> positions) {
+    final s = ref.read(stringsProvider);
+    _mutate(() {
+      _luminaireId = luminaire.id;
+      final kept = _st.plan.devices
+          .where((d) => !(d.roomId == room.id && d.kind == "luminaire"))
+          .toList();
+      final created = [
+        for (final (px, py) in positions)
+          _makeDevice("luminaire", room, room.x + px, room.y + py)
+      ];
+      _st.plan = _st.plan.copyWith(devices: [...kept, ...created]);
+      _selection = {selRoom(room.id)};
+    });
+    _snack(s.t("advisor_applied"));
+  }
 
   PlacedObject? get _modelGhost {
     if (_tool != CadTool.placeModel || _placementModelId == null) {
@@ -2354,6 +2678,39 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
                     textDirection: TextDirection.ltr,
                   ),
                   const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    key: const Key("dxf_pick_file"),
+                    icon: const Icon(Icons.folder_open_outlined),
+                    label: Text(s.t("dxf_pick_file")),
+                    onPressed: () async {
+                      try {
+                        final file = await FilePicker.pickFile(
+                          type: FileType.custom,
+                          allowedExtensions: ["dxf", "dwg"],
+                        );
+                        if (file == null || !ctx.mounted) return;
+                        final bytes = await file.readAsBytes();
+                        if (!ctx.mounted) return;
+                        final dwg = dwgVersionLabel(bytes);
+                        setLocal(() {
+                          filenameC.text = file.name;
+                          if (dwg != null) {
+                            dialogError =
+                                "${s.t("dwg_detected")}: $dwg\n${s.t("dwg_needs_converter")}";
+                          } else {
+                            textC.text =
+                                utf8.decode(bytes, allowMalformed: true);
+                            dialogError = null;
+                          }
+                        });
+                      } catch (_) {
+                        if (!ctx.mounted) return;
+                        setLocal(
+                            () => dialogError = s.t("file_pick_failed"));
+                      }
+                    },
+                  ),
+                  const SizedBox(height: 8),
                   TextField(
                     key: const Key("dxf_text"),
                     controller: textC,
@@ -2429,6 +2786,14 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
               onPressed: () {
                 double? parse(TextEditingController c) =>
                     double.tryParse(c.text.trim());
+                // DWG bytes pasted as text: same converter guidance,
+                // paste route stays open in this dialog.
+                final dwg = dwgVersionLabel(textC.text.codeUnits);
+                if (dwg != null) {
+                  setLocal(() => dialogError =
+                      "${s.t("dwg_detected")}: $dwg\n${s.t("dwg_needs_converter")}");
+                  return;
+                }
                 try {
                   Map<String, dynamic>? calibration;
                   double? scaleFactor;
@@ -2785,8 +3150,13 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
       if (tool != CadTool.placeModel) {
         _trayPoints = [];
       }
+      if (tool != CadTool.traceRoom) {
+        _tracePoints = [];
+      }
+      _calibrating = false;
+      _calibPoints = [];
       _activeLayer = switch (tool) {
-        CadTool.wall || CadTool.room => "walls",
+        CadTool.wall || CadTool.room || CadTool.traceRoom => "walls",
         CadTool.door || CadTool.window => "openings",
         CadTool.dimension => "dimensions",
         CadTool.label => "labels",
@@ -2826,6 +3196,10 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
     final s = ref.watch(stringsProvider);
     final theme = Theme.of(context);
     final scene = cadSceneFor(_st);
+    final allLuminaires = ref.watch(allLuminairesProvider);
+    final advisorLuminaire =
+        findLuminaire(allLuminaires, _luminaireId) ??
+            allLuminaires.firstOrNull;
     final issues = _validation == null
         ? const <Map<String, dynamic>>[]
         : ((_validation!.details["issues"] as List?) ?? const [])
@@ -2869,6 +3243,18 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
                 return;
               }
               setState(() => _selection = {key});
+              _scheduleLive();
+            },
+          ),
+          const Divider(),
+          CadRoomsPanel(
+            strings: s,
+            state: _st,
+            selection: _selection,
+            luminaire: advisorLuminaire,
+            luminaires: allLuminaires,
+            onSelectRoom: (roomId) {
+              setState(() => _selection = {selRoom(roomId)});
               _scheduleLive();
             },
           ),
@@ -2987,6 +3373,10 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
               modelGhostTint: _modelGhostTint,
               trayPoints: _placingRun ? _trayPoints : const [],
               trayCursor: _trayCursor,
+              tracePoints:
+                  _tool == CadTool.traceRoom ? _tracePoints : const [],
+              traceCursor: _traceCursor,
+              calibPoints: _calibrating ? _calibPoints : const [],
               heatmap: _heatmap,
               isolux: _isolux,
               printFrame: _printFrame,
@@ -2998,8 +3388,51 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
               onDragUpdatePlan: _onDragUpdate,
               onDragEndPlan: _onDragEnd,
               onHoverPlan: _updateCoords,
-              overlay: _placingRun && _trayPoints.isNotEmpty
+              overlay: _calibrating
                   ? Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Chip(
+                          key: const Key("cad_calibrate_chip"),
+                          label: Text(
+                              "${s.t("cad_calibrate")}: ${_calibPoints.length}/2"),
+                        ),
+                        const SizedBox(width: 8),
+                        OutlinedButton(
+                          key: const Key("cad_cancel_calibrate"),
+                          onPressed: _cancelCalibrate,
+                          child: Text(s.t("cad_cancel_calibrate")),
+                        ),
+                      ],
+                    )
+                  : _tool == CadTool.traceRoom && _tracePoints.isNotEmpty
+                      ? Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Chip(
+                              key: const Key("cad_trace_count_chip"),
+                              label: Text(
+                                  "${s.t("cad_trace_points")}: ${_tracePoints.length}"),
+                            ),
+                            if (_tracePoints.length >= 3) ...[
+                              const SizedBox(width: 8),
+                              FilledButton.icon(
+                                key: const Key("cad_finish_trace"),
+                                icon: const Icon(Icons.check, size: 16),
+                                label: Text(s.t("cad_finish_trace")),
+                                onPressed: _finishTrace,
+                              ),
+                              const SizedBox(width: 8),
+                              OutlinedButton(
+                                key: const Key("cad_cancel_trace"),
+                                onPressed: _cancelTrace,
+                                child: Text(s.t("cad_cancel_trace")),
+                              ),
+                            ],
+                          ],
+                        )
+                      : _placingRun && _trayPoints.isNotEmpty
+                          ? Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Chip(
@@ -3061,6 +3494,14 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
               _st.plan.placedObjects.any((o) =>
                   pointInPolygon(placedObjectCenter(o).$1,
                       placedObjectCenter(o).$2, _activeRoom!.points)),
+        ),
+        AdvisorPanel(
+          strings: s,
+          room: _activeRoom,
+          luminaire: advisorLuminaire,
+          luminaires: allLuminaires,
+          devices: _st.plan.devices,
+          onApply: _applyAdvisorSuggestion,
         ),
         if (_st.plan.placedObjects.isNotEmpty)
           Padding(
@@ -3207,6 +3648,8 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
               onRoute: _runRoute,
               onSaveToProject: () => _saveToProject(s),
               onDxfImport: () => _dxfImportDialog(s),
+              onCalibrate: _toggleCalibrate,
+              calibrating: _calibrating,
               onAddRoom: () => _addRoomDialog(s),
               onAddPanel: () => _addPanelDialog(s),
               onAddCircuit: () => _addCircuitDialog(s),
@@ -3475,17 +3918,8 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
   }
 }
 
-const List<String> _spaceTypeIds = [
-  "office",
-  "classroom",
-  "lecture_hall",
-  "corridor",
-  "stairs",
-  "warehouse",
-  "retail",
-  "workshop",
-  "parking_indoor",
-  "hospital_ward",
+final List<String> _spaceTypeIds = [
+  for (final sp in spaceTypes) sp.id,
   "custom",
 ];
 

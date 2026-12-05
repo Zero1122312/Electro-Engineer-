@@ -25,6 +25,9 @@ enum CadTool {
   move,
   wall,
   room,
+
+  /// Phase 16: tap-to-trace room polygon over the DXF background.
+  traceRoom,
   door,
   window,
   dimension,
@@ -50,6 +53,7 @@ extension CadToolInfo on CadTool {
         CadTool.move => "cad_hint_move",
         CadTool.wall => "cad_hint_wall",
         CadTool.room => "cad_hint_room",
+        CadTool.traceRoom => "cad_hint_trace_room",
         CadTool.door => "cad_hint_door",
         CadTool.window => "cad_hint_window",
         CadTool.dimension => "cad_hint_dimension",
@@ -1368,4 +1372,180 @@ int cadColorValue(String hex) {
   final h = hex.replaceAll("#", "");
   final v = int.tryParse(h, radix: 16) ?? 0x212121;
   return 0xFF000000 | v;
+}
+
+// ---------------------------------------------------------------------------
+// Phase 16 — Lighting Studio Pro: DWG detection, room-trace snap and
+// drawing-scale calibration helpers (pure, unit-testable).
+// ---------------------------------------------------------------------------
+
+/// Known DWG version codes (first 6 header bytes) and their
+/// AutoCAD releases.
+const Map<String, String> dwgVersionNames = {
+  "AC1006": "AutoCAD R10",
+  "AC1009": "AutoCAD R11/R12",
+  "AC1012": "AutoCAD R13",
+  "AC1014": "AutoCAD R14",
+  "AC1015": "AutoCAD 2000",
+  "AC1018": "AutoCAD 2004",
+  "AC1021": "AutoCAD 2007",
+  "AC1024": "AutoCAD 2010",
+  "AC1027": "AutoCAD 2013",
+  "AC1032": "AutoCAD 2018",
+};
+
+/// Detect a DWG file from its header bytes: returns a version label
+/// like "AC1032 · AutoCAD 2018" when the first six bytes are a DWG
+/// `AC####` version code, else null (DXF text, empty input, ...).
+String? dwgVersionLabel(List<int> bytes) {
+  if (bytes.length < 6) return null;
+  final head = String.fromCharCodes(bytes.take(6));
+  if (!RegExp(r"^AC\d{4}$").hasMatch(head)) return null;
+  final name = dwgVersionNames[head];
+  return name == null ? head : "$head · $name";
+}
+
+/// Trace/calibration snap radius against the DXF background (m).
+const double traceSnapToleranceM = 0.15;
+
+/// Intersection of segments ab and cd, or null when parallel or the
+/// crossing lies outside either segment.
+(double, double)? _segmentIntersection(
+    (double, double) a, (double, double) b, (double, double) c, (double, double) d) {
+  final r = (b.$1 - a.$1, b.$2 - a.$2);
+  final s = (d.$1 - c.$1, d.$2 - c.$2);
+  final denom = r.$1 * s.$2 - r.$2 * s.$1;
+  if (denom.abs() <= 1e-12) return null;
+  final qp = (c.$1 - a.$1, c.$2 - a.$2);
+  final t = (qp.$1 * s.$2 - qp.$2 * s.$1) / denom;
+  final u = (qp.$1 * r.$2 - qp.$2 * r.$1) / denom;
+  if (t < 0 || t > 1 || u < 0 || u > 1) return null;
+  return (a.$1 + t * r.$1, a.$2 + t * r.$2);
+}
+
+/// Snap a room-trace / calibration tap: DXF background segment
+/// endpoints and segment intersections within [traceSnapToleranceM]
+/// win (nearest candidate); otherwise the engine snap (grid/free)
+/// applies. Returns the snapped plan point.
+(double, double) traceSnapPoint(CadState st, double x, double y,
+    {double gridM = 0.25, bool snapEnabled = true}) {
+  final bg = st.plan.background;
+  if (bg != null && bg.segments.isNotEmpty) {
+    (double, double)? best;
+    var bestDist = traceSnapToleranceM;
+    void consider((double, double) p) {
+      final d = sqrt(pow(p.$1 - x, 2) + pow(p.$2 - y, 2));
+      if (d <= bestDist) {
+        bestDist = d;
+        best = p;
+      }
+    }
+
+    // Endpoints near the tap, plus the nearest few segments for the
+    // intersection pass (bounded work even on 5000-segment imports).
+    final near = <PlanBackgroundSegment>[];
+    for (final seg in bg.segments) {
+      consider((seg.x1, seg.y1));
+      consider((seg.x2, seg.y2));
+      if (distToSegment(x, y, seg.x1, seg.y1, seg.x2, seg.y2) <= 1.0) {
+        near.add(seg);
+      }
+    }
+    near.sort((a, b) => distToSegment(x, y, a.x1, a.y1, a.x2, a.y2)
+        .compareTo(distToSegment(x, y, b.x1, b.y1, b.x2, b.y2)));
+    final pool = near.take(12).toList();
+    for (var i = 0; i < pool.length; i++) {
+      for (var j = i + 1; j < pool.length; j++) {
+        final a = pool[i], b = pool[j];
+        final hit = _segmentIntersection(
+            (a.x1, a.y1), (a.x2, a.y2), (b.x1, b.y1), (b.x2, b.y2));
+        if (hit != null) consider(hit);
+      }
+    }
+    if (best != null) return best!;
+  }
+  final snap = cadSnap(st, x, y, gridM: gridM, enabled: snapEnabled);
+  return (snap.x, snap.y);
+}
+
+/// Rescale every plan-space coordinate by [factor] (Phase 16 scale
+/// calibration): DXF background segments, rooms (polygon points and
+/// rect x/y/length/width), devices, panels, placed objects (points
+/// and x/y), CAD walls, dimensions and labels. Vertical/spec values
+/// (ceiling heights, mounting heights, wall thicknesses, opening
+/// widths) are real-world quantities and stay unchanged. Mutates
+/// [st] in place; call inside the editor's _mutate.
+void rescaleCadState(CadState st, double factor) {
+  double sc(double v) => v * factor;
+  final plan = st.plan;
+  final bg = plan.background;
+  st.plan = plan.copyWith(
+    background: bg == null
+        ? null
+        : PlanBackground(
+            segments: [
+              for (final s in bg.segments)
+                PlanBackgroundSegment(
+                  x1: sc(s.x1),
+                  y1: sc(s.y1),
+                  x2: sc(s.x2),
+                  y2: sc(s.y2),
+                  layer: s.layer,
+                )
+            ],
+            source: bg.source,
+            scale: (bg.scale ?? 1) * factor,
+          ),
+    rooms: [
+      for (final r in plan.rooms)
+        PlanRoom.fromJson({
+          ...r.toJson(),
+          "x": sc(r.x),
+          "y": sc(r.y),
+          "length_m": sc(r.lengthM),
+          "width_m": sc(r.widthM),
+          if (r.polygon != null)
+            "polygon": [
+              for (final p in r.polygon!) [sc(p.$1), sc(p.$2)]
+            ],
+          // Opening positions ride the wall (scale); door/window
+          // widths are spec values and stay.
+          "openings": [
+            for (final o in r.openings)
+              {...o.toJson(), "offset_m": sc(o.offsetM)}
+          ],
+        })
+    ],
+    panels: [
+      for (final p in plan.panels) p.copyWith(x: sc(p.x), y: sc(p.y))
+    ],
+    devices: [
+      for (final d in plan.devices) d.copyWith(x: sc(d.x), y: sc(d.y))
+    ],
+    placedObjects: [
+      for (final o in plan.placedObjects)
+        o.raw != null
+            ? o
+            : o.copyWith(
+                x: sc(o.x),
+                y: sc(o.y),
+                points: o.points == null
+                    ? null
+                    : [for (final p in o.points!) (sc(p.$1), sc(p.$2))],
+              )
+    ],
+  );
+  st.walls = [
+    for (final w in st.walls)
+      w.copyWith(x1: sc(w.x1), y1: sc(w.y1), x2: sc(w.x2), y2: sc(w.y2))
+  ];
+  st.dimensions = [
+    for (final d in st.dimensions)
+      d.copyWith(
+          x1: sc(d.x1), y1: sc(d.y1), x2: sc(d.x2), y2: sc(d.y2),
+          offsetM: sc(d.offsetM))
+  ];
+  st.labels = [
+    for (final l in st.labels) l.copyWith(x: sc(l.x), y: sc(l.y))
+  ];
 }

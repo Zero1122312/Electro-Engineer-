@@ -33,8 +33,8 @@ void main() {
     expect(gate.gateOpen, isFalse);
     expect(gate.blockingOpen, 10);
     expect(gate.issuanceState, "preliminary");
-    expect(gate.statusEn, "Preliminary — blocking verification items open");
-    expect(gate.statusAr, "نسخة تجريبية — بنود اعتماد مانعة مفتوحة");
+    expect(gate.statusEn, "Preliminary - blocking verification items open");
+    expect(gate.statusAr, "نسخة تجريبية - بنود اعتماد مانعة مفتوحة");
   });
 
   test("gate opens when blocking rows signed (fixture only)", () {
@@ -67,7 +67,7 @@ void main() {
     final lines = (pack.details["summary_lines"] as List).cast<String>();
     expect(
         lines.any((l) =>
-            l.contains("Preliminary — blocking verification items open")),
+            l.contains("Preliminary - blocking verification items open")),
         isTrue);
     expect(lines.any((l) => l.contains("نسخة تجريبية")), isTrue);
   });
@@ -92,7 +92,7 @@ void main() {
     );
     final csv = boqToCsv(priced);
     expect(csv.startsWith("issuance_status,"), isTrue);
-    expect(csv, contains("Preliminary — blocking verification items open"));
-    expect(csv, contains("نسخة تجريبية — بنود اعتماد مانعة مفتوحة"));
+    expect(csv, contains("Preliminary - blocking verification items open"));
+    expect(csv, contains("نسخة تجريبية - بنود اعتماد مانعة مفتوحة"));
   });
 }

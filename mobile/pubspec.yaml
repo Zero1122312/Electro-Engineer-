@@ -3,9 +3,9 @@ description: "Electro Engineer - electrical engineering assistant for Egypt and 
 publish_to: 'none'
 # Launch versioning (Phase 12): app semver starts at 1.0.0; the
 # build number (+N) increments per store upload. The calculation
-# engine version (1.15.0) is independent and shown in About/PDFs.
+# engine version (1.16.0) is independent and shown in About/PDFs.
 # Single version ledger: ../CHANGELOG.md.
-version: 1.4.0+7
+version: 1.5.0+8
 
 environment:
   sdk: ^3.5.0
@@ -22,6 +22,7 @@ dependencies:
   pdf: ^3.10.8
   printing: ^5.12.0
   shared_preferences: ^2.2.3
+  file_picker: ^13.4.1
 
 dev_dependencies:
   flutter_test:

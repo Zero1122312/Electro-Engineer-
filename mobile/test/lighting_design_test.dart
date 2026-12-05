@@ -50,10 +50,18 @@ void main() {
       expect(seedLuminaires.length, greaterThanOrEqualTo(12));
       final panel = seedLuminaireById["led_panel_600x600_36w"]!;
       expect(panel.intensityCdPerKlm(0), closeTo(1000 / pi, 0.5));
+      // Generic seeds carry relative cd/klm tables normalised to
+      // 1000 lm; Philips manufacturer tables are absolute candela
+      // and integrate to the rated lumens instead (Phase 16).
       for (final lum in seedLuminaires) {
         final (down, _, total) = lum.fluxFractions();
-        expect(total, closeTo(1000, 15), reason: lum.id);
-        expect(down, closeTo(1.0, 1e-9), reason: lum.id);
+        if (lum.verificationStatus == "manufacturer_file") {
+          expect(total, closeTo(lum.lumens, lum.lumens * 0.03),
+              reason: lum.id);
+        } else {
+          expect(total, closeTo(1000, 15), reason: lum.id);
+          expect(down, closeTo(1.0, 1e-9), reason: lum.id);
+        }
       }
     });
 

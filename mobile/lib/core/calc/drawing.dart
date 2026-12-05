@@ -3413,7 +3413,9 @@ CalcResult exportPlan(FloorPlan plan, {String language = "en", String? title}) {
 /// luminaires.
 LightingOutcome? roomLuxGrid(PlanRoom room, List<PlanDevice> devices,
     {double maintenanceFactor = 0.8, String reflectanceSet = "70/50/20"}) {
-  final luminaires = devices.where((d) => d.kind == "luminaire").toList();
+  final luminaires = devices
+      .where((d) => d.kind == "luminaire" && d.roomId == room.id)
+      .toList();
   if (luminaires.isEmpty) return null;
   final byId = <String, List<PlanDevice>>{};
   for (final d in luminaires) {
@@ -3431,13 +3433,22 @@ LightingOutcome? roomLuxGrid(PlanRoom room, List<PlanDevice> devices,
   }
   final lum = inlineLum ?? seedLuminaireById[mainId];
   if (lum == null) return null;
+  final positions = <(double, double)>[
+    for (final d in byId[mainId]!)
+      if (d.x - room.x >= 0 &&
+          d.x - room.x <= room.lengthM &&
+          d.y - room.y >= 0 &&
+          d.y - room.y <= room.widthM)
+        (d.x - room.x, d.y - room.y),
+  ];
+  if (positions.isEmpty) return null;
   return calculatePointGrid(
     lengthM: room.lengthM,
     widthM: room.widthM,
     ceilingM: room.ceilingHeightM,
     workplaneM: room.workingPlaneHeightM,
     luminaire: lum,
-    positions: [for (final d in byId[mainId]!) (d.x - room.x, d.y - room.y)],
+    positions: positions,
     maintenanceFactor: maintenanceFactor,
     reflectanceSet: reflectanceSet,
     targetLux: room.targetLux,

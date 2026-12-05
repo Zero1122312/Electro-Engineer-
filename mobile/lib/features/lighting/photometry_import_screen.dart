@@ -1,3 +1,6 @@
+import "dart:convert";
+
+import "package:file_picker/file_picker.dart";
 import "package:flutter_riverpod/flutter_riverpod.dart";
 import "package:material_ui/material_ui.dart";
 
@@ -12,8 +15,9 @@ import "widgets/polar_chart.dart";
 
 /// Manufacturer photometry import (Phase 13): paste an IES/LDT file,
 /// preview the parsed photometry, then save it as a custom luminaire
-/// carrying the manufacturer data. No file picker dependency — paste
-/// text plus two synthetic samples.
+/// carrying the manufacturer data. Phase 16 adds a file picker
+/// (.ies/.ldt) feeding the same import flow; paste text plus two
+/// synthetic samples remain as fallback.
 class PhotometryImportScreen extends ConsumerStatefulWidget {
   const PhotometryImportScreen({super.key});
 
@@ -47,6 +51,35 @@ class _PhotometryImportScreenState
       _filename.text = filename;
     });
     _parse();
+  }
+
+  /// Phase 16: pick an .ies/.ldt file and load its text into the
+  /// same parse/import flow as pasted text.
+  Future<void> _pickFile() async {
+    final s = ref.read(stringsProvider);
+    try {
+      final file = await FilePicker.pickFile(
+        type: FileType.custom,
+        allowedExtensions: ["ies", "ldt"],
+      );
+      if (file == null || !mounted) return;
+      final bytes = await file.readAsBytes();
+      if (!mounted) return;
+      String text;
+      try {
+        text = utf8.decode(bytes);
+      } on FormatException {
+        text = latin1.decode(bytes);
+      }
+      setState(() {
+        _text.text = text;
+        _filename.text = file.name;
+      });
+      _parse();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _error = s.t("file_pick_failed"));
+    }
   }
 
   void _parse() {
@@ -181,6 +214,13 @@ class _PhotometryImportScreenState
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: 12),
+          FilledButton.tonalIcon(
+            key: const Key("photometry_pick_file"),
+            icon: const Icon(Icons.folder_open_outlined),
+            label: Text(s.t("photometry_pick_file")),
+            onPressed: _pickFile,
           ),
           const SizedBox(height: 12),
           TextField(

@@ -18,8 +18,8 @@ const String verificationDisclaimer =
 /// row (1-10) is open, reports are preliminary; the gate opens
 /// automatically from this same data when blocking rows close.
 const String releaseGateClosedEn =
-    "Preliminary — blocking verification items open";
-const String releaseGateClosedAr = "نسخة تجريبية — بنود اعتماد مانعة مفتوحة";
+    "Preliminary - blocking verification items open";
+const String releaseGateClosedAr = "نسخة تجريبية - بنود اعتماد مانعة مفتوحة";
 const String releaseGateOpenEn =
     "Release gate open — blocking verification items signed";
 const String releaseGateOpenAr =
