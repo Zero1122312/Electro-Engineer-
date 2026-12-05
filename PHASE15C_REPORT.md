@@ -1,6 +1,9 @@
 # Phase 15C — Engineering Reliability — Report
 
-Date: 2026-12-05 · App **1.3.1+7** · Engine **1.15.0** · API **0.16.0**
+Date: 2026-12-05 · Engine **1.15.0** · API **0.16.0** ·
+App **1.4.0+7** (15C shipped in the reconciled 15C+15B2 commit
+`9dbf200`; the app version combines 15C's 1.3.1+7 bump with
+15B2's feature bump)
 Base: GitHub main `1edc017` (Phase 15B1). Approved order (Mohamed,
 2026-12-05): «ابدأ 15C الأول وبعدها 15B2».
 
@@ -13,11 +16,17 @@ new Zs calculations and the documented parity-divergence fixes.
 
 ## Test results (exact)
 
-| Suite | Baseline (15B1) | Phase 15C |
+| Suite | Baseline (15B1) | Reconciled 15C+15B2 tree (`9dbf200`) |
 |---|---|---|
-| Python (`pytest tests -q`) | 566 passed | **666 passed** |
-| Dart (`flutter test`) | 385 passed | **DART_COUNT passed** |
+| Python (`pytest tests -q`) | 566 passed | **793 passed** |
+| Dart (`flutter test`) | 385 passed | **557 passed** |
 | `flutter analyze` | 0 errors | **0 errors** |
+
+15C's own increment over the 15B1 baseline (measured on a
+15C-only reconstruction against `1edc017`): Python 566 → 666,
+with 65 new `C15_*` parity vectors (143 vector cases total in
+the 15C-only tree; 155 in the reconciled tree including 15B2's
+catalog vectors).
 
 New tests: `test_earth_fault_loop.py` (11),
 `test_photometry_reference.py` (12), `test_release_gate.py` (6),
@@ -166,7 +175,8 @@ rows) close. Manufacturer selectivity tables remain indicative
 ## Versions
 
 - Engine 1.14.0 → **1.15.0** (parity contract + Zs + gate).
-- App 1.3.0+6 → **1.3.1+7**.
+- App 1.3.0+6 → **1.3.1+7** for 15C; the reconciled push
+  carries **1.4.0+7** (15B2's feature bump on top).
 - API 0.15.0 → **0.16.0** — minor bump justified by the new
   `/panels/earth-fault-loop` endpoint; 422 bodies gained the
   stable `code` field (additive).
@@ -186,11 +196,9 @@ rows) close. Manufacturer selectivity tables remain indicative
 
 ## 15B2 readiness
 
-15C is complete and green. The 15B2 dispatch brief
-(`15B2_DISPATCH_BRIEF.md`, defaults already presented to Mohamed)
-can start as soon as Mohamed reviews this phase, per his
-approved order. The parity harness, release gate and round-trip
-tests built here are the safety net 15B2's catalog growth will
-run against: new models must keep the seed-parity test green,
-and the round-trip fixture already exercises placed objects with
-edited dimensions, rotation and links.
+15C is complete and green. 15B2 was implemented in parallel and
+reconciled with 15C in commit `9dbf200` (the parity harness,
+release gate and round-trip tests built here run against the
+full 25-model catalog there). Mohamed's review of 15C remains
+the gate for professional release decisions; the release gate
+itself stays closed until blocking sign-off rows 1–10 close.
