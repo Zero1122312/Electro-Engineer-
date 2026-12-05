@@ -3,7 +3,7 @@
 **Date:** 2026-12-05 · **App:** 1.5.0+8 · **Engine:** 1.16.0 · **API:** 0.17.0
 **Tests:** 860 Python passed (2 skipped) · 604 Dart passed ·
 `flutter analyze` 0 errors / 0 warnings (144 info lints)
-**Commit:** COMMIT_SHA
+**Commit:** 4e201649eab89dddf78cd37c7e39f2fd939c12c4
 
 Mohamed's request (2026-12-05): «احنا نختار الكشاف وهو يدرس الإضاءة
 ويقولنا تمام ولا لسه محتاج تضيف كشاف كمان أو نغير نوع الكشاف أو أي
@@ -160,7 +160,7 @@ absolute photometry uses −1, which is handled).
   NEED MORE → Apply → PASS, lighting report first page).
   Method: widget-test renders at desktop size with the real
   editor (widget-test renders at 1440×900 desktop size with the real editor and real fonts, plus the generated report PDF rendered to PNG), the same method as 15B1/15B2.
-- Push: commit COMMIT_SHA on `main` (snapshot route;
+- Push: commit 4e201649eab89dddf78cd37c7e39f2fd939c12c4 on `main` (snapshot route;
   `.github/workflows/*` untouched). CI (flutter / python /
   windows-build) follows; Mohamed checks Actions.
 
