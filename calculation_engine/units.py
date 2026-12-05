@@ -153,7 +153,7 @@ def normalize_material(field: str, value: Any) -> str:
             return "Cu"
         if cleaned == "al":
             return "Al"
-    raise ValidationError(field, f"must be 'Cu' or 'Al', got {value!r}")
+    raise ValidationError(field, f"must be 'Cu' or 'Al', got {value!r}", code="err_choice")
 
 
 def normalize_insulation(field: str, value: Any) -> str:
@@ -162,7 +162,7 @@ def normalize_insulation(field: str, value: Any) -> str:
         cleaned = value.strip().upper()
         if cleaned in INSULATIONS:
             return cleaned
-    raise ValidationError(field, f"must be 'PVC' or 'XLPE', got {value!r}")
+    raise ValidationError(field, f"must be 'PVC' or 'XLPE', got {value!r}", code="err_choice")
 
 
 # ---------------------------------------------------------------------------

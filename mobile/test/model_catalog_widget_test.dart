@@ -138,6 +138,8 @@ void main() {
       await tester.tap(find.byKey(const Key("open_models")));
       await tester.pumpAndSettle();
 
+      // Phase 15B2 grew the catalog to 25 models; the sheet list is
+      // lazy, so scroll each original 15B1 model into view.
       for (final id in [
         "desk",
         "office_chair",
@@ -145,6 +147,14 @@ void main() {
         "panel_surface",
         "ac_indoor",
       ]) {
+        await tester.scrollUntilVisible(
+          find.byKey(Key("cad_model_$id")),
+          120,
+          scrollable: find.descendant(
+            of: find.byKey(const Key("cad_model_grid")),
+            matching: find.byType(Scrollable),
+          ),
+        );
         expect(find.byKey(Key("cad_model_$id")), findsOneWidget, reason: id);
       }
       expect(find.byKey(const Key("cad_model_caveat")), findsOneWidget);

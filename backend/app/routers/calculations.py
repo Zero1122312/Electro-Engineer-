@@ -58,6 +58,7 @@ from calculation_engine import (
     drawing_suggest_layout,
     drawing_transform,
     model3d_catalog,
+    model3d_collisions,
     model3d_geometry,
     drawing_validate_plan,
     ai_answer,
@@ -144,6 +145,7 @@ _CALCULATORS = {
     "drawing_transform": drawing_transform,
     "model3d_geometry": model3d_geometry,
     "model3d_catalog": model3d_catalog,
+    "model3d_collisions": model3d_collisions,
 }
 
 
@@ -155,7 +157,7 @@ def run_calculation(payload: CalculationRequest) -> dict[str, Any]:
     except ValidationError as exc:
         raise HTTPException(
             status_code=422,
-            detail={"field": exc.field, "message": exc.message},
+            detail={"field": exc.field, "message": exc.message, "code": exc.code},
         ) from exc
     except TypeError as exc:  # unknown / missing input keys
         raise HTTPException(status_code=422, detail=str(exc)) from exc

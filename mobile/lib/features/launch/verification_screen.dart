@@ -39,6 +39,41 @@ class VerificationScreen extends ConsumerWidget {
         children: [
           Text(s.t("ver_subtitle"), style: theme.textTheme.titleMedium),
           const SizedBox(height: 12),
+          Builder(builder: (context) {
+            final gate = releaseGate();
+            return Card(
+              color: gate.gateOpen
+                  ? theme.colorScheme.primaryContainer
+                  : theme.colorScheme.errorContainer,
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(children: [
+                      Icon(gate.gateOpen ? Icons.lock_open : Icons.lock,
+                          color: gate.gateOpen
+                              ? theme.colorScheme.primary
+                              : theme.colorScheme.error),
+                      const SizedBox(width: 8),
+                      Text(s.t("gate_banner_title"),
+                          style: theme.textTheme.titleMedium),
+                    ]),
+                    const SizedBox(height: 8),
+                    Text(
+                      gate.gateOpen ? s.t("gate_open") : s.t("gate_preliminary"),
+                      style: theme.textTheme.titleSmall,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(gate.gateOpen
+                        ? s.t("gate_banner_open")
+                        : "${s.t("gate_banner_closed")} (${gate.blockingOpen})"),
+                  ],
+                ),
+              ),
+            );
+          }),
+          const SizedBox(height: 12),
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),

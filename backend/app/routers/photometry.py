@@ -42,7 +42,7 @@ def photometry_import(payload: PhotometryImportIn, request: Request) -> dict[str
     except ValidationError as exc:
         raise HTTPException(
             status_code=422,
-            detail={"field": exc.field, "message": exc.message},
+            detail={"field": exc.field, "message": exc.message, "code": exc.code},
         ) from exc
     out = result.to_dict()
     if payload.save:
@@ -54,7 +54,7 @@ def photometry_import(payload: PhotometryImportIn, request: Request) -> dict[str
         except ValidationError as exc:
             raise HTTPException(
                 status_code=422,
-                detail={"field": exc.field, "message": exc.message},
+                detail={"field": exc.field, "message": exc.message, "code": exc.code},
             ) from exc
         out["saved_luminaire"] = saved
     return out

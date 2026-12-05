@@ -77,6 +77,11 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
   String _luminaireId = "led_panel_600x600_36w";
   String? _placementModelId;
   double _placementRotation = 0;
+  List<(double, double)> _trayPoints = [];
+  String? _ghostTintKey;
+  Color? _ghostTintCache;
+  String? _collisionKey;
+  List<CollisionFinding> _collisionCache = const [];
   Offset? _coords;
   CadSnap? _snap;
   List<(double, double)> _wallPoints = [];
@@ -832,6 +837,20 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
 
   PlacedObject _rotatePlacedObject(PlacedObject o, double deg) {
     if (o.raw == null) {
+      if (o.points != null) {
+        // Run geometry ignores rotationDeg: rotate the points
+        // around the footprint bbox centre instead.
+        final c = placedObjectCenter(o);
+        final theta = deg * pi / 180;
+        final co = cos(theta), si = sin(theta);
+        return o.copyWith(points: [
+          for (final p in o.points!)
+            (
+              c.$1 + (p.$1 - c.$1) * co - (p.$2 - c.$2) * si,
+              c.$2 + (p.$1 - c.$1) * si + (p.$2 - c.$2) * co,
+            )
+        ]);
+      }
       return o.copyWith(rotationDeg: (o.rotationDeg + deg) % 360.0);
     }
     final raw = Map<String, dynamic>.from(o.raw!);
@@ -1203,19 +1222,34 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
     _scheduleLive();
   }
 
-  /// Phase 15B placement: tap places the catalog model at the
-  /// snapped point (wall snap arrives in 15B2; wall models mount at
-  /// their default height). R rotates the ghost 0/90/180/270.
+  /// Phase 15B placement + 15B2 snap (plan §5.3): wall models snap
+  /// their back face to a nearby wall and auto-rotate; floor models
+  /// flush-snap a parallel edge; cable-tray runs collect tap points
+  /// until Finish. R rotates the ghost 0/90/180/270.
   void _placeModel(Offset sp) {
     final modelId = _placementModelId;
     final def = modelId == null ? null : model3dDefById(modelId);
     if (def == null) return;
+    if (def.mount == "run") {
+      final pt = (sp.dx, sp.dy);
+      if (_trayPoints.isNotEmpty) {
+        final last = _trayPoints.last;
+        if ((pt.$1 - last.$1).abs() < 1e-9 &&
+            (pt.$2 - last.$2).abs() < 1e-9) {
+          return;
+        }
+      }
+      setState(() => _trayPoints = [..._trayPoints, pt]);
+      return;
+    }
+    final snapped = snapModelPlacement(
+        _st.plan, def, (sp.dx, sp.dy), _placementRotation);
     final obj = PlacedObject(
       id: _nextId("OBJ"),
       modelId: def.id,
-      x: sp.dx,
-      y: sp.dy,
-      rotationDeg: _placementRotation,
+      x: snapped.center.$1,
+      y: snapped.center.$2,
+      rotationDeg: snapped.rotationDeg,
       mountHeightM: def.defaultMountHeightM,
     );
     _mutate(() {
@@ -1225,22 +1259,130 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
     });
   }
 
+  bool get _placingRun {
+    if (_tool != CadTool.placeModel || _placementModelId == null) {
+      return false;
+    }
+    return model3dDefById(_placementModelId!)?.mount == "run";
+  }
+
+  (double, double)? get _trayCursor {
+    if (!_placingRun) return null;
+    final at = _coords;
+    if (at == null) return null;
+    final pt = (at.dx, at.dy);
+    if (_trayPoints.isNotEmpty && _trayPoints.last == pt) return null;
+    return pt;
+  }
+
+  List<(double, double)> get _trayGhostPoints {
+    final pts = [..._trayPoints];
+    final cursor = _trayCursor;
+    if (cursor != null) pts.add(cursor);
+    return pts;
+  }
+
+  double get _trayLengthM {
+    final pts = _trayGhostPoints;
+    var total = 0.0;
+    for (var i = 0; i + 1 < pts.length; i++) {
+      total += sqrt(
+          pow(pts[i + 1].$1 - pts[i].$1, 2) + pow(pts[i + 1].$2 - pts[i].$2, 2));
+    }
+    return total;
+  }
+
+  void _finishTray() {
+    final s = ref.read(stringsProvider);
+    final def = model3dDefById(_placementModelId ?? "");
+    if (def == null) return;
+    try {
+      validateRunPoints(_trayPoints, "points");
+    } on CalcValidationException {
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(s.t("cad_tray_invalid"))));
+      return;
+    }
+    final obj = PlacedObject(
+      id: _nextId("OBJ"),
+      modelId: def.id,
+      mountHeightM: def.defaultMountHeightM,
+      points: _trayPoints,
+    );
+    _mutate(() {
+      _st.plan = _st.plan.copyWith(
+          placedObjects: [..._st.plan.placedObjects, obj]);
+      _selection = {selObject(obj.id)};
+      _trayPoints = [];
+    });
+  }
+
+  void _cancelTray() => setState(() => _trayPoints = []);
+
   PlacedObject? get _modelGhost {
     if (_tool != CadTool.placeModel || _placementModelId == null) {
       return null;
     }
-    final at = _coords;
-    if (at == null) return null;
     final def = model3dDefById(_placementModelId!);
     if (def == null) return null;
+    if (def.mount == "run") {
+      final pts = _trayGhostPoints;
+      if (pts.length < 2) return null;
+      try {
+        validateRunPoints(pts, "points");
+      } on CalcValidationException {
+        return null;
+      }
+      return PlacedObject(
+        id: "__ghost",
+        modelId: def.id,
+        mountHeightM: def.defaultMountHeightM,
+        points: pts,
+      );
+    }
+    final at = _coords;
+    if (at == null) return null;
+    final snapped = snapModelPlacement(
+        _st.plan, def, (at.dx, at.dy), _placementRotation);
     return PlacedObject(
       id: "__ghost",
       modelId: def.id,
-      x: at.dx,
-      y: at.dy,
-      rotationDeg: _placementRotation,
+      x: snapped.center.$1,
+      y: snapped.center.$2,
+      rotationDeg: snapped.rotationDeg,
       mountHeightM: def.defaultMountHeightM,
     );
+  }
+
+  /// Ghost tint (plan §5.3): green clean, amber warning, red hard.
+  Color? get _modelGhostTint {
+    final ghost = _modelGhost;
+    if (ghost == null) return null;
+    final key =
+        "${identityHashCode(_st.plan)}|${_st.plan.placedObjects.length}|${ghost.modelId}|${ghost.x}|${ghost.y}|${ghost.rotationDeg}|${ghost.mountHeightM}|${ghost.points}";
+    if (_ghostTintKey == key) return _ghostTintCache;
+    final severity = ghostCollisionSeverity(_st.plan, ghost);
+    final tint = switch (severity) {
+      2 => const Color(0xFFC62828),
+      1 => const Color(0xFFF9A825),
+      _ => const Color(0xFF2E7D32),
+    };
+    _ghostTintKey = key;
+    _ghostTintCache = tint;
+    return tint;
+  }
+
+  /// Current-plan collision findings (cached by plan identity).
+  List<CollisionFinding> get _collisions {
+    final key =
+        "${identityHashCode(_st.plan)}|${_st.plan.placedObjects.length}";
+    if (_collisionKey == key) return _collisionCache;
+    final findings = _st.plan.placedObjects.isEmpty
+        ? const <CollisionFinding>[]
+        : collisionFindingsForPlan(_st.plan);
+    _collisionKey = key;
+    _collisionCache = findings;
+    return findings;
   }
 
   void _tapSelect(Offset p, AppStrings s) {
@@ -2536,15 +2678,39 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
 
   Future<void> _export(AppStrings s, String kind) async {
     switch (kind) {
-      case "pdf":
-        await sharePlanPdf(_st.plan, s,
-            validation: _validation, route: _route, heatmap: _heatmap);
-      case "pdfA3":
+      case "pdf" || "pdfA3":
+        // Phase 15B2 (plan §5.6): furniture toggle, default ON for
+        // client presentation, OFF for pure electrical submission.
+        var showFurniture = true;
+        if (_st.plan.placedObjects.isNotEmpty) {
+          final picked = await showDialog<bool>(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              title: Text(s.t("drawing_export_pdf")),
+              content: Text(s.t("cad_pdf_furniture_q")),
+              actions: [
+                TextButton(
+                  key: const Key("cad_pdf_no_furniture"),
+                  onPressed: () => Navigator.pop(ctx, false),
+                  child: Text(s.t("cad_pdf_furniture_off")),
+                ),
+                FilledButton(
+                  key: const Key("cad_pdf_with_furniture"),
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: Text(s.t("cad_pdf_furniture_on")),
+                ),
+              ],
+            ),
+          );
+          if (picked == null) return;
+          showFurniture = picked;
+        }
         await sharePlanPdf(_st.plan, s,
             validation: _validation,
             route: _route,
-            a3: true,
-            heatmap: _heatmap);
+            a3: kind == "pdfA3",
+            heatmap: _heatmap,
+            showFurniture: showFurniture);
       case "dxf":
         await Clipboard.setData(ClipboardData(text: planToDxf(_st.plan)));
         _snack(s.t("drawing_copied"));
@@ -2597,6 +2763,7 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
                 if (pointInPolygon(o.x, o.y, room.points))
                   o.copyWith(x: o.x - room.x, y: o.y - room.y),
             ],
+            platePoints: room3dPlatePoints(_st.plan.devices, room),
           ),
         ),
       ),
@@ -2614,6 +2781,9 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
       if (tool != CadTool.dimension) {
         _dimStart = null;
         _dimCursor = null;
+      }
+      if (tool != CadTool.placeModel) {
+        _trayPoints = [];
       }
       _activeLayer = switch (tool) {
         CadTool.wall || CadTool.room => "walls",
@@ -2643,6 +2813,7 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
     if (_tool == CadTool.dimension && _dimStart != null) {
       return "cad_hint_dimension_second";
     }
+    if (_placingRun) return "cad_hint_place_tray";
     return _tool.hintKey;
   }
 
@@ -2767,6 +2938,7 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
             if (o.id == object.id) object else o
         ]);
       }),
+      onSelectObject: (id) => setState(() => _selection = {selObject(id)}),
       onBulkMove: () => _mutate(() {
         for (final key in _selection) {
           _moveObject(_st, key, 0.5, 0.5);
@@ -2812,6 +2984,9 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
               dragBox: _dragBox,
               roomRect: _roomRect,
               modelGhost: _modelGhost,
+              modelGhostTint: _modelGhostTint,
+              trayPoints: _placingRun ? _trayPoints : const [],
+              trayCursor: _trayCursor,
               heatmap: _heatmap,
               isolux: _isolux,
               printFrame: _printFrame,
@@ -2823,8 +2998,33 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
               onDragUpdatePlan: _onDragUpdate,
               onDragEndPlan: _onDragEnd,
               onHoverPlan: _updateCoords,
-              overlay: _wallPoints.length >= 2
+              overlay: _placingRun && _trayPoints.isNotEmpty
                   ? Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Chip(
+                          key: const Key("cad_tray_length_chip"),
+                          label: Text(
+                              "${s.t("cad_tray_length")}: ${_trayLengthM.toStringAsFixed(2)} m"),
+                        ),
+                        const SizedBox(width: 8),
+                        FilledButton.icon(
+                          key: const Key("cad_finish_tray"),
+                          icon: const Icon(Icons.check, size: 16),
+                          label: Text(s.t("cad_finish_tray")),
+                          onPressed:
+                              _trayPoints.length >= 2 ? _finishTray : null,
+                        ),
+                        const SizedBox(width: 8),
+                        OutlinedButton(
+                          key: const Key("cad_cancel_tray"),
+                          onPressed: _cancelTray,
+                          child: Text(s.t("cad_cancel_tray")),
+                        ),
+                      ],
+                    )
+                  : _wallPoints.length >= 2
+                      ? Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         FilledButton.icon(
@@ -2859,8 +3059,35 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
           roomName: _activeRoom?.name,
           hasPlacedObjects: _activeRoom != null &&
               _st.plan.placedObjects.any((o) =>
-                  pointInPolygon(o.x, o.y, _activeRoom!.points)),
+                  pointInPolygon(placedObjectCenter(o).$1,
+                      placedObjectCenter(o).$2, _activeRoom!.points)),
         ),
+        if (_st.plan.placedObjects.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Chip(
+                key: const Key("cad_collision_status"),
+                avatar: Icon(
+                  _collisions.isEmpty
+                      ? Icons.check_circle
+                      : _collisions.any((f) => f.severity == "hard")
+                          ? Icons.error
+                          : Icons.warning_amber,
+                  size: 16,
+                  color: _collisions.isEmpty
+                      ? Colors.green
+                      : _collisions.any((f) => f.severity == "hard")
+                          ? Colors.red
+                          : Colors.amber.shade800,
+                ),
+                label: Text(_collisions.isEmpty
+                    ? s.t("cad_collision_none")
+                    : "${s.t("cad_collision_title")}: ${_collisions.length} · ${s.t("cad_collision_hard")}: ${_collisions.where((f) => f.severity == "hard").length}"),
+              ),
+            ),
+          ),
         if (_validation != null || _route != null)
           Container(
             constraints: const BoxConstraints(maxHeight: 240),
@@ -2999,8 +3226,29 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
                   setState(() {
                     _placementModelId = def.id;
                     _placementRotation = 0;
+                    _trayPoints = [];
                   });
                   _setTool(CadTool.placeModel);
+                },
+                // Phase 15B2 linked entries (plan §3.4): electrical
+                // points create plan devices, not placed objects.
+                onPickPoint: (kind) {
+                  switch (kind) {
+                    case "luminaire":
+                      showLuminaireCatalogSheet(
+                        context,
+                        strings: s,
+                        luminaires: ref.read(allLuminairesProvider),
+                        onPick: (lum) {
+                          setState(() => _luminaireId = lum.id);
+                          _setTool(CadTool.placeLuminaire);
+                        },
+                      );
+                    case "socket":
+                      _setTool(CadTool.placeSocket);
+                    case "switch":
+                      _setTool(CadTool.placeSwitch);
+                  }
                 },
               ),
               onDimKind: (k) => setState(() => _dimKind = k),

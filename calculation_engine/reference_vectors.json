@@ -9,6 +9,7 @@
     "r_ohm_per_km": 2.0938749999999997,
     "x_ohm_per_km": 0.08
    },
+   "expected_warnings": [],
    "id": "A_voltage_drop_3ph",
    "inputs": {
     "conductor_temp_c": 70,
@@ -30,6 +31,7 @@
     "ok": true,
     "r_ohm_per_km": 8.375499999999999
    },
+   "expected_warnings": [],
    "id": "G_voltage_drop_1ph",
    "inputs": {
     "conductor_temp_c": 70,
@@ -59,6 +61,7 @@
     "voltage_drop_pct": 0.6028465913640697,
     "voltage_drop_v": 2.411386365456279
    },
+   "expected_warnings": [],
    "id": "B_cable_sizing",
    "inputs": {
     "ambient_temp_c": 40,
@@ -90,6 +93,7 @@
     "voltage_drop_pct": 4.018977275760465,
     "voltage_drop_v": 16.07590910304186
    },
+   "expected_warnings": [],
    "id": "E_cable_voltage_drop_upsize",
    "inputs": {
     "ambient_temp_c": 30,
@@ -122,6 +126,9 @@
     "voltage_drop_pct": 0.18220206011406975,
     "voltage_drop_v": 0.728808240456279
    },
+   "expected_warnings": [
+    "warn_sc_upsize"
+   ],
    "id": "F_cable_short_circuit",
    "inputs": {
     "ambient_temp_c": 30,
@@ -155,6 +162,7 @@
     "voltage_drop_pct": 0.6028465913640697,
     "voltage_drop_v": 2.411386365456279
    },
+   "expected_warnings": [],
    "id": "H_cable_grouping",
    "inputs": {
     "ambient_temp_c": 30,
@@ -187,6 +195,7 @@
     "total_power_w": 192,
     "uf": 0.52
    },
+   "expected_warnings": [],
    "id": "C_lighting_lumen",
    "inputs": {
     "ceiling_height_m": 3.2,
@@ -209,13 +218,16 @@
     "demand_kva": 4.426019951840385,
     "demand_kw": 3.824,
     "imbalance_pct": 37.65610378628432,
-    "ok": true,
+    "ok": false,
     "phase_l1_kva": 1.7320261437908497,
     "phase_l2_kva": 1.5175232198142417,
     "phase_l3_kva": 1.1764705882352942,
     "suggested_breaker_a": 10,
     "suggested_transformer_kva": 25
    },
+   "expected_warnings": [
+    "warn_imbalance"
+   ],
    "id": "D_load_schedule",
    "inputs": {
     "items": [
@@ -372,6 +384,9 @@
     "source_ik_ka": 15.155444566227676,
     "z_total_ohm": 0.017889789071225376
    },
+   "expected_warnings": [
+    "warn_panel_guidance"
+   ],
    "id": "P_fault_transformer",
    "inputs": {
     "cable_chain": [
@@ -404,6 +419,9 @@
     "source_ik_ka": 26.25,
     "z_total_ohm": 0.012480982173148952
    },
+   "expected_warnings": [
+    "warn_panel_guidance"
+   ],
    "id": "Q_fault_utility",
    "inputs": {
     "cable_chain": [
@@ -445,6 +463,10 @@
     "phase_l2_a": 27.39696836207477,
     "phase_l3_a": 20.42546386161004
    },
+   "expected_warnings": [
+    "warn_imbalance",
+    "warn_panel_guidance"
+   ],
    "id": "R_panel_design",
    "inputs": {
     "circuits": [
@@ -517,6 +539,9 @@
     "selected_kva": 500,
     "total_loss_w": 4450.0
    },
+   "expected_warnings": [
+    "warn_power_guidance"
+   ],
    "id": "S_transformer",
    "inputs": {
     "demand_kva": 400,
@@ -541,6 +566,10 @@
     "step_pct": 49.01960784313726,
     "voltage_dip_pct": 6.593406593406594
    },
+   "expected_warnings": [
+    "warn_dol_starting",
+    "warn_power_guidance"
+   ],
    "id": "T_generator",
    "inputs": {
     "largest_motor_kw": 30,
@@ -565,6 +594,9 @@
     "selected_kva": 30,
     "total_blocks": 16
    },
+   "expected_warnings": [
+    "warn_power_guidance"
+   ],
    "id": "U_ups",
    "inputs": {
     "autonomy_min": 15,
@@ -587,6 +619,9 @@
     "step_kvar": 5,
     "steps_count": 12
    },
+   "expected_warnings": [
+    "warn_power_guidance"
+   ],
    "id": "V_pf_correction",
    "inputs": {
     "load_kw": 100,
@@ -607,6 +642,10 @@
     "required_rods": 5,
     "utilization_factor": 0.75
    },
+   "expected_warnings": [
+    "warn_earth_target",
+    "warn_power_guidance"
+   ],
    "id": "W_earthing",
    "inputs": {
     "earthing_system": "TT",
@@ -1030,6 +1069,7 @@
     "voltage_drop_pct": 0.9789012787874845,
     "voltage_drop_v": 3.9156051151499383
    },
+   "expected_warnings": [],
    "id": "AM_elsewedy_free_air",
    "inputs": {
     "ambient_temp_c": 40,
@@ -1062,6 +1102,9 @@
     "voltage_drop_pct": 1.4181550369120277,
     "voltage_drop_v": 5.672620147648111
    },
+   "expected_warnings": [
+    "warn_sc_upsize"
+   ],
    "id": "AN_elsewedy_ground_sc",
    "inputs": {
     "ambient_temp_c": 25,
@@ -1095,6 +1138,7 @@
     "voltage_drop_pct": 3.5546434164393443,
     "voltage_drop_v": 14.218573665757377
    },
+   "expected_warnings": [],
    "id": "AO_elsewedy_vd_upsize",
    "inputs": {
     "ambient_temp_c": 30,
@@ -3335,6 +3379,7 @@
     "z_base_m": 0.0,
     "z_top_m": 0.75
    },
+   "expected_warnings": [],
    "id": "CA_model3d_desk_defaults",
    "inputs": {
     "model_id": "desk"
@@ -3351,6 +3396,7 @@
     "ok": true,
     "volume_m3": 0.0612
    },
+   "expected_warnings": [],
    "id": "CB_model3d_desk_rot90",
    "inputs": {
     "model_id": "desk",
@@ -3368,6 +3414,7 @@
     "ok": true,
     "volume_m3": 0.0612
    },
+   "expected_warnings": [],
    "id": "CC_model3d_desk_rot45",
    "inputs": {
     "model_id": "desk",
@@ -3385,6 +3432,7 @@
     "primitive_count": 4,
     "volume_m3": 0.138
    },
+   "expected_warnings": [],
    "id": "CD_model3d_desk_override",
    "inputs": {
     "model_id": "desk",
@@ -3393,10 +3441,1952 @@
      "width_m": 1.6
     }
    }
+  },
+  {
+   "calculator": "model3d_collisions",
+   "expected": {
+    "finding_count": 1,
+    "hard_count": 1,
+    "max_overlap_m2": 0.18,
+    "object_count": 2,
+    "ok": true,
+    "overlap_count": 1,
+    "warning_count": 0
+   },
+   "id": "CG_model3d_collisions_overlap",
+   "inputs": {
+    "plan": {
+     "name": "15B2",
+     "placed_objects": [
+      {
+       "id": "d1",
+       "model_id": "desk",
+       "x": 2,
+       "y": 2
+      },
+      {
+       "id": "d2",
+       "model_id": "desk",
+       "x": 2.9,
+       "y": 2
+      }
+     ],
+     "rooms": [
+      {
+       "ceiling_height_m": 3.0,
+       "id": "R1",
+       "length_m": 6,
+       "name": "Office",
+       "use_type": "office",
+       "width_m": 4,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    }
+   }
+  },
+  {
+   "calculator": "model3d_collisions",
+   "expected": {
+    "finding_count": 0,
+    "max_overlap_m2": 0.0,
+    "ok": true,
+    "overlap_count": 0
+   },
+   "id": "CH_model3d_collisions_touching",
+   "inputs": {
+    "plan": {
+     "name": "15B2",
+     "placed_objects": [
+      {
+       "id": "d1",
+       "model_id": "desk",
+       "x": 2,
+       "y": 2
+      },
+      {
+       "id": "d2",
+       "model_id": "desk",
+       "x": 3.2,
+       "y": 2
+      }
+     ],
+     "rooms": [
+      {
+       "ceiling_height_m": 3.0,
+       "id": "R1",
+       "length_m": 6,
+       "name": "Office",
+       "use_type": "office",
+       "width_m": 4,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    }
+   }
+  },
+  {
+   "calculator": "model3d_collisions",
+   "expected": {
+    "finding_count": 1,
+    "min_clearance_m": 0.03,
+    "ok": true,
+    "wall_clearance_count": 1
+   },
+   "id": "CI_model3d_collisions_wall_clearance",
+   "inputs": {
+    "plan": {
+     "name": "15B2",
+     "placed_objects": [
+      {
+       "id": "d1",
+       "model_id": "desk",
+       "rotation_deg": 45,
+       "x": 3,
+       "y": 0.6663961030678928
+      }
+     ],
+     "rooms": [
+      {
+       "ceiling_height_m": 3.0,
+       "id": "R1",
+       "length_m": 6,
+       "name": "Office",
+       "use_type": "office",
+       "width_m": 4,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    }
+   }
+  },
+  {
+   "calculator": "model3d_collisions",
+   "expected": {
+    "ceiling_exceed_count": 1,
+    "finding_count": 1,
+    "hard_count": 1,
+    "min_clearance_m": 0.1,
+    "ok": true
+   },
+   "id": "CJ_model3d_collisions_ceiling",
+   "inputs": {
+    "plan": {
+     "name": "15B2",
+     "placed_objects": [
+      {
+       "id": "ac1",
+       "model_id": "ac_indoor",
+       "mount_height_m": 2.4,
+       "rotation_deg": 180,
+       "x": 3,
+       "y": 3.89
+      }
+     ],
+     "rooms": [
+      {
+       "ceiling_height_m": 2.6,
+       "id": "R1",
+       "length_m": 6,
+       "name": "Office",
+       "use_type": "office",
+       "width_m": 4,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    }
+   }
+  },
+  {
+   "calculator": "model3d_collisions",
+   "expected": {
+    "finding_count": 1,
+    "max_overlap_m2": 0.225,
+    "ok": true,
+    "overlap_count": 1
+   },
+   "id": "CK_model3d_collisions_chair_under_desk",
+   "inputs": {
+    "plan": {
+     "name": "15B2",
+     "placed_objects": [
+      {
+       "id": "d1",
+       "model_id": "desk",
+       "x": 3,
+       "y": 2
+      },
+      {
+       "id": "c1",
+       "model_id": "dining_chair",
+       "x": 3,
+       "y": 2
+      }
+     ],
+     "rooms": [
+      {
+       "ceiling_height_m": 3.0,
+       "id": "R1",
+       "length_m": 6,
+       "name": "Office",
+       "use_type": "office",
+       "width_m": 4,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    }
+   }
+  },
+  {
+   "calculator": "model3d_geometry",
+   "expected": {
+    "bbox_d_m": 2.95,
+    "bbox_h_m": 0.05,
+    "bbox_w_m": 5.15,
+    "face_count": 12,
+    "footprint_area_m2": 2.34,
+    "length_m": 7.8,
+    "ok": true,
+    "primitive_count": 2,
+    "volume_m3": 0.117,
+    "z_base_m": 2.6,
+    "z_top_m": 2.65
+   },
+   "expected_warnings": [],
+   "id": "CL_model3d_tray_run",
+   "inputs": {
+    "model_id": "cable_tray",
+    "points": [
+     [
+      0.5,
+      3.8
+     ],
+     [
+      5.5,
+      3.8
+     ],
+     [
+      5.5,
+      1.0
+     ]
+    ]
+   }
+  },
+  {
+   "calculator": "model3d_geometry",
+   "expected": {
+    "bbox_d_m": 0.65,
+    "bbox_h_m": 1.8,
+    "bbox_w_m": 0.7,
+    "face_count": 30,
+    "footprint_area_m2": 0.455,
+    "load_w": 150.0,
+    "ok": true,
+    "primitive_count": 5,
+    "volume_m3": 0.842208,
+    "z_base_m": 0.0,
+    "z_top_m": 1.8
+   },
+   "expected_warnings": [],
+   "id": "CO_model3d_fridge_defaults",
+   "inputs": {
+    "model_id": "fridge"
+   }
+  },
+  {
+   "calculator": "model3d_geometry",
+   "expected": {
+    "bbox_d_m": 0.65,
+    "bbox_h_m": 0.8,
+    "bbox_w_m": 0.4,
+    "face_count": 29,
+    "footprint_area_m2": 0.26,
+    "ok": true,
+    "primitive_count": 5,
+    "volume_m3": 0.06661
+   },
+   "expected_warnings": [],
+   "id": "CP_model3d_wc_defaults",
+   "inputs": {
+    "model_id": "wc"
+   }
+  },
+  {
+   "calculator": "model3d_geometry",
+   "expected": {
+    "bbox_d_m": 0.6,
+    "bbox_h_m": 1.12,
+    "bbox_w_m": 1.8,
+    "face_count": 210,
+    "footprint_area_m2": 1.08,
+    "ok": true,
+    "primitive_count": 10,
+    "volume_m3": 0.9808582123136195,
+    "z_base_m": 0.0,
+    "z_top_m": 1.12
+   },
+   "expected_warnings": [],
+   "id": "CQ_model3d_kitchen_counter_defaults",
+   "inputs": {
+    "model_id": "kitchen_counter"
+   }
+  },
+  {
+   "calculator": "model3d_geometry",
+   "expected": {
+    "bbox_d_m": 0.44,
+    "bbox_h_m": 0.88,
+    "bbox_w_m": 0.44,
+    "face_count": 150,
+    "footprint_area_m2": 0.1368958728377156,
+    "load_w": 1500,
+    "ok": true,
+    "primitive_count": 5,
+    "volume_m3": 0.130721722316,
+    "z_base_m": 1.52,
+    "z_top_m": 2.4
+   },
+   "expected_warnings": [],
+   "id": "CR_model3d_water_heater_defaults",
+   "inputs": {
+    "model_id": "water_heater"
+   }
+  },
+  {
+   "calculator": "model3d_geometry",
+   "expected": {
+    "bbox_d_m": 1.4,
+    "bbox_h_m": 1.98,
+    "bbox_w_m": 3.4,
+    "face_count": 66,
+    "footprint_area_m2": 4.76,
+    "ok": true,
+    "primitive_count": 6,
+    "volume_m3": 8.138909716694116
+   },
+   "expected_warnings": [],
+   "id": "CS_model3d_generator_kva400",
+   "inputs": {
+    "model_id": "generator",
+    "params": {
+     "kva": 400
+    }
+   }
+  },
+  {
+   "calculator": "model3d_geometry",
+   "expected": {
+    "bbox_d_m": 0.12,
+    "bbox_h_m": 1.2,
+    "bbox_w_m": 0.8,
+    "face_count": 30,
+    "footprint_area_m2": 0.096,
+    "ok": true,
+    "primitive_count": 5,
+    "volume_m3": 0.124404,
+    "z_base_m": 0.8,
+    "z_top_m": 2.0
+   },
+   "expected_warnings": [],
+   "id": "CT_model3d_panel_recessed_ways36",
+   "inputs": {
+    "model_id": "panel_recessed",
+    "params": {
+     "ways": 36
+    }
+   }
+  },
+  {
+   "calculator": "voltage_drop",
+   "expected": {
+    "drop_pct": 8.236495899030736,
+    "drop_v": 18.943940567770692,
+    "ok": false,
+    "r_ohm_per_km": 8.375499999999999
+   },
+   "expected_warnings": [
+    "warn_low_pf",
+    "warn_vd_exceeded"
+   ],
+   "id": "C15_vd_1ph_low_pf_limit",
+   "inputs": {
+    "conductor_temp_c": 70,
+    "current_a": 20,
+    "length_m": 80,
+    "limit_pct": 5,
+    "material": "Cu",
+    "pf": 0.7,
+    "phases": 1,
+    "size_mm2": 2.5,
+    "voltage_v": 230
+   },
+   "note": "1ph, pf<0.8 and drop over limit"
+  },
+  {
+   "calculator": "voltage_drop",
+   "expected": {
+    "drop_pct": 0.22666861779364264,
+    "drop_v": 0.9066744711745706,
+    "ok": true
+   },
+   "expected_warnings": [],
+   "id": "C15_vd_pf1_boundary",
+   "inputs": {
+    "conductor_temp_c": 70,
+    "current_a": 10,
+    "length_m": 10,
+    "limit_pct": 5,
+    "material": "Cu",
+    "pf": 1.0,
+    "phases": 3,
+    "size_mm2": 4,
+    "voltage_v": 400
+   },
+   "note": "pf=1 exact boundary, no warnings"
+  },
+  {
+   "calculator": "voltage_drop",
+   "expected": {
+    "drop_pct": 5.251040589062374,
+    "drop_v": 21.004162356249495,
+    "ok": false
+   },
+   "expected_warnings": [
+    "warn_vd_exceeded"
+   ],
+   "id": "C15_vd_extreme_length",
+   "inputs": {
+    "conductor_temp_c": 70,
+    "current_a": 10,
+    "length_m": 1000,
+    "limit_pct": 5,
+    "material": "Cu",
+    "pf": 0.9,
+    "phases": 3,
+    "size_mm2": 16,
+    "voltage_v": 400
+   },
+   "note": "extreme length exceeds limit"
+  },
+  {
+   "calculator": "voltage_drop",
+   "expected": {
+    "drop_pct": 0.21891292475901938,
+    "drop_v": 0.8756516990360775,
+    "ok": true
+   },
+   "expected_warnings": [
+    "warn_conductor_temp"
+   ],
+   "id": "C15_vd_conductor_temp",
+   "inputs": {
+    "conductor_temp_c": 90,
+    "current_a": 10,
+    "insulation": "PVC",
+    "length_m": 10,
+    "limit_pct": 5,
+    "material": "Cu",
+    "pf": 0.9,
+    "phases": 3,
+    "size_mm2": 4,
+    "voltage_v": 400
+   },
+   "note": "conductor temp above PVC Tmax"
+  },
+  {
+   "calculator": "voltage_drop",
+   "expected": {
+    "drop_pct": 2.3062971014492755,
+    "drop_v": 5.304483333333334,
+    "ok": true,
+    "x_ohm_per_km": 0.0
+   },
+   "expected_warnings": [],
+   "id": "C15_vd_zero_reactance",
+   "inputs": {
+    "conductor_temp_c": 70,
+    "current_a": 32,
+    "length_m": 25,
+    "limit_pct": 3,
+    "material": "Cu",
+    "pf": 0.95,
+    "phases": 1,
+    "reactance_ohm_per_km": 0,
+    "size_mm2": 6,
+    "voltage_v": 230
+   },
+   "note": "zero reactance edge"
+  },
+  {
+   "calculator": "voltage_drop",
+   "expected": {},
+   "expected_error": {
+    "code": "err_pf",
+    "field": "pf"
+   },
+   "id": "C15_vd_err_pf",
+   "inputs": {
+    "conductor_temp_c": 70,
+    "current_a": 10,
+    "length_m": 10,
+    "material": "Cu",
+    "pf": 1.2,
+    "phases": 3,
+    "size_mm2": 4,
+    "voltage_v": 400
+   }
+  },
+  {
+   "calculator": "voltage_drop",
+   "expected": {},
+   "expected_error": {
+    "code": "err_positive",
+    "field": "size_mm2"
+   },
+   "id": "C15_vd_err_size",
+   "inputs": {
+    "conductor_temp_c": 70,
+    "current_a": 10,
+    "length_m": 10,
+    "material": "Cu",
+    "pf": 0.9,
+    "phases": 3,
+    "size_mm2": 0,
+    "voltage_v": 400
+   }
+  },
+  {
+   "calculator": "voltage_drop",
+   "expected": {},
+   "expected_error": {
+    "code": "err_choice",
+    "field": "material"
+   },
+   "id": "C15_vd_err_material",
+   "inputs": {
+    "conductor_temp_c": 70,
+    "current_a": 10,
+    "length_m": 10,
+    "material": "Steel",
+    "pf": 0.9,
+    "phases": 3,
+    "size_mm2": 4,
+    "voltage_v": 400
+   }
+  },
+  {
+   "calculator": "size_cable",
+   "expected": {
+    "breaker_in_a": 16,
+    "ib_a": 16.0,
+    "iz_a": 21.0,
+    "ok": true,
+    "selected_size_mm2": 2.5
+   },
+   "expected_warnings": [],
+   "id": "C15_cable_ib_breaker_edge",
+   "inputs": {
+    "ambient_temp_c": 30,
+    "design_current_a": 16,
+    "grouped_circuits": 1,
+    "insulation": "PVC",
+    "length_m": 10,
+    "material": "Cu",
+    "pf": 0.95,
+    "phases": 1,
+    "reference": "iec_typical",
+    "voltage_drop_limit_pct": 5,
+    "voltage_v": 230
+   },
+   "note": "Ib exactly at 16 A breaker"
+  },
+  {
+   "calculator": "size_cable",
+   "expected": {
+    "breaker_in_a": 20,
+    "ib_a": 16.01,
+    "iz_a": 21.0,
+    "ok": true,
+    "selected_size_mm2": 2.5
+   },
+   "expected_warnings": [],
+   "id": "C15_cable_ib_above_edge",
+   "inputs": {
+    "ambient_temp_c": 30,
+    "design_current_a": 16.01,
+    "grouped_circuits": 1,
+    "insulation": "PVC",
+    "length_m": 10,
+    "material": "Cu",
+    "pf": 0.95,
+    "phases": 1,
+    "reference": "iec_typical",
+    "voltage_drop_limit_pct": 5,
+    "voltage_v": 230
+   },
+   "note": "Ib just above 16 A -> 20 A breaker"
+  },
+  {
+   "calculator": "size_cable",
+   "expected": {
+    "ib_a": 700.0,
+    "ok": false
+   },
+   "expected_warnings": [
+    "warn_no_size"
+   ],
+   "id": "C15_cable_no_breaker",
+   "inputs": {
+    "ambient_temp_c": 30,
+    "design_current_a": 700,
+    "grouped_circuits": 1,
+    "insulation": "PVC",
+    "length_m": 10,
+    "material": "Cu",
+    "pf": 0.9,
+    "phases": 3,
+    "reference": "iec_typical",
+    "voltage_drop_limit_pct": 5,
+    "voltage_v": 400
+   },
+   "note": "Ib above largest breaker -> ok=false, warn_no_size"
+  },
+  {
+   "calculator": "size_cable",
+   "expected": {
+    "breaker_in_a": 25,
+    "ib_a": 20.619652471058064,
+    "ok": true,
+    "selected_size_mm2": 4
+   },
+   "expected_warnings": [
+    "warn_low_pf"
+   ],
+   "id": "C15_cable_low_pf",
+   "inputs": {
+    "ambient_temp_c": 30,
+    "grouped_circuits": 1,
+    "insulation": "PVC",
+    "length_m": 20,
+    "load_power_kw": 10,
+    "material": "Cu",
+    "pf": 0.7,
+    "phases": 3,
+    "reference": "iec_typical",
+    "voltage_drop_limit_pct": 5,
+    "voltage_v": 400
+   },
+   "note": "pf<0.8 warning"
+  },
+  {
+   "calculator": "size_cable",
+   "expected": {
+    "ib_a": 24.056261216234407,
+    "kt": 0.55,
+    "ok": true,
+    "selected_size_mm2": 10.0
+   },
+   "expected_warnings": [
+    "warn_elsewedy_a1",
+    "warn_kt_clamped"
+   ],
+   "id": "C15_cable_elsewedy_kt_clamp",
+   "inputs": {
+    "ambient_temp_c": 60,
+    "grouped_circuits": 1,
+    "installation": "free_air",
+    "insulation": "PVC",
+    "length_m": 20,
+    "load_power_kw": 15,
+    "material": "Cu",
+    "pf": 0.9,
+    "phases": 3,
+    "reference": "elsewedy_eg",
+    "voltage_drop_limit_pct": 5,
+    "voltage_v": 400
+   },
+   "note": "Elsewedy kt table clamp at 60 C"
+  },
+  {
+   "calculator": "size_cable",
+   "expected": {
+    "breaker_in_a": 20,
+    "ok": true,
+    "sc_min_size_mm2": 109.99226644063928,
+    "selected_size_mm2": 120
+   },
+   "expected_warnings": [
+    "warn_sc_upsize"
+   ],
+   "id": "C15_cable_sc_upsize",
+   "inputs": {
+    "ambient_temp_c": 30,
+    "design_current_a": 20,
+    "disconnection_time_s": 0.4,
+    "grouped_circuits": 1,
+    "insulation": "PVC",
+    "length_m": 10,
+    "material": "Cu",
+    "pf": 0.9,
+    "phases": 3,
+    "reference": "iec_typical",
+    "short_circuit_ka": 20,
+    "voltage_drop_limit_pct": 5,
+    "voltage_v": 400
+   },
+   "note": "SC thermal forces larger size"
+  },
+  {
+   "calculator": "size_cable",
+   "expected": {
+    "ok": true,
+    "selected_size_mm2": 16,
+    "voltage_drop_pct": 2.184913043478261
+   },
+   "expected_warnings": [],
+   "id": "C15_cable_vd_limit_edge",
+   "inputs": {
+    "ambient_temp_c": 30,
+    "design_current_a": 32,
+    "grouped_circuits": 1,
+    "insulation": "PVC",
+    "length_m": 60,
+    "material": "Cu",
+    "pf": 1.0,
+    "phases": 1,
+    "reference": "iec_typical",
+    "voltage_drop_limit_pct": 3,
+    "voltage_v": 230
+   },
+   "note": "VD limit drives upsize"
+  },
+  {
+   "calculator": "size_cable",
+   "expected": {},
+   "expected_error": {
+    "code": "err_pf",
+    "field": "pf"
+   },
+   "id": "C15_cable_err_pf",
+   "inputs": {
+    "ambient_temp_c": 30,
+    "grouped_circuits": 1,
+    "insulation": "PVC",
+    "length_m": 20,
+    "load_power_kw": 10,
+    "material": "Cu",
+    "pf": 0,
+    "phases": 3,
+    "reference": "iec_typical",
+    "voltage_drop_limit_pct": 5,
+    "voltage_v": 400
+   }
+  },
+  {
+   "calculator": "size_cable",
+   "expected": {},
+   "expected_error": {
+    "code": "err_range",
+    "field": "phases"
+   },
+   "id": "C15_cable_err_phases",
+   "inputs": {
+    "ambient_temp_c": 30,
+    "grouped_circuits": 1,
+    "insulation": "PVC",
+    "length_m": 20,
+    "load_power_kw": 10,
+    "material": "Cu",
+    "pf": 0.9,
+    "phases": 2,
+    "reference": "iec_typical",
+    "voltage_drop_limit_pct": 5,
+    "voltage_v": 400
+   }
+  },
+  {
+   "calculator": "size_cable",
+   "expected": {},
+   "expected_error": {
+    "code": "err_range",
+    "field": "grouped_circuits"
+   },
+   "id": "C15_cable_err_grouped",
+   "inputs": {
+    "ambient_temp_c": 30,
+    "grouped_circuits": 25,
+    "insulation": "PVC",
+    "length_m": 20,
+    "load_power_kw": 10,
+    "material": "Cu",
+    "pf": 0.9,
+    "phases": 3,
+    "reference": "iec_typical",
+    "voltage_drop_limit_pct": 5,
+    "voltage_v": 400
+   }
+  },
+  {
+   "calculator": "size_cable",
+   "expected": {},
+   "expected_error": {
+    "code": "err_required",
+    "field": "load_power_kw"
+   },
+   "id": "C15_cable_err_both_loads",
+   "inputs": {
+    "ambient_temp_c": 30,
+    "design_current_a": 20,
+    "grouped_circuits": 1,
+    "insulation": "PVC",
+    "length_m": 20,
+    "load_power_kw": 10,
+    "material": "Cu",
+    "pf": 0.9,
+    "phases": 3,
+    "reference": "iec_typical",
+    "voltage_drop_limit_pct": 5,
+    "voltage_v": 400
+   }
+  },
+  {
+   "calculator": "load_schedule",
+   "expected": {
+    "demand_current_a": 9.11605688194146,
+    "demand_kva": 6.315789473684211,
+    "demand_kw": 6.0,
+    "imbalance_pct": 0.0,
+    "ok": true
+   },
+   "expected_warnings": [],
+   "id": "C15_load_balanced",
+   "inputs": {
+    "items": [
+     {
+      "demand_factor": 1.0,
+      "name": "A",
+      "pf": 0.95,
+      "phase": "L1",
+      "phases": 1,
+      "quantity": 1,
+      "unit_power_w": 2000
+     },
+     {
+      "demand_factor": 1.0,
+      "name": "B",
+      "pf": 0.95,
+      "phase": "L2",
+      "phases": 1,
+      "quantity": 1,
+      "unit_power_w": 2000
+     },
+     {
+      "demand_factor": 1.0,
+      "name": "C",
+      "pf": 0.95,
+      "phase": "L3",
+      "phases": 1,
+      "quantity": 1,
+      "unit_power_w": 2000
+     }
+    ],
+    "overall_diversity": 1.0,
+    "voltage_v": 400
+   },
+   "note": "balanced phases, no warnings"
+  },
+  {
+   "calculator": "load_schedule",
+   "expected": {
+    "connected_kw": 2.0,
+    "demand_kva": 0.0,
+    "demand_kw": 0.0,
+    "ok": true
+   },
+   "expected_warnings": [
+    "warn_zero_demand"
+   ],
+   "id": "C15_load_demand_zero",
+   "inputs": {
+    "items": [
+     {
+      "demand_factor": 0.0,
+      "name": "A",
+      "pf": 0.9,
+      "phases": 3,
+      "quantity": 2,
+      "unit_power_w": 1000
+     }
+    ],
+    "overall_diversity": 1.0,
+    "voltage_v": 400
+   },
+   "note": "all demand factors zero"
+  },
+  {
+   "calculator": "load_schedule",
+   "expected": {
+    "demand_kva": 7.142857142857143,
+    "demand_kw": 5.0,
+    "ok": true
+   },
+   "expected_warnings": [
+    "warn_low_pf"
+   ],
+   "id": "C15_load_low_pf_overall",
+   "inputs": {
+    "items": [
+     {
+      "demand_factor": 1.0,
+      "name": "Motor",
+      "pf": 0.7,
+      "phases": 3,
+      "quantity": 1,
+      "unit_power_w": 5000
+     }
+    ],
+    "overall_diversity": 1.0,
+    "voltage_v": 400
+   },
+   "note": "overall pf 0.7 warning"
+  },
+  {
+   "calculator": "load_schedule",
+   "expected": {},
+   "expected_error": {
+    "code": "err_required",
+    "field": "items"
+   },
+   "id": "C15_load_err_empty",
+   "inputs": {
+    "items": [],
+    "overall_diversity": 1.0,
+    "voltage_v": 400
+   }
+  },
+  {
+   "calculator": "load_schedule",
+   "expected": {},
+   "expected_error": {
+    "code": "err_df",
+    "field": "items[0].demand_factor"
+   },
+   "id": "C15_load_err_df",
+   "inputs": {
+    "items": [
+     {
+      "demand_factor": 1.5,
+      "name": "A",
+      "pf": 0.9,
+      "phases": 3,
+      "quantity": 1,
+      "unit_power_w": 1000
+     }
+    ],
+    "overall_diversity": 1.0,
+    "voltage_v": 400
+   }
+  },
+  {
+   "calculator": "lumen_method",
+   "expected": {
+    "achieved_lux": 394.6666666666667,
+    "n_required": 2,
+    "ok": true,
+    "room_index_k": 0.3896103896103896,
+    "uf": 0.37
+   },
+   "expected_warnings": [
+    "warn_uf_clamped"
+   ],
+   "id": "C15_lumen_k_low",
+   "inputs": {
+    "ceiling_height_m": 3.0,
+    "length_m": 2,
+    "luminaire_lumens": 2000,
+    "luminaire_watts": 20,
+    "maintenance_factor": 0.8,
+    "reflectance_set": "70/50/20",
+    "shr_max": 1.5,
+    "target_lux": 200,
+    "width_m": 1.5,
+    "working_plane_height_m": 0.8
+   },
+   "note": "K below UF table -> clamp"
+  },
+  {
+   "calculator": "lumen_method",
+   "expected": {
+    "achieved_lux": 324.8,
+    "n_required": 65,
+    "ok": true,
+    "room_index_k": 6.0,
+    "uf": 0.87
+   },
+   "expected_warnings": [
+    "warn_uf_clamped"
+   ],
+   "id": "C15_lumen_k_high",
+   "inputs": {
+    "ceiling_height_m": 3.0,
+    "length_m": 30,
+    "luminaire_lumens": 4000,
+    "luminaire_watts": 36,
+    "maintenance_factor": 0.8,
+    "reflectance_set": "70/50/20",
+    "shr_max": 1.5,
+    "target_lux": 300,
+    "width_m": 20,
+    "working_plane_height_m": 1.0
+   },
+   "note": "K above UF table -> clamp"
+  },
+  {
+   "calculator": "lumen_method",
+   "expected": {
+    "achieved_lux": 433.45454545454544,
+    "n_required": 9,
+    "ok": true
+   },
+   "expected_warnings": [
+    "warn_mf"
+   ],
+   "id": "C15_lumen_mf_warn",
+   "inputs": {
+    "ceiling_height_m": 3.0,
+    "length_m": 6,
+    "luminaire_lumens": 3200,
+    "luminaire_watts": 30,
+    "maintenance_factor": 0.5,
+    "reflectance_set": "70/50/20",
+    "shr_max": 1.5,
+    "target_lux": 300,
+    "width_m": 4,
+    "working_plane_height_m": 0.8
+   },
+   "note": "MF outside guidance range"
+  },
+  {
+   "calculator": "lumen_method",
+   "expected": {
+    "n_required": 1,
+    "ok": false,
+    "spacing_x_m": 3.0
+   },
+   "expected_warnings": [
+    "warn_spacing"
+   ],
+   "id": "C15_lumen_spacing_fail",
+   "inputs": {
+    "ceiling_height_m": 3.0,
+    "length_m": 6,
+    "luminaire_lumens": 6000,
+    "luminaire_watts": 50,
+    "maintenance_factor": 0.8,
+    "reflectance_set": "70/50/20",
+    "shr_max": 0.5,
+    "target_lux": 100,
+    "width_m": 4,
+    "working_plane_height_m": 0.8
+   },
+   "note": "spacing-to-height exceeds limit -> ok=false"
+  },
+  {
+   "calculator": "lumen_method",
+   "expected": {},
+   "expected_error": {
+    "code": "err_pf",
+    "field": "maintenance_factor"
+   },
+   "id": "C15_lumen_err_mf",
+   "inputs": {
+    "ceiling_height_m": 3.0,
+    "length_m": 6,
+    "luminaire_lumens": 3200,
+    "luminaire_watts": 30,
+    "maintenance_factor": 1.2,
+    "reflectance_set": "70/50/20",
+    "shr_max": 1.5,
+    "target_lux": 300,
+    "width_m": 4,
+    "working_plane_height_m": 0.8
+   }
+  },
+  {
+   "calculator": "lumen_method",
+   "expected": {},
+   "expected_error": {
+    "code": "err_range",
+    "field": "working_plane_height_m"
+   },
+   "id": "C15_lumen_err_workplane",
+   "inputs": {
+    "ceiling_height_m": 3.0,
+    "length_m": 6,
+    "luminaire_lumens": 3200,
+    "luminaire_watts": 30,
+    "maintenance_factor": 0.8,
+    "reflectance_set": "70/50/20",
+    "shr_max": 1.5,
+    "target_lux": 300,
+    "width_m": 4,
+    "working_plane_height_m": 3.0
+   }
+  },
+  {
+   "calculator": "fault_level",
+   "expected": {
+    "ik_ka": 126.0,
+    "ip_ka": 311.12165763792837,
+    "ok": true
+   },
+   "expected_warnings": [
+    "warn_icu",
+    "warn_panel_guidance"
+   ],
+   "id": "C15_fault_icu_exceed",
+   "inputs": {
+    "phases": 3,
+    "source_type": "utility",
+    "utility_ik_ka": 120,
+    "voltage_v": 400
+   },
+   "note": "Ik above standard Icu series"
+  },
+  {
+   "calculator": "fault_level",
+   "expected": {},
+   "expected_error": {
+    "code": "err_choice",
+    "field": "source_type"
+   },
+   "id": "C15_fault_err_source",
+   "inputs": {
+    "phases": 3,
+    "source_type": "grid",
+    "transformer_kva": 500,
+    "uk_pct": 5,
+    "voltage_v": 400
+   }
+  },
+  {
+   "calculator": "fault_level",
+   "expected": {},
+   "expected_error": {
+    "code": "err_range",
+    "field": "uk_pct"
+   },
+   "id": "C15_fault_err_uk",
+   "inputs": {
+    "phases": 3,
+    "source_type": "transformer",
+    "transformer_kva": 500,
+    "uk_pct": 40,
+    "voltage_v": 400
+   }
+  },
+  {
+   "calculator": "panel_design",
+   "expected": {
+    "circuits_failed": 4,
+    "circuits_passed": 0,
+    "ik_ka": 13.554498160610985,
+    "ok": false
+   },
+   "expected_warnings": [
+    "warn_icu",
+    "warn_imbalance",
+    "warn_panel_guidance"
+   ],
+   "id": "C15_panel_icu_exceed",
+   "inputs": {
+    "circuits": [
+     {
+      "breaker_curve": "B",
+      "breaker_icu_ka": 4.5,
+      "length_m": 30,
+      "load_kw": 2.3,
+      "name": "Lighting",
+      "pf": 0.95,
+      "phase": "L1",
+      "phases": 1,
+      "rcd_ma": 30
+     },
+     {
+      "breaker_icu_ka": 4.5,
+      "length_m": 25,
+      "load_kw": 3.68,
+      "name": "Sockets",
+      "pf": 0.9,
+      "phase": "L2",
+      "phases": 1,
+      "rcd_ma": 30
+     },
+     {
+      "breaker_icu_ka": 4.5,
+      "length_m": 20,
+      "load_kw": 7.5,
+      "name": "AC",
+      "pf": 0.85,
+      "phases": 3
+     },
+     {
+      "breaker_icu_ka": 4.5,
+      "length_m": 15,
+      "load_kw": 2.3,
+      "name": "Water heater",
+      "pf": 1.0,
+      "phases": 1,
+      "rcd_ma": 30
+     }
+    ],
+    "fault": {
+     "cable_chain": [
+      {
+       "length_m": 20,
+       "size_mm2": 240
+      }
+     ],
+     "source_type": "transformer",
+     "transformer_kva": 500,
+     "uk_pct": 5,
+     "xr_ratio": 5
+    },
+    "panel": {
+     "diversity": 0.9,
+     "earthing_system": "TN",
+     "name": "DB-1",
+     "phases": 3,
+     "voltage_v": 400
+    }
+   },
+   "note": "breaker Icu below Ik"
+  },
+  {
+   "calculator": "panel_design",
+   "expected": {
+    "circuits_failed": 1,
+    "circuits_passed": 0,
+    "ok": false
+   },
+   "expected_warnings": [
+    "warn_disconnection",
+    "warn_imbalance",
+    "warn_panel_guidance",
+    "warn_selectivity",
+    "warn_vd_exceeded"
+   ],
+   "id": "C15_panel_long_circuit",
+   "inputs": {
+    "circuits": [
+     {
+      "breaker_curve": "C",
+      "cable_size_mm2": 1.5,
+      "length_m": 300,
+      "load_kw": 2.0,
+      "name": "Long run",
+      "pf": 0.95,
+      "phase": "L1",
+      "phases": 1
+     }
+    ],
+    "fault": {
+     "cable_chain": [
+      {
+       "length_m": 20,
+       "size_mm2": 240
+      }
+     ],
+     "source_type": "transformer",
+     "transformer_kva": 500,
+     "uk_pct": 5,
+     "xr_ratio": 5
+    },
+    "panel": {
+     "diversity": 0.9,
+     "earthing_system": "TN",
+     "name": "DB-1",
+     "phases": 3,
+     "voltage_v": 400
+    }
+   },
+   "note": "long circuit: disconnection not guaranteed"
+  },
+  {
+   "calculator": "panel_design",
+   "expected": {},
+   "expected_error": {
+    "code": "err_choice",
+    "field": "circuits[0].breaker_curve"
+   },
+   "id": "C15_panel_err_curve",
+   "inputs": {
+    "circuits": [
+     {
+      "breaker_curve": "X",
+      "length_m": 30,
+      "load_kw": 2.3,
+      "name": "Lighting",
+      "pf": 0.95,
+      "phase": "L1",
+      "phases": 1,
+      "rcd_ma": 30
+     },
+     {
+      "length_m": 25,
+      "load_kw": 3.68,
+      "name": "Sockets",
+      "pf": 0.9,
+      "phase": "L2",
+      "phases": 1,
+      "rcd_ma": 30
+     },
+     {
+      "length_m": 20,
+      "load_kw": 7.5,
+      "name": "AC",
+      "pf": 0.85,
+      "phases": 3
+     },
+     {
+      "length_m": 15,
+      "load_kw": 2.3,
+      "name": "Water heater",
+      "pf": 1.0,
+      "phases": 1,
+      "rcd_ma": 30
+     }
+    ],
+    "fault": {
+     "cable_chain": [
+      {
+       "length_m": 20,
+       "size_mm2": 240
+      }
+     ],
+     "source_type": "transformer",
+     "transformer_kva": 500,
+     "uk_pct": 5,
+     "xr_ratio": 5
+    },
+    "panel": {
+     "diversity": 0.9,
+     "earthing_system": "TN",
+     "name": "DB-1",
+     "phases": 3,
+     "voltage_v": 400
+    }
+   }
+  },
+  {
+   "calculator": "panel_design",
+   "expected": {},
+   "expected_error": {
+    "code": "err_required",
+    "field": "circuits"
+   },
+   "id": "C15_panel_err_empty",
+   "inputs": {
+    "circuits": [],
+    "fault": {
+     "cable_chain": [
+      {
+       "length_m": 20,
+       "size_mm2": 240
+      }
+     ],
+     "source_type": "transformer",
+     "transformer_kva": 500,
+     "uk_pct": 5,
+     "xr_ratio": 5
+    },
+    "panel": {
+     "diversity": 0.9,
+     "earthing_system": "TN",
+     "name": "DB-1",
+     "phases": 3,
+     "voltage_v": 400
+    }
+   }
+  },
+  {
+   "calculator": "transformer_sizing",
+   "expected": {
+    "ok": false,
+    "required_kva": 3750.0
+   },
+   "expected_warnings": [
+    "warn_no_size",
+    "warn_power_guidance"
+   ],
+   "id": "C15_xfmr_no_size",
+   "inputs": {
+    "demand_kva": 3000,
+    "loading_target": 0.8,
+    "pf": 0.9
+   },
+   "note": "above largest standard transformer"
+  },
+  {
+   "calculator": "transformer_sizing",
+   "expected": {
+    "loading_now_pct": 25.0,
+    "ok": true,
+    "selected_kva": 200
+   },
+   "expected_warnings": [
+    "warn_low_loading",
+    "warn_power_guidance"
+   ],
+   "id": "C15_xfmr_low_loading",
+   "inputs": {
+    "demand_kva": 50,
+    "future_growth_pct": 200,
+    "loading_target": 0.8,
+    "pf": 0.9
+   },
+   "note": "present loading below 30%"
+  },
+  {
+   "calculator": "transformer_sizing",
+   "expected": {
+    "loading_pct": 71.42857142857143,
+    "ok": true,
+    "selected_kva": 630
+   },
+   "expected_warnings": [
+    "warn_parallel_transformer",
+    "warn_power_guidance"
+   ],
+   "id": "C15_xfmr_parallel",
+   "inputs": {
+    "demand_kva": 900,
+    "loading_target": 0.85,
+    "parallel_units": 2,
+    "pf": 0.9
+   },
+   "note": "parallel units warning"
+  },
+  {
+   "calculator": "transformer_sizing",
+   "expected": {},
+   "expected_error": {
+    "code": "err_pf",
+    "field": "pf"
+   },
+   "id": "C15_xfmr_err_pf",
+   "inputs": {
+    "demand_kva": 100,
+    "pf": 1.1
+   }
+  },
+  {
+   "calculator": "transformer_sizing",
+   "expected": {},
+   "expected_error": {
+    "code": "err_required",
+    "field": "demand_kva"
+   },
+   "id": "C15_xfmr_err_both",
+   "inputs": {
+    "demand_kva": 100,
+    "demand_kw": 90,
+    "pf": 0.9
+   }
+  },
+  {
+   "calculator": "generator_sizing",
+   "expected": {
+    "ok": true,
+    "selected_kva": 750,
+    "step_pct": 50.92592592592593,
+    "voltage_dip_pct": 6.832298136645963
+   },
+   "expected_warnings": [
+    "warn_dol_starting",
+    "warn_low_loading",
+    "warn_power_guidance"
+   ],
+   "id": "C15_gen_dol_dip",
+   "inputs": {
+    "largest_motor_kw": 55,
+    "motor_efficiency": 0.9,
+    "motor_pf": 0.8,
+    "running_kw": 100,
+    "running_pf": 0.85,
+    "start_method": "dol"
+   },
+   "note": "DOL start dominates"
+  },
+  {
+   "calculator": "generator_sizing",
+   "expected": {
+    "ok": false,
+    "required_kva": 4152.249134948097
+   },
+   "expected_warnings": [
+    "warn_no_size",
+    "warn_power_guidance"
+   ],
+   "id": "C15_gen_no_size",
+   "inputs": {
+    "largest_motor_kw": 0,
+    "running_kw": 3000,
+    "running_pf": 0.85
+   },
+   "note": "above largest genset"
+  },
+  {
+   "calculator": "generator_sizing",
+   "expected": {},
+   "expected_error": {
+    "code": "err_choice",
+    "field": "start_method"
+   },
+   "id": "C15_gen_err_method",
+   "inputs": {
+    "largest_motor_kw": 10,
+    "running_kw": 100,
+    "running_pf": 0.85,
+    "start_method": "magic"
+   }
+  },
+  {
+   "calculator": "pf_correction",
+   "expected": {
+    "achieved_pf": -1.0,
+    "bank_kvar": 75.0,
+    "ok": true
+   },
+   "expected_warnings": [
+    "warn_high_pf_target",
+    "warn_leading_pf",
+    "warn_power_guidance"
+   ],
+   "id": "C15_pf_leading",
+   "inputs": {
+    "load_kw": 100,
+    "pf_initial": 0.8,
+    "pf_target": 0.99,
+    "step_kvar": 25
+   },
+   "note": "step overshoot -> leading pf"
+  },
+  {
+   "calculator": "pf_correction",
+   "expected": {
+    "bank_kvar": 45,
+    "ok": true
+   },
+   "expected_warnings": [
+    "warn_power_guidance",
+    "warn_resonance"
+   ],
+   "id": "C15_pf_resonance",
+   "inputs": {
+    "load_kw": 100,
+    "pf_initial": 0.8,
+    "pf_target": 0.95,
+    "short_circuit_kva": 1250
+   },
+   "note": "resonance order near 5th harmonic"
+  },
+  {
+   "calculator": "pf_correction",
+   "expected": {},
+   "expected_error": {
+    "code": "err_range",
+    "field": "pf_target"
+   },
+   "id": "C15_pf_err_target",
+   "inputs": {
+    "load_kw": 100,
+    "pf_initial": 0.9,
+    "pf_target": 0.85
+   }
+  },
+  {
+   "calculator": "earthing",
+   "expected": {
+    "ok": false,
+    "r_rods_ohm": 184.84515341219648,
+    "r_single_rod_ohm": 175.60289574158665
+   },
+   "expected_warnings": [
+    "warn_earth_target",
+    "warn_earth_tt_rcd",
+    "warn_power_guidance"
+   ],
+   "id": "C15_earth_tt_fail",
+   "inputs": {
+    "earthing_system": "TT",
+    "rcd_ma": 300,
+    "rod_count": 1,
+    "rod_diameter_mm": 16,
+    "rod_length_m": 3,
+    "soil_resistivity_ohm_m": 500,
+    "target_ohm": 10
+   },
+   "note": "TT Ra above RCD limit and target"
+  },
+  {
+   "calculator": "earthing",
+   "expected": {
+    "ok": true,
+    "r_rods_ohm": 20.659164204892548
+   },
+   "expected_warnings": [
+    "warn_power_guidance",
+    "warn_rcd_tt"
+   ],
+   "id": "C15_earth_tt_no_rcd",
+   "inputs": {
+    "earthing_system": "TT",
+    "rod_count": 2,
+    "rod_diameter_mm": 16,
+    "rod_length_m": 3,
+    "soil_resistivity_ohm_m": 100
+   },
+   "note": "TT without RCD"
+  },
+  {
+   "calculator": "earthing",
+   "expected": {},
+   "expected_error": {
+    "code": "err_positive",
+    "field": "soil_resistivity_ohm_m"
+   },
+   "id": "C15_earth_err_rho",
+   "inputs": {
+    "rod_count": 1,
+    "rod_diameter_mm": 16,
+    "rod_length_m": 3,
+    "soil_resistivity_ohm_m": 0
+   }
+  },
+  {
+   "calculator": "earth_fault_loop",
+   "expected": {
+    "disc_mode_code": 1.0,
+    "ia_a": 160.0,
+    "if_a": 433.5122733587967,
+    "max_length_m": 81.6528875704653,
+    "ok": true,
+    "pe_min_size_mm2": 0.5331121186427851,
+    "zs_max_ohm": 1.3712068893253613,
+    "zs_ohm": 0.5060827934402609
+   },
+   "expected_warnings": [
+    "warn_panel_guidance"
+   ],
+   "id": "C15_zs_tn_pass",
+   "inputs": {
+    "breaker_curve": "C",
+    "breaker_in_a": 16,
+    "length_m": 30,
+    "size_mm2": 2.5,
+    "transformer_kva": 500,
+    "uk_pct": 5
+   },
+   "note": "TN instantaneous disconnection"
+  },
+  {
+   "calculator": "earth_fault_loop",
+   "expected": {
+    "disc_mode_code": 3.0,
+    "if_a": 39.2684420569615,
+    "max_length_m": 48.99530129073109,
+    "ok": false,
+    "zs_ohm": 5.587008060411804
+   },
+   "expected_warnings": [
+    "warn_disconnection",
+    "warn_panel_guidance"
+   ],
+   "id": "C15_zs_tn_fail",
+   "inputs": {
+    "breaker_curve": "C",
+    "breaker_in_a": 16,
+    "length_m": 200,
+    "size_mm2": 1.5,
+    "transformer_kva": 500,
+    "uk_pct": 5
+   },
+   "note": "TN long circuit fails Zs"
+  },
+  {
+   "calculator": "earth_fault_loop",
+   "expected": {
+    "disc_mode_code": 2.0,
+    "if_a": 2.182892790113243,
+    "ok": true,
+    "touch_voltage_v": 3.0,
+    "zs_ohm": 100.50566994665652
+   },
+   "expected_warnings": [
+    "warn_panel_guidance"
+   ],
+   "id": "C15_zs_tt_rcd",
+   "inputs": {
+    "breaker_curve": "C",
+    "breaker_in_a": 16,
+    "earth_electrode_ohm": 100,
+    "earthing_system": "TT",
+    "length_m": 30,
+    "rcd_ma": 30,
+    "size_mm2": 2.5,
+    "transformer_kva": 500,
+    "uk_pct": 5
+   },
+   "note": "TT cleared by RCD"
+  },
+  {
+   "calculator": "earth_fault_loop",
+   "expected": {
+    "disc_mode_code": 3.0,
+    "if_a": 0.10966882314082294,
+    "ok": false,
+    "touch_voltage_v": 600.0,
+    "zs_ohm": 2000.5056679630884
+   },
+   "expected_warnings": [
+    "warn_disconnection",
+    "warn_panel_guidance",
+    "warn_rcd_tt"
+   ],
+   "id": "C15_zs_tt_touch_fail",
+   "inputs": {
+    "breaker_curve": "C",
+    "breaker_in_a": 16,
+    "earth_electrode_ohm": 2000,
+    "earthing_system": "TT",
+    "length_m": 30,
+    "rcd_ma": 300,
+    "size_mm2": 2.5,
+    "transformer_kva": 500,
+    "uk_pct": 5
+   },
+   "note": "TT Ra x Idn above 50 V"
+  },
+  {
+   "calculator": "earth_fault_loop",
+   "expected": {
+    "disc_mode_code": 0.0,
+    "if_a": 433.5122733587967,
+    "ok": true,
+    "t_req_s": 0.0,
+    "zs_ohm": 0.5060827934402609
+   },
+   "expected_warnings": [
+    "warn_it_first_fault",
+    "warn_panel_guidance"
+   ],
+   "id": "C15_zs_it",
+   "inputs": {
+    "breaker_curve": "C",
+    "breaker_in_a": 16,
+    "earthing_system": "IT",
+    "length_m": 30,
+    "size_mm2": 2.5,
+    "transformer_kva": 500,
+    "uk_pct": 5
+   },
+   "note": "IT first-fault alarm"
+  },
+  {
+   "calculator": "earth_fault_loop",
+   "expected": {
+    "disc_mode_code": 1.0,
+    "if_a": 160.15982281437414,
+    "ok": true,
+    "zs_max_ohm": 1.3712068893253613,
+    "zs_ohm": 1.36983856773078
+   },
+   "expected_warnings": [
+    "warn_panel_guidance"
+   ],
+   "id": "C15_zs_just_inside",
+   "inputs": {
+    "breaker_curve": "C",
+    "breaker_in_a": 16,
+    "length_m": 81.5712,
+    "size_mm2": 2.5,
+    "transformer_kva": 500,
+    "uk_pct": 5
+   },
+   "note": "length just inside Zs limit"
+  },
+  {
+   "calculator": "earth_fault_loop",
+   "expected": {
+    "disc_mode_code": 3.0,
+    "if_a": 159.8406423949387,
+    "ok": false,
+    "zs_max_ohm": 1.3712068893253613,
+    "zs_ohm": 1.3725739524367977
+   },
+   "expected_warnings": [
+    "warn_disconnection",
+    "warn_panel_guidance"
+   ],
+   "id": "C15_zs_just_outside",
+   "inputs": {
+    "breaker_curve": "C",
+    "breaker_in_a": 16,
+    "length_m": 81.7345,
+    "size_mm2": 2.5,
+    "transformer_kva": 500,
+    "uk_pct": 5
+   },
+   "note": "length just outside Zs limit"
+  },
+  {
+   "calculator": "earth_fault_loop",
+   "expected": {
+    "if_a": 1399.4360097244135,
+    "ok": false,
+    "pe_min_size_mm2": 1.7209577257613498,
+    "pe_ok": 0.0
+   },
+   "expected_warnings": [
+    "warn_panel_guidance",
+    "warn_sc_thermal"
+   ],
+   "id": "C15_zs_pe_undersized",
+   "inputs": {
+    "breaker_curve": "D",
+    "breaker_in_a": 63,
+    "length_m": 10,
+    "pe_size_mm2": 1.5,
+    "size_mm2": 16,
+    "transformer_kva": 500,
+    "uk_pct": 5
+   },
+   "note": "PE below adiabatic minimum"
+  },
+  {
+   "calculator": "earth_fault_loop",
+   "expected": {
+    "if_a": 418.00096166000935,
+    "ok": true,
+    "r_source_loop_ohm": 0.021558910793789895,
+    "x_source_loop_ohm": 0.023689290811054725,
+    "zs_ohm": 0.5248626735708474
+   },
+   "expected_warnings": [
+    "warn_panel_guidance"
+   ],
+   "id": "C15_zs_supply_chain",
+   "inputs": {
+    "breaker_curve": "C",
+    "breaker_in_a": 16,
+    "cable_chain": [
+     {
+      "length_m": 50,
+      "size_mm2": 95
+     }
+    ],
+    "length_m": 30,
+    "size_mm2": 2.5,
+    "transformer_kva": 500,
+    "uk_pct": 5
+   },
+   "note": "supply chain phase+PE in loop source term"
+  },
+  {
+   "calculator": "earth_fault_loop",
+   "expected": {
+    "disc_mode_code": 1.0,
+    "if_a": 1031.5376899511773,
+    "ok": true,
+    "u0_v": 230.0,
+    "zs_ohm": 0.21181969609888088
+   },
+   "expected_warnings": [
+    "warn_panel_guidance"
+   ],
+   "id": "C15_zs_utility_1ph",
+   "inputs": {
+    "breaker_curve": "B",
+    "breaker_in_a": 20,
+    "length_m": 20,
+    "phases": 1,
+    "size_mm2": 4,
+    "source_type": "utility",
+    "utility_fault_mva": 10,
+    "voltage_v": 230
+   },
+   "note": "single-phase utility source"
+  },
+  {
+   "calculator": "earth_fault_loop",
+   "expected": {},
+   "expected_error": {
+    "code": "err_choice",
+    "field": "breaker_curve"
+   },
+   "id": "C15_zs_err_curve",
+   "inputs": {
+    "breaker_curve": "X",
+    "breaker_in_a": 16,
+    "length_m": 30,
+    "size_mm2": 2.5,
+    "transformer_kva": 500,
+    "uk_pct": 5
+   }
+  },
+  {
+   "calculator": "earth_fault_loop",
+   "expected": {},
+   "expected_error": {
+    "code": "err_positive",
+    "field": "length_m"
+   },
+   "id": "C15_zs_err_length",
+   "inputs": {
+    "breaker_curve": "C",
+    "breaker_in_a": 16,
+    "length_m": 0,
+    "size_mm2": 2.5,
+    "transformer_kva": 500,
+    "uk_pct": 5
+   }
+  },
+  {
+   "calculator": "model3d_geometry",
+   "expected": {},
+   "expected_error": {
+    "code": "err_range",
+    "field": "params.width_m"
+   },
+   "id": "C15_model3d_err_param",
+   "inputs": {
+    "model_id": "desk",
+    "params": {
+     "width_m": 99
+    }
+   }
+  },
+  {
+   "calculator": "model3d_geometry",
+   "expected": {},
+   "expected_error": {
+    "code": "err_range",
+    "field": "model_id"
+   },
+   "id": "C15_model3d_err_model",
+   "inputs": {
+    "model_id": "unknown_model"
+   }
   }
  ],
  "description": "Shared reference test vectors for the Electro Engineer calculation engine. Expected values were hand-computed from the specification formulas (independent of the engine implementation). The Dart mirror must reproduce them within the stated relative tolerance.",
- "engine_version": "1.14.0",
+ "engine_version": "1.15.0",
  "tolerance": {
   "relative": 0.001
  }

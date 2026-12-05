@@ -40,32 +40,41 @@ CalcResult calculateVoltageDrop({
   required double conductorTempC,
   double reactanceOhmPerKm = 0.08,
   double limitPercent = 5,
+  String? insulation,
 }) {
+  if (material != "Cu" && material != "Al") {
+    throw const CalcValidationException(
+        "material", "err_choice", "Material must be Cu or Al");
+  }
+  if (insulation != null && insulation != "PVC" && insulation != "XLPE") {
+    throw const CalcValidationException(
+        "insulation", "err_choice", "Insulation must be PVC or XLPE");
+  }
   if (currentA <= 0) {
     throw const CalcValidationException(
-        "current", "err_positive", "Current must be > 0");
+        "current_a", "err_positive", "Current must be > 0");
   }
   if (lengthM <= 0) {
     throw const CalcValidationException(
-        "length", "err_positive", "Length must be > 0");
+        "length_m", "err_positive", "Length must be > 0");
   }
   if (sizeMm2 <= 0) {
     throw const CalcValidationException(
-        "size", "err_positive", "Size must be > 0");
+        "size_mm2", "err_positive", "Size must be > 0");
   }
   if (phases != 1 && phases != 3) {
     throw const CalcValidationException("phases", "err_range", "Phases must be 1 or 3");
   }
   if (voltageV <= 0) {
     throw const CalcValidationException(
-        "voltage", "err_positive", "Voltage must be > 0");
+        "voltage_v", "err_positive", "Voltage must be > 0");
   }
   if (pf <= 0 || pf > 1) {
     throw const CalcValidationException("pf", "err_pf", "pf must be in (0,1]");
   }
-  if (limitPercent <= 0 || limitPercent > 15) {
+  if (limitPercent <= 0) {
     throw const CalcValidationException(
-        "limit", "err_range", "Limit must be in (0,15]");
+        "limit_pct", "err_positive", "Limit must be > 0");
   }
   final r = resistanceOhmPerKm(material, sizeMm2, conductorTempC);
   final dv = voltageDropVolts(
@@ -80,6 +89,9 @@ CalcResult calculateVoltageDrop({
   );
   final pct = dv / voltageV * 100;
   final warnings = <String>[];
+  if (insulation != null && conductorTempC > tMaxFor(insulation)) {
+    warnings.add("warn_conductor_temp");
+  }
   if (pf < 0.8) warnings.add("warn_low_pf");
   final ok = pct <= limitPercent;
   if (!ok) warnings.add("warn_vd_exceeded");
@@ -107,6 +119,7 @@ CalcResult calculateVoltageDrop({
     },
     values: {
       "r_ohm_km": r,
+      "x_ohm_per_km": reactanceOhmPerKm,
       "vd_v": dv,
       "vd_percent": pct,
     },

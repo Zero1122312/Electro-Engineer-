@@ -317,7 +317,7 @@ CalcResult calculateGeneratorSizing({
   final multiple = motorStartMultiples[startMethod];
   if (multiple == null) {
     throw const CalcValidationException(
-        "start_method", "err_range", "Unknown starting method");
+        "start_method", "err_choice", "Unknown starting method");
   }
   _requireRange("loading_target", loadingTarget, 0, 1, loInclusive: false);
   _requireRange("step_acceptance", stepAcceptance, 0, 1, loInclusive: false);
@@ -676,7 +676,7 @@ CalcResult calculateEarthing({
   final system = earthingSystem.toUpperCase();
   if (!["TN", "TT", "IT"].contains(system)) {
     throw const CalcValidationException(
-        "earthing_system", "err_range", "System must be TN, TT or IT");
+        "earthing_system", "err_choice", "System must be TN, TT or IT");
   }
   if (rcdMa != null) _requirePositive("rcd_ma", rcdMa);
   if (plateAreaM2 != null) _requirePositive("plate_area_m2", plateAreaM2);

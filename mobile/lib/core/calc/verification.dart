@@ -13,6 +13,37 @@ const String verificationDisclaimer =
     "preliminary. Manufacturer data (Elsewedy) is not Egyptian Code "
     "compliance; code sign-off is rows 11-12.";
 
+/// Release gate (Phase 15C): mirror of release_gate() in
+/// calculation_engine/verification.py. While any blocking sign-off
+/// row (1-10) is open, reports are preliminary; the gate opens
+/// automatically from this same data when blocking rows close.
+const String releaseGateClosedEn =
+    "Preliminary — blocking verification items open";
+const String releaseGateClosedAr = "نسخة تجريبية — بنود اعتماد مانعة مفتوحة";
+const String releaseGateOpenEn =
+    "Release gate open — blocking verification items signed";
+const String releaseGateOpenAr =
+    "بوابة الإصدار مفتوحة — بنود الاعتماد المانعة موقّعة";
+
+class ReleaseGate {
+  final bool gateOpen;
+  final int blockingOpen;
+  const ReleaseGate(this.gateOpen, this.blockingOpen);
+  String get issuanceState => gateOpen ? "issued" : "preliminary";
+  String get statusEn => gateOpen ? releaseGateOpenEn : releaseGateClosedEn;
+  String get statusAr => gateOpen ? releaseGateOpenAr : releaseGateClosedAr;
+}
+
+/// Gate state from [rows] (defaults to the live registry). Tests pass
+/// a fixture with blocking rows signed to prove the gate opens; this
+/// never changes real row statuses.
+ReleaseGate releaseGate([List<VerificationRow>? rows]) {
+  final source = rows ?? verificationRowsData;
+  final blockingOpen =
+      source.where((r) => !r.signed && r.priority == "blocking").length;
+  return ReleaseGate(blockingOpen == 0, blockingOpen);
+}
+
 List<VerificationRow> verificationRows({String? module, bool? signed}) {
   return verificationRowsData.where((r) {
     if (module != null && r.module != module) return false;

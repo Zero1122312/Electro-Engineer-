@@ -9,6 +9,7 @@ import "../../core/calc/boq.dart";
 import "../../core/calc/calc_result.dart";
 import "../../core/l10n/app_strings.dart";
 import "../../core/projects/project_models.dart";
+import "../calculators/pdf_gate_footer.dart";
 
 /// BOQ + report-pack PDFs (Phase 8). Arabic RTL aware like the other
 /// phase reports; numbers stay LTR.
@@ -118,12 +119,14 @@ Future<void> exportBoqPdf(BuildContext context, CalcResult priced,
   doc.addPage(
     pw.MultiPage(
       pageFormat: PdfPageFormat.a4,
+      footer: (ctx) => pdfGateFooter(font, fontBold, dir, s),
       build: (ctx) => [
         pw.Text(s.t("boq_takeoff"),
             textDirection: dir,
             style: pw.TextStyle(font: fontBold, fontSize: 16)),
         pw.Text("${project.name} • $dateStr",
             textDirection: dir, style: pw.TextStyle(font: font, fontSize: 11)),
+        pdfGateStatusLine(font, fontBold, dir, s),
         pw.SizedBox(height: 10),
         ..._boqTable(priced, s, dir, font, fontBold, isAr),
       ],
@@ -163,6 +166,7 @@ Future<void> exportReportPackPdf(
   doc.addPage(
     pw.MultiPage(
       pageFormat: PdfPageFormat.a4,
+      footer: (ctx) => pdfGateFooter(font, fontBold, dir, s),
       build: (ctx) => [
         pw.SizedBox(height: 60),
         heading(s.t("boq_pack_title"), 22),
@@ -171,6 +175,7 @@ Future<void> exportReportPackPdf(
         if (project.client.isNotEmpty) body(project.client),
         if (project.site.isNotEmpty) body(project.site),
         body(dateStr, ltr: true),
+        pdfGateStatusLine(font, fontBold, dir, s),
         pw.SizedBox(height: 24),
         heading(s.t("boq_contents")),
         for (final sec in toc)
@@ -187,6 +192,7 @@ Future<void> exportReportPackPdf(
     doc.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
+        footer: (ctx) => pdfGateFooter(font, fontBold, dir, s),
         build: (ctx) => [
           heading(isAr ? "نتائج الحسابات" : "Calculation results"),
           pw.SizedBox(height: 8),
@@ -297,6 +303,7 @@ Future<void> exportReportPackPdf(
     doc.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
+        footer: (ctx) => pdfGateFooter(font, fontBold, dir, s),
         build: (ctx) => [
           heading(s.t("boq_takeoff")),
           pw.SizedBox(height: 8),

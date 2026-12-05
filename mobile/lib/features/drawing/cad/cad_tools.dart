@@ -915,6 +915,190 @@ bool placedObjectHit(PlacedObject obj, double x, double y) {
   }
 }
 
+/// Phase 15B2 placement snap result: snapped centre + rotation.
+typedef ModelPlacementSnap = ({
+  (double, double) center,
+  double rotationDeg,
+  bool wallSnapped,
+  bool flushSnapped,
+});
+
+const double wallSnapMaxM = 0.30;
+const double flushSnapMaxM = 0.10;
+
+double _normDeg(double deg) {
+  var d = deg % 360.0;
+  if (d < 0) d += 360.0;
+  return d;
+}
+
+(double, double) _closestOnSegment(
+    (double, double) p, (double, double) a, (double, double) b) {
+  final dx = b.$1 - a.$1, dy = b.$2 - a.$2;
+  final len2 = dx * dx + dy * dy;
+  if (len2 <= 0) return a;
+  var t = ((p.$1 - a.$1) * dx + (p.$2 - a.$2) * dy) / len2;
+  t = t.clamp(0.0, 1.0);
+  return (a.$1 + dx * t, a.$2 + dy * t);
+}
+
+/// Phase 15B2 placement snap (plan §5.3):
+/// - wall models: back face snaps to the nearest wall within
+///   [wallSnapMaxM] and the model auto-rotates to face into the room;
+/// - floor models: a footprint edge parallel to a wall within
+///   [flushSnapMaxM] slides flush against it (rotation unchanged);
+/// - run models and everything else pass through unchanged.
+ModelPlacementSnap snapModelPlacement(FloorPlan plan, Model3DDef def,
+    (double, double) candidate, double rotationDeg) {
+  final unchanged = (
+    center: candidate,
+    rotationDeg: rotationDeg,
+    wallSnapped: false,
+    flushSnapped: false,
+  );
+  if (def.mount == "run") return unchanged;
+  final walls = planWalls(plan);
+  if (walls.isEmpty) return unchanged;
+  final params = resolveModelParams(def.id, const {});
+  if (def.mount == "wall") {
+    double backOffset;
+    if (params.containsKey("radius_m")) {
+      backOffset = params["radius_m"]!;
+    } else if (params.containsKey("depth_m")) {
+      backOffset = params["depth_m"]! / 2;
+    } else {
+      final local = modelGeometry(def.id, params, 0, 0, 0, 0);
+      var minY = 0.0;
+      for (final p in local.footprint) {
+        minY = min(minY, p.$2);
+      }
+      backOffset = -minY;
+    }
+    final theta = rotationDeg * pi / 180;
+    final backCenter = (
+      candidate.$1 + backOffset * sin(theta),
+      candidate.$2 - backOffset * cos(theta),
+    );
+    PlanWall? bestWall;
+    (double, double)? bestClosest;
+    var bestDist = double.infinity;
+    for (final w in walls) {
+      final closest = _closestOnSegment(backCenter, (w.x1, w.y1), (w.x2, w.y2));
+      final d = sqrt(pow(backCenter.$1 - closest.$1, 2) +
+          pow(backCenter.$2 - closest.$2, 2));
+      if (d < bestDist) {
+        bestDist = d;
+        bestWall = w;
+        bestClosest = closest;
+      }
+    }
+    if (bestWall == null || bestDist > wallSnapMaxM) return unchanged;
+    final w = bestWall;
+    final closest = bestClosest!;
+    final len = w.lengthM;
+    if (len <= 0) return unchanged;
+    final ux = (w.x2 - w.x1) / len, uy = (w.y2 - w.y1) / len;
+    var nx = -uy, ny = ux;
+    final side = (candidate.$1 - closest.$1) * nx +
+        (candidate.$2 - closest.$2) * ny;
+    if (side.abs() < 1e-9) {
+      // Candidate centre on the wall line: prefer the room side,
+      // else keep the current facing.
+      final room =
+          plan.rooms.where((r) => r.id == w.roomId).firstOrNull;
+      if (room != null && room.points.isNotEmpty) {
+        var cx = 0.0, cy = 0.0;
+        for (final p in room.points) {
+          cx += p.$1;
+          cy += p.$2;
+        }
+        cx /= room.points.length;
+        cy /= room.points.length;
+        if ((cx - closest.$1) * nx + (cy - closest.$2) * ny < 0) {
+          nx = -nx;
+          ny = -ny;
+        }
+      } else if (-sin(theta) * nx + cos(theta) * ny < 0) {
+        nx = -nx;
+        ny = -ny;
+      }
+    } else if (side < 0) {
+      nx = -nx;
+      ny = -ny;
+    }
+    return (
+      center: (closest.$1 + nx * backOffset, closest.$2 + ny * backOffset),
+      rotationDeg: _normDeg(atan2(-nx, ny) * 180 / pi),
+      wallSnapped: true,
+      flushSnapped: false,
+    );
+  }
+  if (def.mount == "floor") {
+    ModelGeometry geo;
+    try {
+      geo = modelGeometry(def.id, params, candidate.$1, candidate.$2,
+          rotationDeg, def.defaultMountHeightM);
+    } on CalcValidationException {
+      return unchanged;
+    }
+    const parallelTol = 0.0872; // sin(5°)
+    (double, double)? bestShift;
+    var bestAbs = double.infinity;
+    final fp = geo.footprint;
+    for (var i = 0; i < fp.length; i++) {
+      final a = fp[i];
+      final b = fp[(i + 1) % fp.length];
+      final ex = b.$1 - a.$1, ey = b.$2 - a.$2;
+      final eLen = sqrt(ex * ex + ey * ey);
+      if (eLen <= 0) continue;
+      final mid = ((a.$1 + b.$1) / 2, (a.$2 + b.$2) / 2);
+      for (final w in walls) {
+        final wLen = w.lengthM;
+        if (wLen <= 0) continue;
+        final ux = (w.x2 - w.x1) / wLen, uy = (w.y2 - w.y1) / wLen;
+        final cross = (ex / eLen) * uy - (ey / eLen) * ux;
+        if (cross.abs() > parallelTol) continue;
+        final nx = -uy, ny = ux;
+        final signed = (mid.$1 - w.x1) * nx + (mid.$2 - w.y1) * ny;
+        if (signed.abs() > flushSnapMaxM || signed.abs() >= bestAbs) {
+          continue;
+        }
+        final pa = (a.$1 - w.x1) * ux + (a.$2 - w.y1) * uy;
+        final pb = (b.$1 - w.x1) * ux + (b.$2 - w.y1) * uy;
+        final lo = min(pa, pb), hi = max(pa, pb);
+        if (hi < -0.05 || lo > wLen + 0.05) continue;
+        bestAbs = signed.abs();
+        bestShift = (-signed * nx, -signed * ny);
+      }
+    }
+    if (bestShift == null) return unchanged;
+    return (
+      center: (candidate.$1 + bestShift.$1, candidate.$2 + bestShift.$2),
+      rotationDeg: rotationDeg,
+      wallSnapped: false,
+      flushSnapped: true,
+    );
+  }
+  return unchanged;
+}
+
+/// Worst collision severity a placement ghost would introduce:
+/// 0 clean, 1 warning, 2 hard. Drives the ghost tint (plan §5.3).
+int ghostCollisionSeverity(FloorPlan plan, PlacedObject ghost) {
+  final candidate = prepareCollisionObject(ghost);
+  if (candidate == null) return 0;
+  final inputs = collisionInputsForPlan(plan);
+  final findings = computeCollisionFindings(
+      [...inputs.objects, candidate], inputs.rooms, inputs.walls,
+      inputs.doors);
+  var worst = 0;
+  for (final f in findings) {
+    if (f.aId != ghost.id && f.bId != ghost.id) continue;
+    worst = max(worst, f.severity == "hard" ? 2 : 1);
+  }
+  return worst;
+}
+
 (double, double)? objectCenter(CadState st, String selKey) {
   final (kind, id) = parseSel(selKey);
   return switch (kind) {
@@ -939,7 +1123,7 @@ bool placedObjectHit(PlacedObject obj, double x, double y) {
       st.labels.where((l) => l.id == id).map((l) => (l.x, l.y)).firstOrNull,
     "object" => st.plan.placedObjects
         .where((o) => o.id == id)
-        .map((o) => (o.x, o.y))
+        .map(placedObjectCenter)
         .firstOrNull,
     _ => null,
   };
@@ -1159,11 +1343,22 @@ const List<CadRoomTemplate> cadRoomTemplates = [
       widthM: 8,
       useType: "warehouse",
       targetLux: 200),
+  // Phase 15B2 wet-room templates. Targets follow EN 12464-1
+  // guidance (kitchen 300 lx task, bathroom 200 lx); kitchen and
+  // bathroom are not SPACE_TYPES keys, so both stay "custom" with
+  // an explicit target lux.
+  CadRoomTemplate(
+      id: "kitchen",
+      labelKey: "cad_template_kitchen",
+      lengthM: 3.6,
+      widthM: 3,
+      useType: "custom",
+      targetLux: 300),
   CadRoomTemplate(
       id: "bathroom",
       labelKey: "cad_template_bathroom",
-      lengthM: 3,
-      widthM: 2,
+      lengthM: 2.4,
+      widthM: 1.8,
       useType: "custom",
       targetLux: 200),
 ];

@@ -26,8 +26,8 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group("verification gate (vectors BF/BG)", () {
-    test("engine version is 1.14.0", () {
-      expect(engineVersion, "1.14.0");
+    test("engine version is 1.15.0", () {
+      expect(engineVersion, "1.15.0");
     });
 
     test("BF all modules", () {
@@ -132,7 +132,7 @@ void main() {
         engineVersion: engineVersion,
       );
       expect(text, contains("1.0.0+1"));
-      expect(text, contains("1.14.0"));
+      expect(text, contains("1.15.0"));
       expect(text, contains("(zone) x"));
     });
 

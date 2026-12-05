@@ -19,7 +19,7 @@ import math
 from typing import Any
 
 from .clause_links import clause_refs_for
-from .result import CalculationResult
+from .result import CalculationResult, add_warning
 from .units import REFLECTANCE_SETS, UF_DISCLAIMER, utilisation_factor
 from .validation import (
     ValidationError,
@@ -78,6 +78,7 @@ def lumen_method(
         raise ValidationError(
             "working_plane_height_m",
             f"must be below the ceiling height ({ceiling:g} m), got {working_plane:g}",
+            code="err_range",
         )
     lux = require_positive("target_lux", target_lux)
     lumens = require_positive("luminaire_lumens", luminaire_lumens)
@@ -87,6 +88,7 @@ def lumen_method(
     shr_limit = require_positive("shr_max", shr_max)
 
     warnings: list[str] = []
+    warning_codes: list[str] = []
     steps: list[str] = []
 
     area = length * width
@@ -103,7 +105,8 @@ def lumen_method(
 
     uf, clamp = utilisation_factor(reflectance, room_index)
     if clamp == "low":
-        warnings.append(
+        add_warning(
+            warnings, warning_codes, "warn_uf_clamped",
             f"Room index K = {room_index:.3f} is below the UF table range "
             "(0.6–5.0); the K = 0.6 utilisation factor was used — treat the "
             "result as approximate and verify with manufacturer photometry."
@@ -112,7 +115,8 @@ def lumen_method(
             f"UF ({reflectance}, K = {room_index:.4f} < 0.6 → K = 0.6 value) = {uf:.3f}"
         )
     elif clamp == "high":
-        warnings.append(
+        add_warning(
+            warnings, warning_codes, "warn_uf_clamped",
             f"Room index K = {room_index:.3f} is above the UF table range "
             "(0.6–5.0); the K = 5.0 utilisation factor was used — treat the "
             "result as approximate and verify with manufacturer photometry."
@@ -163,8 +167,10 @@ def lumen_method(
         f"Spacing-to-height: x/hm = {ratio_x:.3f}, y/hm = {ratio_y:.3f} "
         f"(max {shr_limit:g})"
     )
-    if ratio_x > shr_limit or ratio_y > shr_limit:
-        warnings.append(
+    spacing_ok = ratio_x <= shr_limit and ratio_y <= shr_limit
+    if not spacing_ok:
+        add_warning(
+            warnings, warning_codes, "warn_spacing",
             f"Spacing-to-height ratio exceeds {shr_limit:g} "
             f"(x: {ratio_x:.3f}, y: {ratio_y:.3f}) — uniformity may suffer; "
             "add luminaires or reduce spacing."
@@ -184,7 +190,8 @@ def lumen_method(
     )
 
     if mf < 0.6 or mf > 0.9:
-        warnings.append(
+        add_warning(
+            warnings, warning_codes, "warn_mf",
             f"Maintenance factor {mf:g} is outside the usual guidance range "
             "0.6–0.9 — confirm the maintenance regime and luminaire dirt "
             "depreciation behind this value."
@@ -235,11 +242,12 @@ def lumen_method(
         steps=steps,
         assumptions=assumptions,
         warnings=warnings,
+        warning_codes=warning_codes,
         references=[
             "Lumen (utilisation-factor) method — CIES / IES / CIBSE room-index practice",
             "EN 12464-1 (lighting of work places) for target illuminance guidance — verify applicability and current edition",
             "Manufacturer photometry (IES/LDT) required for detailed design verification",
         ],
         clause_refs=clause_refs_for("lumen_method"),
-        ok=True,
+        ok=spacing_ok,
     )

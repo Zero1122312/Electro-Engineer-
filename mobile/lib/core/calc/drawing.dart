@@ -82,9 +82,25 @@ const double trunkingDropM = 0.3;
 const double minLuminaireSpacingM = 0.5;
 const double coverageGridStepM = 0.5;
 
+/// Phase 15B2 socket/switch mounting-height presets (metres,
+/// plate-centre heights). A device without an explicit
+/// `mounting_height_m` falls back to these defaults; the
+/// inspector offers the socket presets as one-tap chips.
+const double socketMountGeneralM = 0.30;
+const double socketMountKitchenM = 1.10;
+const double socketMountBathroomM = 1.20;
+const double switchMountDefaultM = 1.20;
+
+/// (labelKey, heightM) socket presets: عام / مطبخ / حمام.
+const List<(String, double)> socketMountPresets = [
+  ("cad_mount_preset_general", socketMountGeneralM),
+  ("cad_mount_preset_kitchen", socketMountKitchenM),
+  ("cad_mount_preset_bathroom", socketMountBathroomM),
+];
+
 const Map<String, double> _deviceHeights = {
-  "socket": 0.3,
-  "switch": 1.2,
+  "socket": socketMountGeneralM,
+  "switch": switchMountDefaultM,
   "camera": 2.6,
 };
 const List<String> _ceilingKinds = ["luminaire", "detector", "sounder"];
@@ -303,7 +319,12 @@ class PlanRoom {
       workingPlaneHeightM:
           (j["working_plane_height_m"] as num?)?.toDouble() ?? 0.75,
       useType: useType,
-      targetLux: (j["target_lux"] as num?)?.toDouble() ?? space?.targetLux,
+      // Phase 15C round-trip fix: an explicit null target_lux (room
+      // saved with no lux target) must survive reopening; the space
+      // default applies only to legacy JSON missing the key entirely.
+      targetLux: j.containsKey("target_lux")
+          ? (j["target_lux"] as num?)?.toDouble()
+          : space?.targetLux,
       u0Target: (j["u0_target"] as num?)?.toDouble() ?? space?.u0Target ?? 0.6,
       wallMarginM: (j["wall_margin_m"] as num?)?.toDouble() ?? 0.5,
       polygon: poly,
@@ -1023,9 +1044,10 @@ class FloorPlan {
           for (final o in (j["placed_objects"] as List? ?? const []))
             () {
               final m = Map<String, dynamic>.from(o as Map);
+              final def = model3dDefById("${m["model_id"] ?? ""}");
               return PlacedObject.fromJson(m,
-                  knownModel: model3dDefById("${m["model_id"] ?? ""}") !=
-                      null);
+                  knownModel: def != null,
+                  defaultMountHeightM: def?.defaultMountHeightM ?? 0);
             }()
         ],
         schemaVersion: (j["schema_version"] as num?)?.toInt() ?? 1,
@@ -1179,8 +1201,18 @@ FloorPlan validatePlan(FloorPlan plan) {
     if (o.mountHeightM < 0 || !o.mountHeightM.isFinite) {
       _fail("$prefix.mount_height_m", "Mount height must be >= 0");
     }
-    if (o.points != null && o.points!.length < 2) {
-      _fail("$prefix.points", "Run needs at least 2 points");
+    // Phase 15B2: run models (cable tray) are placed by points;
+    // every other model rejects them (mirror of Python validation).
+    final def = model3dDefById(o.modelId);
+    if (def != null && def.mount == "run") {
+      try {
+        validateRunPoints(o.points, "$prefix.points");
+      } on CalcValidationException catch (e) {
+        _fail(e.field, e.message);
+      }
+    } else if (o.points != null) {
+      _fail("$prefix.points",
+          "Model ${o.modelId} is not a run model; place it with x/y/rotation_deg");
     }
     if (o.panelId != null && !panelIds.contains(o.panelId)) {
       _fail("$prefix.panel_id", "Unknown panel ${o.panelId}");
@@ -1238,6 +1270,13 @@ double _deviceHeight(PlanDevice d, PlanRoom room) {
   if (_ceilingKinds.contains(d.kind)) return room.ceilingHeightM;
   return _deviceHeights[d.kind]!;
 }
+
+/// Effective mounting height of a device (Phase 15B2): the
+/// explicit `mounting_height_m` when set, else the kind default
+/// (socket 0.30 m, switch 1.20 m, ceiling kinds at the ceiling).
+/// Shared by cable routing and the 3D wall plates.
+double deviceMountHeightM(PlanDevice d, PlanRoom room) =>
+    _deviceHeight(d, room);
 
 double _deviceLoadW(PlanDevice d, double socketLoadW) {
   if (d.loadW != null) return d.loadW!;
@@ -1711,6 +1750,13 @@ CalcResult validatePlanCalc(
   if (p.placedObjects.isNotEmpty) {
     issue("warning", "model3d_layout_only",
         "${p.placedObjects.length} placed 3D-library object(s): $model3dCaveatEn");
+    // Phase 15B2 (plan §5.4): layout-collision findings merge as
+    // warnings — advisory only, never blocking (mirror of Python
+    // drawing_validate_plan).
+    for (final f in collisionFindingsForPlan(p)) {
+      issue("warning", "model3d_${f.kind}", collisionFindingMessage(f),
+          deviceId: f.aId);
+    }
   }
 
   for (final d in p.devices) {
@@ -2308,6 +2354,136 @@ const List<String> _cadReferences = [
   "DXF R12 ASCII subset; SVG 1.1",
 ];
 
+/// Prepared collision inputs for a validated plan (Phase 15B2):
+/// known parametric objects, room polygons, walls and door-swing
+/// sectors. Unknown/non-parametric objects are counted as skipped.
+({
+  List<CollisionObject> objects,
+  List<CollisionRoom> rooms,
+  List<CollisionWall> walls,
+  List<CollisionDoor> doors,
+  int skipped,
+}) collisionInputsForPlan(FloorPlan p) {
+  final objects = <CollisionObject>[];
+  var skipped = 0;
+  for (final o in p.placedObjects) {
+    final prepared = prepareCollisionObject(o);
+    if (prepared == null) {
+      skipped++;
+    } else {
+      objects.add(prepared);
+    }
+  }
+  final rooms = [
+    for (final room in p.rooms)
+      CollisionRoom(
+          id: room.id,
+          polygon: room.points,
+          ceilingHeightM: room.ceilingHeightM)
+  ];
+  final walls = [
+    for (final wall in planWalls(p))
+      CollisionWall(
+          id: wall.id,
+          x1: wall.x1,
+          y1: wall.y1,
+          x2: wall.x2,
+          y2: wall.y2,
+          heightM: wall.heightM)
+  ];
+  final doors = <CollisionDoor>[];
+  for (final room in p.rooms) {
+    for (var j = 0; j < room.openings.length; j++) {
+      final op = room.openings[j];
+      if (op.kind == "window" || op.swingDeg <= _eps) continue;
+      final g = _openingGeometry(room, op);
+      doors.add(CollisionDoor(
+        ref: "${room.id}:opening$j",
+        sector: sectorPolygon(g.hinge, op.widthM, g.arcStartDeg, op.swingDeg),
+      ));
+    }
+  }
+  return (
+    objects: objects,
+    rooms: rooms,
+    walls: walls,
+    doors: doors,
+    skipped: skipped
+  );
+}
+
+/// All §5.4 layout-collision findings for a validated plan.
+List<CollisionFinding> collisionFindingsForPlan(FloorPlan p) {
+  final inputs = collisionInputsForPlan(p);
+  return computeCollisionFindings(
+      inputs.objects, inputs.rooms, inputs.walls, inputs.doors);
+}
+
+/// Layout-collision findings for a plan's placed objects (plan
+/// §5.4; mirror of Python model3d_collisions). Findings are
+/// advisory: ok stays true and nothing blocks saving or export.
+CalcResult model3dCollisionsCalc({required FloorPlan plan}) {
+  final p = validatePlan(plan);
+  final inputs = collisionInputsForPlan(p);
+  final findings = computeCollisionFindings(
+      inputs.objects, inputs.rooms, inputs.walls, inputs.doors);
+  final counts = {for (final k in collisionKinds) k: 0};
+  for (final f in findings) {
+    counts[f.kind] = counts[f.kind]! + 1;
+  }
+  final overlaps = [
+    for (final f in findings)
+      if (f.overlapM2 != null) f.overlapM2!
+  ];
+  final clearances = [
+    for (final f in findings)
+      if (f.clearanceM != null) f.clearanceM!
+  ];
+  final hardCount = findings.where((f) => f.severity == "hard").length;
+  return CalcResult(
+    calculator: "model3d_collisions",
+    inputs: {"plan": p.name},
+    values: {
+      "finding_count": findings.length.toDouble(),
+      "hard_count": hardCount.toDouble(),
+      "warning_count": (findings.length - hardCount).toDouble(),
+      "max_overlap_m2": overlaps.isEmpty ? 0 : overlaps.reduce(max),
+      if (clearances.isNotEmpty) "min_clearance_m": clearances.reduce(min),
+      "object_count": inputs.objects.length.toDouble(),
+      "skipped_count": inputs.skipped.toDouble(),
+      for (final k in collisionKinds) "${k}_count": counts[k]!.toDouble(),
+    },
+    steps: [
+      "Checked ${inputs.objects.length} placed object(s) against "
+          "${inputs.rooms.length} room(s), ${inputs.walls.length} "
+          "wall(s) and ${inputs.doors.length} door swing(s): "
+          "${findings.length} finding(s) ($hardCount hard, "
+          "${findings.length - hardCount} warning).",
+      if (inputs.skipped > 0)
+        "${inputs.skipped} unknown/non-parametric object(s) skipped "
+            "(no computable footprint).",
+    ],
+    assumptions: [
+      model3dCaveatEn,
+      "Collision findings are advisory layout warnings (plan §5.4): "
+          "overlap needs footprint intersection > 0.01 m² with "
+          "overlapping z-ranges; touching edges are clean. "
+          "Door-swing checks apply below a 2.10 m door leaf; tray "
+          "runs skip room containment (they span rooms) and report "
+          "wall penetrations instead. Wall distances measure to "
+          "the wall segment line (room edges are wall faces).",
+    ],
+    warningKeys: const [],
+    references: const [
+      "Parametric 3D library layout warnings, Phase 15B plan §5.4"
+    ],
+    ok: true,
+    details: {
+      "findings": [for (final f in findings) f.toJson()],
+    },
+  );
+}
+
 /// Snap a point to plan geometry (endpoint > midpoint > center on
 /// ties), else to the grid (Phase 14 §2, mirror of
 /// drawing_snap_point).
@@ -2870,6 +3046,36 @@ String planToSvg(FloorPlan plan,
   String svgLine((double, double) a, (double, double) b, String stroke,
           [double width = 1.4]) =>
       '<line x1="${sx(a.$1).toStringAsFixed(1)}" y1="${sy(a.$2).toStringAsFixed(1)}" x2="${sx(b.$1).toStringAsFixed(1)}" y2="${sy(b.$2).toStringAsFixed(1)}" stroke="$stroke" stroke-width="$width"/>';
+  // Phase 15B2 (plan §5.6): placed-object footprints + detail
+  // lines + labels, same geometry as the PDF plan.
+  for (final obj in p.placedObjects) {
+    if (obj.raw != null) continue;
+    ModelGeometry geo;
+    try {
+      geo = placedObjectGeometry(obj);
+    } on CalcValidationException {
+      continue;
+    }
+    final pts = geo.footprint
+        .map((pt) =>
+            "${sx(pt.$1).toStringAsFixed(1)},${sy(pt.$2).toStringAsFixed(1)}")
+        .join(" ");
+    parts.add(
+        '<polygon points="$pts" fill="#e8e2d8" stroke="#8d6e63" stroke-width="1.2"/>');
+    for (final (a, b) in geo.detailLines) {
+      parts.add(svgLine(a, b, "#8d6e63", 0.7));
+    }
+    final def = model3dDefById(obj.modelId);
+    if (def != null) {
+      final boq = resolvedBoqCode(
+          obj.modelId, resolveModelParams(obj.modelId, obj.params));
+      final label = obj.label ??
+          (ar ? def.nameAr : def.nameEn) + (boq != null ? " · $boq" : "");
+      final lp = footprintCentroid(geo.footprint);
+      parts.add(
+          '<text x="${sx(lp.$1).toStringAsFixed(0)}" y="${sy(lp.$2).toStringAsFixed(0)}" font-size="8" text-anchor="middle" fill="#5d4037">${_xmlEscape(label)}</text>');
+    }
+  }
   for (final wall in planWalls(p)) {
     for (final (a, b) in _wallFaceLines(wall)) {
       parts.add(svgLine(a, b, "#212121", 1.6));

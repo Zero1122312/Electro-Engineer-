@@ -82,7 +82,7 @@ FaultOutcome computeFaultLevel({
     throw const CalcValidationException("phases", "err_range", "Phases must be 1 or 3");
   }
   if (voltageV <= 0) {
-    throw const CalcValidationException("voltage", "err_positive", "Voltage must be > 0");
+    throw const CalcValidationException("voltage_v", "err_positive", "Voltage must be > 0");
   }
   final vLl = phases == 3 ? voltageV : voltageV * sqrt(3);
   final vPh = vLl / sqrt(3);
@@ -100,7 +100,7 @@ FaultOutcome computeFaultLevel({
     xr = xrRatio ?? 5;
   } else if (sourceType == "utility") {
     if ((utilityFaultMva == null) == (utilityIkKa == null)) {
-      throw const CalcValidationException("utility", "err_required",
+      throw const CalcValidationException("utility_fault_mva", "err_required",
           "Exactly one of utility fault MVA / Ik is required");
     }
     zSrc = utilityFaultMva != null
@@ -109,7 +109,7 @@ FaultOutcome computeFaultLevel({
     xr = xrRatio ?? 10;
   } else {
     throw const CalcValidationException(
-        "source_type", "err_range", "Source must be transformer or utility");
+        "source_type", "err_choice", "Source must be transformer or utility");
   }
   if (xr <= 0) {
     throw const CalcValidationException("xr_ratio", "err_positive", "X/R must be > 0");
@@ -423,7 +423,7 @@ PanelOutcome designPanel({
   }
   if (panel.diversity <= 0 || panel.diversity > 1) {
     throw const CalcValidationException(
-        "diversity", "err_range", "Diversity must be in (0,1]");
+        "panel.diversity", "err_range", "Diversity must be in (0,1]");
   }
   final vLl = panel.phases == 3 ? panel.voltageV : panel.voltageV * sqrt(3);
   final vPh = panel.phases == 3 ? vLl / sqrt(3) : panel.voltageV;
@@ -431,12 +431,15 @@ PanelOutcome designPanel({
   double rSrc, xSrc;
   if (fault != null) {
     ik = fault.ikKa;
-    rSrc = fault.rSource + fault.rCable;
-    xSrc = fault.xSource + fault.xCable;
+    // Phase 15C: earth-fault loops include the supply PE conductor as
+    // well as the phase conductor (2x per-conductor chain impedance),
+    // matching the fault_level single-phase loop convention.
+    rSrc = fault.rSource + 2 * fault.rCable;
+    xSrc = fault.xSource + 2 * fault.xCable;
   } else {
     ik = ikKa!;
     if (ik <= 0) {
-      throw const CalcValidationException("ik", "err_positive", "Ik must be > 0");
+      throw const CalcValidationException("ik_ka", "err_positive", "Ik must be > 0");
     }
     final z = vPh / (ik * 1000);
     rSrc = z / sqrt(26);
@@ -451,19 +454,35 @@ PanelOutcome designPanel({
   for (var idx = 0; idx < circuits.length; idx++) {
     final c = circuits[idx];
     if ((c.loadKw == null) == (c.currentA == null)) {
-      throw CalcValidationException("circuit_$idx", "err_required",
+      throw CalcValidationException("circuits[$idx].load_kw", "err_required",
           "Exactly one of load kW / current is required");
     }
     if (c.lengthM <= 0) {
-      throw const CalcValidationException(
-          "length", "err_positive", "Circuit length must be > 0");
+      throw CalcValidationException(
+          "circuits[$idx].length_m", "err_positive", "Circuit length must be > 0");
     }
     if (c.pf <= 0 || c.pf > 1) {
-      throw const CalcValidationException("pf", "err_pf", "pf must be in (0,1]");
+      throw CalcValidationException("circuits[$idx].pf", "err_pf", "pf must be in (0,1]");
     }
     if (panel.phases == 1 && c.phases == 3) {
-      throw const CalcValidationException(
-          "phases", "err_range", "3-phase circuit on a single-phase panel");
+      throw CalcValidationException(
+          "circuits[$idx].phases", "err_range", "3-phase circuit on a single-phase panel");
+    }
+    if (!curveIaMultiple.containsKey(c.breakerCurve)) {
+      throw CalcValidationException("circuits[$idx].breaker_curve", "err_choice",
+          "Curve must be B, C or D");
+    }
+    if (c.material != "Cu" && c.material != "Al") {
+      throw CalcValidationException("circuits[$idx].material", "err_choice",
+          "Material must be Cu or Al");
+    }
+    if (c.insulation != "PVC" && c.insulation != "XLPE") {
+      throw CalcValidationException("circuits[$idx].insulation", "err_choice",
+          "Insulation must be PVC or XLPE");
+    }
+    if (c.circuitType != "final" && c.circuitType != "distribution") {
+      throw CalcValidationException("circuits[$idx].circuit_type", "err_choice",
+          "Circuit type must be final or distribution");
     }
     final ib = c.loadKw != null
         ? (c.phases == 3
@@ -500,14 +519,14 @@ PanelOutcome designPanel({
     final ambient = c.ambientC ?? panel.ambientC;
     final tMax = tMaxFor(c.insulation);
     if (ambient >= tMax) {
-      throw const CalcValidationException(
-          "ambient", "err_range", "Ambient must be below conductor Tmax");
+      throw CalcValidationException(
+          "circuits[$idx].ambient_temp_c", "err_range", "Ambient must be below conductor Tmax");
     }
     final kt = tempFactor(tMax, ambient);
     final kg = groupingFactor(c.groupedCircuits ?? panel.groupedCircuits);
     if (kg == null) {
-      throw const CalcValidationException(
-          "grouped", "err_range", "Grouped circuits must be 1..20");
+      throw CalcValidationException(
+          "circuits[$idx].grouped_circuits", "err_range", "Grouped circuits must be 1..20");
     }
     final table = ampacityTable(c.material, c.insulation);
     final sizes = table.keys.toList()..sort();
@@ -542,7 +561,7 @@ PanelOutcome designPanel({
     if (c.cableSizeMm2 != null) {
       size = c.cableSizeMm2!;
       if (!table.containsKey(size)) {
-        throw CalcValidationException("cable_size", "err_range",
+        throw CalcValidationException("circuits[$idx].cable_size_mm2", "err_range",
             "$size mm2 is not an offered ${c.material}/${c.insulation} size");
       }
       pe = c.peSizeMm2 ?? size;
@@ -596,7 +615,7 @@ PanelOutcome designPanel({
     if (tDisc == null) {
       discOk = true;
       discMode = "it_first_fault_alarm";
-      cw.add("warn_disconnection");
+      cw.add("warn_it_first_fault");
     } else if (ifEnd >= ia - 1e-9) {
       discOk = true;
       discMode = "instantaneous";
@@ -932,5 +951,243 @@ PanelOutcome designPanel({
     circuits: outcomes,
     balanceChanges: changes,
     suggestedImbalancePct: sugImbalance,
+  );
+}
+
+/// Earth-fault loop impedance and automatic-disconnection check
+/// (Phase 15C mirror of calculation_engine.panels.earth_fault_loop).
+CalcResult calculateEarthFaultLoop({
+  double voltageV = 400,
+  int phases = 3,
+  String earthingSystem = "TN",
+  String sourceType = "transformer",
+  double? transformerKva,
+  double? ukPct,
+  double? xrRatio,
+  double? utilityFaultMva,
+  double? utilityIkKa,
+  List<CableSegment> cableChain = const [],
+  required double lengthM,
+  required double sizeMm2,
+  double? peSizeMm2,
+  String material = "Cu",
+  String insulation = "PVC",
+  required double breakerInA,
+  String breakerCurve = "C",
+  String circuitType = "final",
+  double? rcdMa,
+  double? earthElectrodeOhm,
+  double reactanceOhmPerKm = 0.08,
+}) {
+  const eps = 1e-9;
+  if (phases != 1 && phases != 3) {
+    throw const CalcValidationException("phases", "err_range", "Phases must be 1 or 3");
+  }
+  if (voltageV <= 0) {
+    throw const CalcValidationException("voltage_v", "err_positive", "Voltage must be > 0");
+  }
+  final system = earthingSystem.trim().toUpperCase();
+  if (!["TN", "TT", "IT"].contains(system)) {
+    throw const CalcValidationException(
+        "earthing_system", "err_choice", "Earthing must be TN, TT or IT");
+  }
+  if (lengthM <= 0) {
+    throw const CalcValidationException("length_m", "err_positive", "Length must be > 0");
+  }
+  if (sizeMm2 <= 0) {
+    throw const CalcValidationException("size_mm2", "err_positive", "Size must be > 0");
+  }
+  final peSize = peSizeMm2 ?? sizeMm2;
+  if (peSize <= 0) {
+    throw const CalcValidationException("pe_size_mm2", "err_positive", "PE size must be > 0");
+  }
+  if (material != "Cu" && material != "Al") {
+    throw const CalcValidationException("material", "err_choice", "Material must be Cu or Al");
+  }
+  if (insulation != "PVC" && insulation != "XLPE") {
+    throw const CalcValidationException(
+        "insulation", "err_choice", "Insulation must be PVC or XLPE");
+  }
+  if (breakerInA <= 0) {
+    throw const CalcValidationException(
+        "breaker_in_a", "err_positive", "Breaker In must be > 0");
+  }
+  final curve = breakerCurve.trim().toUpperCase();
+  if (!curveIaMultiple.containsKey(curve)) {
+    throw const CalcValidationException(
+        "breaker_curve", "err_choice", "Curve must be B, C or D");
+  }
+  final ctype = circuitType.trim().toLowerCase();
+  if (ctype != "final" && ctype != "distribution") {
+    throw const CalcValidationException(
+        "circuit_type", "err_choice", "Circuit type must be final or distribution");
+  }
+  if (rcdMa != null && rcdMa <= 0) {
+    throw const CalcValidationException("rcd_ma", "err_positive", "RCD must be > 0");
+  }
+  if (earthElectrodeOhm != null && earthElectrodeOhm < 0) {
+    throw const CalcValidationException(
+        "earth_electrode_ohm", "err_non_negative", "Ra must be >= 0");
+  }
+  if (reactanceOhmPerKm < 0) {
+    throw const CalcValidationException(
+        "reactance_ohm_per_km", "err_non_negative", "Reactance must be >= 0");
+  }
+
+  final vLl = phases == 3 ? voltageV : voltageV * sqrt(3);
+  final u0 = vLl / sqrt(3);
+  final f = computeFaultLevel(
+    voltageV: voltageV,
+    phases: phases,
+    sourceType: sourceType,
+    transformerKva: transformerKva,
+    ukPct: ukPct,
+    xrRatio: xrRatio,
+    utilityFaultMva: utilityFaultMva,
+    utilityIkKa: utilityIkKa,
+    cableChain: cableChain,
+  );
+  final r0 = f.rSource + 2 * f.rCable;
+  final x0 = f.xSource + 2 * f.xCable;
+
+  final warnings = <String>["warn_panel_guidance"];
+  final steps = <String>[
+    "U0=${u0.toStringAsFixed(2)} V; R0=${r0.toStringAsFixed(5)} X0=${x0.toStringAsFixed(5)} ohm",
+  ];
+
+  final rhoHot = resistivity20(material) *
+      (1 + alphaFor(material) * (tMaxFor(insulation) - 20));
+  final rPerM = rhoHot * (1 / sizeMm2 + 1 / peSize);
+  final xPerM = 2 * reactanceOhmPerKm / 1000;
+  var ra = 0.0;
+  if (system == "TT") ra = earthElectrodeOhm ?? 20.0;
+  final rLoop = rPerM * lengthM + ra;
+  final xLoop = xPerM * lengthM;
+
+  final zs = sqrt(pow(r0 + rLoop, 2) + pow(x0 + xLoop, 2));
+  final ifA = cMinFault * u0 / zs;
+  final ia = curveIaMultiple[curve]! * breakerInA;
+  final zsMax = cMinFault * u0 / ia;
+  final zsOk = zs <= zsMax + eps;
+  steps.add("Zs=${zs.toStringAsFixed(5)} ohm; If=${ifA.toStringAsFixed(2)} A; "
+      "Ia=$ia A; Zs_max=${zsMax.toStringAsFixed(5)} ohm");
+
+  final tReq = requiredDisconnectionTimeS(system, ctype, breakerInA);
+  bool discOk;
+  String discMode;
+  double discModeCode;
+  if (tReq == null) {
+    discOk = true;
+    discMode = "it_first_fault_alarm";
+    discModeCode = 0;
+    warnings.add("warn_it_first_fault");
+  } else if (ifA >= ia - eps) {
+    discOk = true;
+    discMode = "instantaneous";
+    discModeCode = 1;
+  } else {
+    discOk = false;
+    discMode = "not_guaranteed";
+    discModeCode = 3;
+    warnings.add("warn_disconnection");
+  }
+  if (!discOk && rcdMa != null && tReq != null && ifA >= 5 * rcdMa / 1000) {
+    discOk = true;
+    discMode = "rcd";
+    discModeCode = 2;
+    warnings.remove("warn_disconnection");
+  }
+
+  var touchOk = true;
+  var rcdOk = true;
+  var touchV = 0.0;
+  if (system == "TT") {
+    rcdOk = rcdMa != null;
+    if (!rcdOk) {
+      warnings.add("warn_rcd_tt");
+    } else {
+      touchV = ra * rcdMa / 1000;
+      if (touchV > 50) {
+        touchOk = false;
+        warnings.add("warn_rcd_tt");
+      }
+    }
+  }
+  if (rcdMa != null && ctype == "final" && rcdMa > 30) {
+    warnings.add("warn_rcd_tt");
+  }
+
+  final r0Eff = r0 + ra;
+  final aQ = rPerM * rPerM + xPerM * xPerM;
+  final bQ = 2 * (r0Eff * rPerM + x0 * xPerM);
+  final cQ = r0Eff * r0Eff + x0 * x0 - zsMax * zsMax;
+  double maxLength;
+  if (cQ >= 0) {
+    maxLength = 0;
+  } else if (aQ > 0) {
+    maxLength = (-bQ + sqrt(bQ * bQ - 4 * aQ * cQ)) / (2 * aQ);
+  } else {
+    maxLength = double.infinity;
+  }
+
+  final kFac = kFactor(material, insulation);
+  final tEff = ifA >= ia ? 0.02 : (tReq ?? 5.0);
+  final peMin = ifA * sqrt(tEff) / kFac;
+  final peOk = peSize >= peMin - eps;
+  if (!peOk) warnings.add("warn_sc_thermal");
+  steps.add("Max length=${maxLength.toStringAsFixed(2)} m; "
+      "PE min=${peMin.toStringAsFixed(3)} mm2");
+
+  final ok = discOk && peOk && touchOk && rcdOk;
+  return CalcResult(
+    calculator: "earth_fault_loop",
+    inputs: {
+      "V": "$voltageV V",
+      "Phases": "$phases",
+      "Earthing": system,
+      "Circuit": "$lengthM m, $sizeMm2 mm2 (PE $peSize)",
+      "Breaker": "$curve$breakerInA",
+      if (rcdMa != null) "RCD": "$rcdMa mA",
+    },
+    values: {
+      "u0_v": u0,
+      "zs_ohm": zs,
+      "zs_max_ohm": zsMax,
+      "zs_x_ia_v": zs * ia,
+      "u0_check_v": cMinFault * u0,
+      "if_a": ifA,
+      "ia_a": ia,
+      "zs_ok": zsOk ? 1 : 0,
+      "t_req_s": tReq ?? 0,
+      "disc_mode_code": discModeCode,
+      "disconnection_ok": discOk ? 1 : 0,
+      "max_length_m": maxLength,
+      "r_loop_ohm": rLoop,
+      "x_loop_ohm": xLoop,
+      "r_source_loop_ohm": r0,
+      "x_source_loop_ohm": x0,
+      "ra_ohm": ra,
+      "touch_voltage_v": touchV,
+      "touch_ok": touchOk ? 1 : 0,
+      "pe_min_size_mm2": peMin,
+      "pe_ok": peOk ? 1 : 0,
+    },
+    steps: steps,
+    assumptions: [
+      "Minimum-fault basis: 0.95 voltage factor, circuit conductors at Tmax; supply chain at stated temperature.",
+      "Ia = upper magnetic threshold (B5/C10/D20 x In); lower fault currents need manufacturer curves.",
+      "Supply PE taken as the same impedance as the supply phase conductor.",
+      "Indicative pending licensed-code sign-off (rows 18/19/24/48).",
+    ],
+    warningKeys: warnings.toSet().toList(),
+    references: [
+      "IEC 60364-4-41 (automatic disconnection; Zs x Ia <= U0)",
+      "IEC 60364-4-43 (PE adiabatic S >= If*sqrt(t)/k)",
+      "IEC 60364-5-54 (protective conductors)",
+      "IEC 60909 (source impedance)",
+    ],
+    clauseRefs: clauseRefsFor("earth_fault_loop"),
+    ok: ok,
+    details: {"disc_mode": discMode},
   );
 }

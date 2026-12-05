@@ -49,7 +49,7 @@ def _store(request: Request):
 def _validation_error(exc: ValidationError) -> HTTPException:
     return HTTPException(
         status_code=422,
-        detail={"field": exc.field, "message": exc.message},
+        detail={"field": exc.field, "message": exc.message, "code": exc.code},
     )
 
 

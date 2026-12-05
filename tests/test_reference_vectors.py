@@ -3,6 +3,13 @@
 ``calculation_engine/reference_vectors.json`` holds hand-computed cases that
 the Dart mirror is tested against; this test guarantees the Python engine
 reproduces exactly the same numbers.
+
+Phase 15C parity hardening: cases may also carry ``expected_warnings``
+(the set of stable ``warn_*`` codes both engines must emit) and
+``expected_error`` (``{"field": ..., "code": ...}`` for inputs that must
+raise a validation error). The Dart harness
+(``mobile/test/parity_vectors_test.dart``) asserts the same contract, so
+parity covers numeric results, warnings and validation outcomes.
 """
 
 import json
@@ -26,6 +33,7 @@ from calculation_engine import (
     sounder_coverage,
     structured_cabling,
     emergency_lighting_check,
+    earth_fault_loop,
     fault_level,
     lighting_layout,
     lighting_point_grid,
@@ -54,6 +62,7 @@ from calculation_engine import (
     drawing_transform,
     drawing_validate_plan,
     model3d_catalog,
+    model3d_collisions,
     model3d_geometry,
     design_package,
     guard_numbers,
@@ -80,6 +89,7 @@ CALCULATORS = {
     "emergency_lighting": emergency_lighting_check,
     "fault_level": fault_level,
     "panel_design": design_panel,
+    "earth_fault_loop": earth_fault_loop,
     "transformer_sizing": size_transformer,
     "generator_sizing": size_generator,
     "ups_sizing": size_ups,
@@ -128,6 +138,7 @@ CALCULATORS = {
     "drawing_transform": drawing_transform,
     "model3d_geometry": model3d_geometry,
     "model3d_catalog": model3d_catalog,
+    "model3d_collisions": model3d_collisions,
 }
 
 VECTORS_PATH = os.path.join(
@@ -148,6 +159,15 @@ CASES, REL_TOL = _load_cases()
 
 @pytest.mark.parametrize("case", CASES, ids=[c["id"] for c in CASES])
 def test_engine_matches_reference_vector(case):
+    from calculation_engine import ValidationError
+
+    expected_error = case.get("expected_error")
+    if expected_error is not None:
+        with pytest.raises(ValidationError) as excinfo:
+            CALCULATORS[case["calculator"]](**case["inputs"])
+        assert excinfo.value.field == expected_error["field"], case["id"]
+        assert excinfo.value.code == expected_error["code"], case["id"]
+        return
     result = CALCULATORS[case["calculator"]](**case["inputs"])
     for key, expected in case["expected"].items():
         if key == "ok":
@@ -156,7 +176,33 @@ def test_engine_matches_reference_vector(case):
             assert result.values[key] is expected, f"{case['id']}: {key}"
         elif isinstance(expected, int):
             assert result.values[key] == expected, f"{case['id']}: {key}"
+        elif isinstance(expected, str):
+            assert result.values[key] == expected, f"{case['id']}: {key}"
         else:
             assert result.values[key] == pytest.approx(
                 expected, rel=REL_TOL, abs=1e-9
             ), f"{case['id']}: {key}"
+    if "expected_warnings" in case:
+        assert sorted(set(result.warning_codes)) == sorted(
+            set(case["expected_warnings"])
+        ), f"{case['id']}: warning codes {result.warning_codes}"
+
+
+def test_parity_summary_doc_matches_vectors():
+    """docs/PARITY_SUMMARY.md counts must match the vector file."""
+    import re
+    from collections import Counter
+
+    summary_path = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        "docs",
+        "PARITY_SUMMARY.md",
+    )
+    with open(summary_path, encoding="utf-8") as handle:
+        text = handle.read()
+    counts = Counter(c["calculator"] for c in CASES)
+    for calculator, count in counts.items():
+        pattern = rf"\| {re.escape(calculator)} \| {count} \|"
+        assert re.search(pattern, text), f"PARITY_SUMMARY.md stale for {calculator}"
+    total = re.search(r"\| \*\*Total\*\* \| \*\*(\d+)\*\* \|", text)
+    assert total and int(total.group(1)) == len(CASES)

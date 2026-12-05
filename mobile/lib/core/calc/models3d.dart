@@ -35,6 +35,46 @@ final Map<double, (double, double)> acHpPresets = {
   3.0: (1.20, 2400.0),
 };
 
+/// Generator kVA bands -> (W, D, H) presets (plan §3.2); the first
+/// band whose ceiling covers the rating applies.
+const List<(double, (double, double, double))> generatorBands = [
+  (50.0, (1.80, 0.90, 1.20)),
+  (150.0, (2.20, 1.00, 1.40)),
+  (300.0, (2.80, 1.20, 1.60)),
+  (500.0, (3.40, 1.40, 1.80)),
+];
+
+/// Transformer kVA bands -> (W, D, H) presets (plan §3.2).
+const List<(double, (double, double, double))> transformerBands = [
+  (250.0, (1.40, 1.00, 1.50)),
+  (630.0, (1.80, 1.20, 1.80)),
+  (1250.0, (2.20, 1.40, 2.00)),
+  (2000.0, (2.60, 1.60, 2.20)),
+];
+
+/// Cable-tray run geometry (plan §3.3): fixed tray depth; ladder
+/// side rails add the same height again.
+const double trayDepthM = 0.05;
+const double trayRailM = 0.05;
+
+String _fmtRating(double value) =>
+    value == value.roundToDouble() ? "${value.round()}" : "$value";
+
+/// Concrete BOQ code for resolved params (dynamic codes filled in;
+/// mirror of Python resolved_boq_code).
+String? resolvedBoqCode(String modelId, Map<String, double> params) {
+  final def = requireModel3dDef(modelId);
+  final code = def.boqCode;
+  if (code == null || !code.contains("{")) return code;
+  return switch (modelId) {
+    "generator" => "GEN-${_fmtRating(params["kva"]!)}",
+    "transformer" => "TR-${_fmtRating(params["kva"]!)}",
+    "cable_tray" => "TRAY-${params["width_mm"]!.round()}",
+    "water_heater" => "ELEC-HEATER-${params["load_w"]!.round()}",
+    _ => code,
+  };
+}
+
 Model3DDef? model3dDefById(String id) {
   for (final m in model3dCatalog) {
     if (m.id == id) return m;
@@ -111,7 +151,8 @@ Map<String, double> resolveModelParams(
         resolved[schema.key] = value;
     }
   }
-  if (modelId == "panel_surface" && overrides.containsKey("ways")) {
+  if ((modelId == "panel_surface" || modelId == "panel_recessed") &&
+      overrides.containsKey("ways")) {
     final preset = panelWaysPresets[resolved["ways"]!.round()]!;
     if (!overrides.containsKey("width_m")) resolved["width_m"] = preset.$1;
     if (!overrides.containsKey("height_m")) resolved["height_m"] = preset.$2;
@@ -120,6 +161,20 @@ Map<String, double> resolveModelParams(
     final preset = acHpPresets[resolved["hp"]]!;
     if (!overrides.containsKey("width_m")) resolved["width_m"] = preset.$1;
     if (!overrides.containsKey("load_w")) resolved["load_w"] = preset.$2;
+  }
+  if ((modelId == "generator" || modelId == "transformer") &&
+      overrides.containsKey("kva")) {
+    final bands = modelId == "generator" ? generatorBands : transformerBands;
+    var dims = bands.last.$2;
+    for (final (ceiling, bandDims) in bands) {
+      if (resolved["kva"]! <= ceiling + 1e-9) {
+        dims = bandDims;
+        break;
+      }
+    }
+    if (!overrides.containsKey("width_m")) resolved["width_m"] = dims.$1;
+    if (!overrides.containsKey("depth_m")) resolved["depth_m"] = dims.$2;
+    if (!overrides.containsKey("height_m")) resolved["height_m"] = dims.$3;
   }
   return resolved;
 }
@@ -158,6 +213,10 @@ class ModelPrimitive {
   final List<(double, double)> triangle;
   final double z0;
   final double z1;
+
+  /// Plan rotation about the box centre (cable-tray segment boxes
+  /// are built in world coordinates; ordinary boxes stay at 0).
+  final double angleDeg;
   final String material;
   const ModelPrimitive._({
     required this.kind,
@@ -169,14 +228,17 @@ class ModelPrimitive {
     this.triangle = const [],
     this.z0 = 0,
     this.z1 = 0,
+    this.angleDeg = 0,
     required this.material,
   });
   factory ModelPrimitive.box(double cx, double cy, double cz, double sx,
-          double sy, double sz, String material) =>
+          double sy, double sz, String material,
+          {double angleDeg = 0}) =>
       ModelPrimitive._(
           kind: "box",
           center: (cx, cy, cz),
           size: (sx, sy, sz),
+          angleDeg: angleDeg,
           material: material);
   factory ModelPrimitive.cylinder(
           double cx, double cy, double cz, double r, double h, String material,
@@ -231,13 +293,33 @@ class ModelPrimitive {
     ModelMeshFace f(
             List<(double, double, double)> v, (double, double, double) n) =>
         ModelMeshFace(verts: v, normal: n, material: material);
-    return [
+    final faces = [
       f([(x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)], (0, 0, 1)),
       f([(x1, y0, z0), (x0, y0, z0), (x0, y1, z0), (x1, y1, z0)], (0, 0, -1)),
       f([(x0, y1, z0), (x1, y1, z0), (x1, y1, z1), (x0, y1, z1)], (0, 1, 0)),
       f([(x1, y0, z0), (x0, y0, z0), (x0, y0, z1), (x1, y0, z1)], (0, -1, 0)),
       f([(x1, y1, z0), (x1, y0, z0), (x1, y0, z1), (x1, y1, z1)], (1, 0, 0)),
       f([(x0, y0, z0), (x0, y1, z0), (x0, y1, z1), (x0, y0, z1)], (-1, 0, 0)),
+    ];
+    if (angleDeg == 0) return faces;
+    final theta = angleDeg * pi / 180;
+    final c = cos(theta), s = sin(theta);
+    return [
+      for (final face in faces)
+        ModelMeshFace(
+          verts: [
+            for (final v in face.verts)
+              () {
+                final (rx, ry) = _rot(v.$1 - cx, v.$2 - cy, c, s);
+                return (rx + cx, ry + cy, v.$3);
+              }()
+          ],
+          normal: () {
+            final (rnx, rny) = _rot(face.normal.$1, face.normal.$2, c, s);
+            return (rnx, rny, face.normal.$3);
+          }(),
+          material: face.material,
+        )
     ];
   }
 
@@ -337,10 +419,14 @@ class BuiltModel {
   final List<ModelPrimitive> primitives;
   final List<(double, double)> footprint;
   final List<((double, double), (double, double))> detailLines;
+
+  /// Run length for cable-tray placements, else null.
+  final double? lengthM;
   const BuiltModel({
     required this.primitives,
     required this.footprint,
     required this.detailLines,
+    this.lengthM,
   });
 }
 
@@ -360,9 +446,162 @@ List<((double, double), (double, double))> _rectLines(
       ((x0, y1), (x0, y0)),
     ];
 
-BuiltModel buildModel(String modelId, Map<String, double> p) {
-  requireModel3dDef(modelId);
-  final w = p["width_m"]!, d = p["depth_m"]!, h = p["height_m"]!;
+/// Validate a run placement's polyline (>= 2 points, no zero legs).
+List<(double, double)> validateRunPoints(
+    List<(double, double)>? points, String field) {
+  if (points == null) {
+    throw CalcValidationException(field, "err_range", "run models require points");
+  }
+  if (points.length < 2) {
+    throw CalcValidationException(
+        field, "err_range", "must list at least 2 [x, y] points");
+  }
+  for (var j = 0; j < points.length - 1; j++) {
+    final dx = points[j + 1].$1 - points[j].$1;
+    final dy = points[j + 1].$2 - points[j].$2;
+    if (sqrt(dx * dx + dy * dy) <= 1e-9) {
+      throw CalcValidationException(
+          "$field[${j + 1}]", "err_range", "duplicate point (zero-length segment)");
+    }
+  }
+  return points;
+}
+
+double _signedAreaPts(List<(double, double)> points) {
+  var total = 0.0;
+  for (var i = 0; i < points.length; i++) {
+    final a = points[i];
+    final b = points[(i + 1) % points.length];
+    total += a.$1 * b.$2 - b.$1 * a.$2;
+  }
+  return total / 2;
+}
+
+List<(double, double)> ensureCcwPts(List<(double, double)> points) =>
+    _signedAreaPts(points) >= 0 ? points : points.reversed.toList();
+
+/// Polyline buffered by halfW: miter joins, square caps (plan
+/// §3.3). Buffered area equals length x width exactly.
+List<(double, double)> bufferPolyline(
+    List<(double, double)> points, double halfW) {
+  final normals = <(double, double)>[];
+  for (var i = 0; i < points.length - 1; i++) {
+    final dx = points[i + 1].$1 - points[i].$1;
+    final dy = points[i + 1].$2 - points[i].$2;
+    final len = sqrt(dx * dx + dy * dy);
+    normals.add((-dy / len, dx / len));
+  }
+  List<(double, double)> offsetVertex((double, double) vertex,
+      (double, double) nPrev, (double, double) nNext, double side) {
+    final ax = side * (nPrev.$1 + nNext.$1);
+    final ay = side * (nPrev.$2 + nNext.$2);
+    final norm = sqrt(ax * ax + ay * ay);
+    List<(double, double)> bevel() => [
+          (vertex.$1 + side * nPrev.$1 * halfW,
+              vertex.$2 + side * nPrev.$2 * halfW),
+          (vertex.$1 + side * nNext.$1 * halfW,
+              vertex.$2 + side * nNext.$2 * halfW),
+        ];
+    if (norm <= 1e-9) return bevel();
+    final mx = ax / norm, my = ay / norm;
+    final denom = mx * side * nNext.$1 + my * side * nNext.$2;
+    if (denom < 0.25) return bevel();
+    final scale = halfW / denom;
+    return [(vertex.$1 + mx * scale, vertex.$2 + my * scale)];
+  }
+
+  List<(double, double)> sidePoints(double side) {
+    final out = <(double, double)>[
+      (points.first.$1 + side * normals.first.$1 * halfW,
+          points.first.$2 + side * normals.first.$2 * halfW)
+    ];
+    for (var i = 1; i < points.length - 1; i++) {
+      out.addAll(offsetVertex(points[i], normals[i - 1], normals[i], side));
+    }
+    out.add((points.last.$1 + side * normals.last.$1 * halfW,
+        points.last.$2 + side * normals.last.$2 * halfW));
+    return out;
+  }
+
+  return ensureCcwPts([...sidePoints(1.0), ...sidePoints(-1.0).reversed]);
+}
+
+/// One buffered rectangle per run segment (convex; collision use).
+List<List<(double, double)>> traySegmentPolygons(
+    List<(double, double)> points, double widthM) {
+  final halfW = widthM / 2;
+  final rects = <List<(double, double)>>[];
+  for (var i = 0; i < points.length - 1; i++) {
+    final (x0, y0) = points[i];
+    final (x1, y1) = points[i + 1];
+    final dx = x1 - x0, dy = y1 - y0;
+    final len = sqrt(dx * dx + dy * dy);
+    final nx = -dy / len, ny = dx / len;
+    rects.add(ensureCcwPts([
+      (x0 + nx * halfW, y0 + ny * halfW),
+      (x1 + nx * halfW, y1 + ny * halfW),
+      (x1 - nx * halfW, y1 - ny * halfW),
+      (x0 - nx * halfW, y0 - ny * halfW),
+    ]));
+  }
+  return rects;
+}
+
+BuiltModel _buildCableTray(
+    Map<String, double> p, List<(double, double)> points) {
+  final width = p["width_mm"]! / 1000;
+  final ladder = p["tray_type"]!.round() == 1;
+  final prims = <ModelPrimitive>[];
+  final lines = <((double, double), (double, double))>[];
+  var totalLength = 0.0;
+  for (var i = 0; i < points.length - 1; i++) {
+    final (x0, y0) = points[i];
+    final (x1, y1) = points[i + 1];
+    final dx = x1 - x0, dy = y1 - y0;
+    final len = sqrt(dx * dx + dy * dy);
+    totalLength += len;
+    final angle = atan2(dy, dx) * 180 / pi;
+    final mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+    prims.add(ModelPrimitive.box(mx, my, trayDepthM / 2, len, width,
+        trayDepthM, "body",
+        angleDeg: angle));
+    lines.add(((x0, y0), (x1, y1)));
+    if (ladder) {
+      final nx = -dy / len, ny = dx / len;
+      for (final side in [-1.0, 1.0]) {
+        final off = side * (width / 2 - 0.01);
+        prims.add(ModelPrimitive.box(mx + nx * off, my + ny * off,
+            trayDepthM + trayRailM / 2, len, 0.02, trayRailM, "accent",
+            angleDeg: angle));
+      }
+      var rung = 0.30;
+      while (rung < len - 1e-9) {
+        final rx = x0 + dx * rung / len, ry = y0 + dy * rung / len;
+        lines.add(((rx - nx * width / 2, ry - ny * width / 2),
+            (rx + nx * width / 2, ry + ny * width / 2)));
+        rung += 0.30;
+      }
+    }
+  }
+  return BuiltModel(
+    primitives: prims,
+    footprint: bufferPolyline(points, width / 2),
+    detailLines: lines,
+    lengthM: totalLength,
+  );
+}
+
+BuiltModel buildModel(String modelId, Map<String, double> p,
+    {List<(double, double)>? points}) {
+  final def = requireModel3dDef(modelId);
+  if (def.mount == "run") {
+    return _buildCableTray(p, validateRunPoints(points, "points"));
+  }
+  if (points != null) {
+    throw CalcValidationException("points", "err_range",
+        "model $modelId is not a run model; place it with x/y/rotation_deg");
+  }
+  final w = p["width_m"] ?? 0, d = p["depth_m"] ?? 0, h = p["height_m"] ?? 0;
   switch (modelId) {
     case "desk":
       final drawers = p["drawers"]!.round();
@@ -467,6 +706,450 @@ BuiltModel buildModel(String modelId, Map<String, double> p) {
           primitives: prims,
           footprint: _rectFootprint(w, d),
           detailLines: lines);
+    // --- Phase 15B2: remaining furniture (plan §3.1) ---
+    case "dining_chair":
+      const seatTop = 0.47;
+      const legH = seatTop - 0.04;
+      final prims = <ModelPrimitive>[
+        for (final sx in [-1.0, 1.0])
+          for (final sy in [-1.0, 1.0])
+            ModelPrimitive.box(sx * (w / 2 - 0.04), sy * (d / 2 - 0.05),
+                legH / 2, 0.04, 0.04, legH, "body"),
+        ModelPrimitive.box(0, 0, seatTop - 0.02, w, d - 0.06, 0.04, "accent"),
+      ];
+      final postH = h - legH;
+      for (final sx in [-1.0, 1.0]) {
+        prims.add(ModelPrimitive.box(sx * (w / 2 - 0.04), -d / 2 + 0.03,
+            legH + postH / 2, 0.04, 0.03, postH, "body"));
+      }
+      prims.add(ModelPrimitive.box(
+          0, -d / 2 + 0.03, h - 0.12, w - 0.04, 0.03, 0.24, "body"));
+      final lines =
+          _rectLines(-w / 2 + 0.03, -d / 2 + 0.06, w / 2 - 0.03, d / 2 - 0.03)
+            ..add(((-w / 2 + 0.03, -d / 2 + 0.03), (w / 2 - 0.03, -d / 2 + 0.03)));
+      return BuiltModel(
+          primitives: prims, footprint: _rectFootprint(w, d), detailLines: lines);
+    case "cabinet":
+      final doors = p["doors"]!.round();
+      final prims = <ModelPrimitive>[
+        ModelPrimitive.box(0, 0, (0.10 + h) / 2, w, d, h - 0.10, "body"),
+        ModelPrimitive.box(0, -0.02, 0.05, w - 0.06, d - 0.06, 0.10, "dark"),
+      ];
+      final doorW = w / doors;
+      final lines = <((double, double), (double, double))>[];
+      for (var i = 0; i < doors; i++) {
+        final cx = -w / 2 + doorW * (i + 0.5);
+        prims.add(ModelPrimitive.box(cx, d / 2 - 0.01, (0.12 + h - 0.02) / 2,
+            doorW - 0.02, 0.02, h - 0.14, "top"));
+        final handleX =
+            i % 2 == 0 ? cx + (doorW / 2 - 0.04) : cx - (doorW / 2 - 0.04);
+        prims.add(ModelPrimitive.box(
+            handleX, d / 2 - 0.005, 1.05, 0.02, 0.03, 0.18, "accent"));
+        if (i > 0) {
+          final splitX = -w / 2 + doorW * i;
+          lines.add(((splitX, -d / 2 + 0.02), (splitX, d / 2 - 0.02)));
+        }
+      }
+      lines.addAll(
+          _rectLines(-w / 2 + 0.02, -d / 2 + 0.02, w / 2 - 0.02, d / 2 - 0.02));
+      return BuiltModel(
+          primitives: prims, footprint: _rectFootprint(w, d), detailLines: lines);
+    case "bed_single":
+      final hb = p["headboard_h"]!;
+      final prims = <ModelPrimitive>[
+        ModelPrimitive.box(0, 0, (h - 0.25) / 2, w, d, h - 0.25, "body"),
+        ModelPrimitive.box(0, 0.02, h - 0.125, w - 0.06, d - 0.10, 0.25, "top"),
+        ModelPrimitive.box(0, -d / 2 + 0.04, hb / 2, w, 0.08, hb, "body"),
+        ModelPrimitive.box(0, -d / 2 + 0.32, h + 0.06, 0.65, 0.40, 0.12, "accent"),
+      ];
+      final lines = _rectLines(-0.325, -d / 2 + 0.12, 0.325, -d / 2 + 0.52)
+        ..add(((-w / 2 + 0.03, 0.20), (w / 2 - 0.03, 0.20)));
+      return BuiltModel(
+          primitives: prims, footprint: _rectFootprint(w, d), detailLines: lines);
+    case "sofa":
+      final seats = p["seats"]!.round();
+      final seatH = p["seat_h"]!;
+      final innerW = w - 0.30;
+      final cushionW = innerW / seats - 0.02;
+      final prims = <ModelPrimitive>[
+        ModelPrimitive.box(0, 0, seatH / 2, w, d, seatH, "body"),
+        ModelPrimitive.box(-(w / 2 - 0.075), 0, (seatH + 0.20) / 2, 0.15, d,
+            seatH + 0.20, "body"),
+        ModelPrimitive.box(w / 2 - 0.075, 0, (seatH + 0.20) / 2, 0.15, d,
+            seatH + 0.20, "body"),
+        ModelPrimitive.box(
+            0, -d / 2 + 0.09, (seatH + h) / 2, innerW, 0.18, h - seatH, "body"),
+      ];
+      final backCushionH = h - seatH - 0.06;
+      final lines = <((double, double), (double, double))>[];
+      for (var i = 0; i < seats; i++) {
+        final cx = -innerW / 2 + innerW * (i + 0.5) / seats;
+        prims.add(ModelPrimitive.box(
+            cx, 0.06, seatH + 0.05, cushionW, d - 0.30, 0.10, "top"));
+        prims.add(ModelPrimitive.box(cx, -d / 2 + 0.24,
+            seatH + 0.03 + backCushionH / 2, cushionW, 0.12, backCushionH,
+            "accent"));
+        if (i > 0) {
+          final splitX = -innerW / 2 + innerW * i / seats;
+          lines.add(((splitX, -d / 2 + 0.20), (splitX, d / 2 - 0.03)));
+        }
+      }
+      lines.add(((-innerW / 2, -d / 2 + 0.18), (innerW / 2, -d / 2 + 0.18)));
+      return BuiltModel(
+          primitives: prims, footprint: _rectFootprint(w, d), detailLines: lines);
+    case "dining_table":
+      final prims = <ModelPrimitive>[
+        ModelPrimitive.box(0, 0, h - 0.02, w, d, 0.04, "top"),
+      ];
+      for (final sx in [-1.0, 1.0]) {
+        for (final sy in [-1.0, 1.0]) {
+          prims.add(ModelPrimitive.box(sx * (w / 2 - 0.06), sy * (d / 2 - 0.06),
+              (h - 0.04) / 2, 0.06, 0.06, h - 0.04, "body"));
+        }
+      }
+      for (final sy in [-1.0, 1.0]) {
+        prims.add(ModelPrimitive.box(
+            0, sy * (d / 2 - 0.06), h - 0.10, w - 0.12, 0.03, 0.12, "body"));
+      }
+      return BuiltModel(
+          primitives: prims,
+          footprint: _rectFootprint(w, d),
+          detailLines:
+              _rectLines(-w / 2 + 0.05, -d / 2 + 0.05, w / 2 - 0.05, d / 2 - 0.05));
+    // --- Phase 15B2: remaining equipment (plan §3.2) ---
+    case "panel_recessed":
+      final prims = <ModelPrimitive>[
+        ModelPrimitive.box(0, 0, h / 2, w, d, h, "body"),
+        ModelPrimitive.box(
+            0, d / 2 - 0.005, h / 2, w - 0.06, 0.01, h - 0.06, "accent"),
+        ModelPrimitive.box(
+            w / 2 - 0.07, d / 2 - 0.005, h / 2, 0.03, 0.02, 0.12, "dark"),
+        ModelPrimitive.box(
+            -(w / 2 - 0.015), d / 2 - 0.005, h / 2, 0.03, 0.01, h - 0.04, "top"),
+        ModelPrimitive.box(
+            w / 2 - 0.015, d / 2 - 0.005, h / 2, 0.03, 0.01, h - 0.04, "top"),
+      ];
+      final lines =
+          _rectLines(-w / 2 + 0.03, -d / 2 + 0.02, w / 2 - 0.03, d / 2 - 0.02)
+            ..add(((w / 2 - 0.07, d / 2 - 0.06), (w / 2 - 0.07, d / 2)));
+      return BuiltModel(
+          primitives: prims, footprint: _rectFootprint(w, d), detailLines: lines);
+    case "generator":
+      final prims = <ModelPrimitive>[
+        ModelPrimitive.box(0, 0, 0.05, w, d, 0.10, "dark"),
+      ];
+      final List<((double, double), (double, double))> lines;
+      if (p["canopy"]!.round() != 0) {
+        prims.addAll([
+          ModelPrimitive.box(
+              0, 0, 0.10 + (h - 0.14) / 2, w - 0.06, d - 0.06, h - 0.14, "body"),
+          ModelPrimitive.box(0, 0, h - 0.02, w, d, 0.04, "top"),
+          ModelPrimitive.cylinder(w / 2 - 0.25, 0, h + 0.09, 0.05, 0.18, "accent"),
+          ModelPrimitive.box(w / 4, (d - 0.06) / 2 - 0.01,
+              0.10 + (h - 0.14) / 2, 0.40, 0.04, 0.50, "dark"),
+          ModelPrimitive.box(-w / 2 + 0.04, 0, 0.10 + (h - 0.14) / 2, 0.02,
+              d - 0.20, h - 0.40, "dark"),
+        ]);
+        lines = [
+          ((-w / 2 + 0.03, -d / 2 + 0.10), (-w / 2 + 0.03, d / 2 - 0.10)),
+          ((-w / 6, -d / 2 + 0.03), (-w / 6, d / 2 - 0.03)),
+          ((w / 4 - 0.20, d / 2 - 0.05), (w / 4 + 0.20, d / 2 - 0.05)),
+        ];
+      } else {
+        prims.addAll([
+          ModelPrimitive.box(-w / 6, 0, 0.10 + (h - 0.30) / 2, w * 0.45,
+              d - 0.30, h - 0.30, "body"),
+          ModelPrimitive.box(w / 4, 0, 0.10 + (h - 0.45) / 2, w * 0.30,
+              d - 0.36, h - 0.45, "accent"),
+          ModelPrimitive.box(-w / 2 + 0.06, 0, 0.10 + (h - 0.20) / 2, 0.10,
+              d - 0.16, h - 0.20, "dark"),
+          ModelPrimitive.cylinder(-w / 6, 0, h - 0.05, 0.05, 0.30, "accent"),
+          ModelPrimitive.box(
+              w / 2 - 0.15, d / 2 - 0.10, 0.70, 0.30, 0.06, 0.40, "dark"),
+        ]);
+        lines = _rectLines(-w / 6 - w * 0.225, -(d - 0.30) / 2,
+            -w / 6 + w * 0.225, (d - 0.30) / 2)
+          ..addAll(_rectLines(w / 4 - w * 0.15, -(d - 0.36) / 2,
+              w / 4 + w * 0.15, (d - 0.36) / 2));
+      }
+      return BuiltModel(
+          primitives: prims, footprint: _rectFootprint(w, d), detailLines: lines);
+    case "transformer":
+      final tankW = w - 0.30, tankD = d - 0.20;
+      const tankZ0 = 0.05;
+      final tankZ1 = h - 0.10;
+      final prims = <ModelPrimitive>[
+        ModelPrimitive.box(0, 0, 0.025, w, d, 0.05, "dark"),
+        ModelPrimitive.box(
+            0, 0, (tankZ0 + tankZ1) / 2, tankW, tankD, tankZ1 - tankZ0, "body"),
+        ModelPrimitive.box(0, 0, h - 0.05, w - 0.24, d - 0.14, 0.10, "top"),
+        ModelPrimitive.box(0, -d / 4, h + 0.27, w * 0.55, 0.30, 0.30, "accent"),
+      ];
+      for (final sx in [-1.0, 1.0]) {
+        prims.add(ModelPrimitive.box(
+            sx * w / 6, -d / 4, h + 0.06, 0.06, 0.06, 0.12, "dark"));
+      }
+      for (final bx in [-w / 4, 0.0, w / 4]) {
+        prims.add(
+            ModelPrimitive.cylinder(bx, d / 6, h + 0.175, 0.05, 0.35, "dark"));
+      }
+      final lines = _rectLines(-w * 0.275, -d / 4 - 0.15, w * 0.275, -d / 4 + 0.15);
+      for (final bx in [-w / 4, 0.0, w / 4]) {
+        lines.addAll(
+            _rectLines(bx - 0.04, d / 6 - 0.04, bx + 0.04, d / 6 + 0.04));
+      }
+      if (p["fins"]!.round() != 0) {
+        for (final sy in [-1.0, 1.0]) {
+          final finY = sy * (tankD / 2 + 0.05);
+          for (var i = 0; i < 5; i++) {
+            final fx = -tankW / 2 + tankW * (i + 0.5) / 5;
+            prims.add(ModelPrimitive.box(fx, finY, (tankZ0 + tankZ1) / 2, 0.04,
+                0.10, tankZ1 - tankZ0 - 0.10, "body"));
+            lines.add(((fx, sy * tankD / 2), (fx, sy * d / 2)));
+          }
+        }
+      }
+      return BuiltModel(
+          primitives: prims, footprint: _rectFootprint(w, d), detailLines: lines);
+    // --- Phase 15B2: kitchen & bathroom (plan §3.5) ---
+    case "kitchen_counter":
+      final modules = max(1, (w / 0.60).round());
+      final modW = w / modules;
+      var sinkCx = -w / 2 + modW / 2;
+      var hobCx = w / 2 - modW / 2;
+      if (modules == 1 && p["sink"]!.round() != 0 && p["hob"]!.round() != 0) {
+        sinkCx = -w / 4;
+        hobCx = w / 4;
+      }
+      final prims = <ModelPrimitive>[
+        ModelPrimitive.box(0, 0, (h - 0.04) / 2, w, d - 0.02, h - 0.04, "body"),
+        ModelPrimitive.box(0, 0, h - 0.02, w, d, 0.04, "top"),
+      ];
+      final lines = <((double, double), (double, double))>[];
+      for (var i = 1; i < modules; i++) {
+        final splitX = -w / 2 + modW * i;
+        lines.add(((splitX, -d / 2 + 0.02), (splitX, d / 2 - 0.02)));
+      }
+      if (p["sink"]!.round() != 0) {
+        final sinkW = min(0.50, modW - 0.06);
+        final sinkD = min(0.40, d - 0.12);
+        prims.add(
+            ModelPrimitive.box(sinkCx, 0, h - 0.089, sinkW, sinkD, 0.18, "dark"));
+        prims.add(ModelPrimitive.cylinder(
+            sinkCx, -d / 2 + 0.08, h + 0.11, 0.02, 0.22, "accent"));
+        prims.add(ModelPrimitive.box(
+            sinkCx, -d / 2 + 0.14, h + 0.20, 0.03, 0.14, 0.03, "accent"));
+        lines.addAll(_rectLines(
+            sinkCx - sinkW / 2, -sinkD / 2, sinkCx + sinkW / 2, sinkD / 2));
+      }
+      if (p["hob"]!.round() != 0) {
+        final plateW = min(0.56, modW - 0.04);
+        final plateD = min(0.50, d - 0.08);
+        prims.add(
+            ModelPrimitive.box(hobCx, 0, h + 0.005, plateW, plateD, 0.01, "dark"));
+        for (final sx in [-1.0, 1.0]) {
+          for (final sy in [-1.0, 1.0]) {
+            prims.add(ModelPrimitive.cylinder(hobCx + sx * plateW * 0.24,
+                sy * plateD * 0.22, h + 0.015, 0.07, 0.01, "accent"));
+            lines.addAll(_rectLines(hobCx + sx * plateW * 0.24 - 0.05,
+                sy * plateD * 0.22 - 0.05, hobCx + sx * plateW * 0.24 + 0.05,
+                sy * plateD * 0.22 + 0.05));
+          }
+        }
+        lines.addAll(_rectLines(
+            hobCx - plateW / 2, -plateD / 2, hobCx + plateW / 2, plateD / 2));
+      }
+      return BuiltModel(
+          primitives: prims, footprint: _rectFootprint(w, d), detailLines: lines);
+    case "kitchen_wall_cabinet":
+      final doors = p["doors"]!.round();
+      final prims = <ModelPrimitive>[
+        ModelPrimitive.box(0, 0, h / 2, w, d, h, "body"),
+        ModelPrimitive.box(0, d / 2 - 0.03, 0.015, w - 0.06, 0.04, 0.03, "accent"),
+      ];
+      final doorW = w / doors;
+      final lines = <((double, double), (double, double))>[];
+      for (var i = 0; i < doors; i++) {
+        final cx = -w / 2 + doorW * (i + 0.5);
+        prims.add(ModelPrimitive.box(
+            cx, d / 2 - 0.01, h / 2, doorW - 0.02, 0.02, h - 0.04, "top"));
+        if (i > 0) {
+          final splitX = -w / 2 + doorW * i;
+          lines.add(((splitX, -d / 2 + 0.02), (splitX, d / 2 - 0.02)));
+        }
+      }
+      lines.addAll(
+          _rectLines(-w / 2 + 0.02, -d / 2 + 0.02, w / 2 - 0.02, d / 2 - 0.02));
+      return BuiltModel(
+          primitives: prims, footprint: _rectFootprint(w, d), detailLines: lines);
+    case "fridge":
+      final prims = <ModelPrimitive>[
+        ModelPrimitive.box(0, 0, h / 2, w, d, h, "body"),
+        ModelPrimitive.box(0, d / 2 - 0.01, h - 0.30, w - 0.04, 0.02, 0.56, "top"),
+        ModelPrimitive.box(
+            0, d / 2 - 0.01, (h - 0.62) / 2, w - 0.04, 0.02, h - 0.62, "top"),
+        ModelPrimitive.box(
+            -w / 2 + 0.06, d / 2 - 0.005, h - 0.46, 0.02, 0.03, 0.20, "accent"),
+        ModelPrimitive.box(
+            -w / 2 + 0.06, d / 2 - 0.005, h - 0.74, 0.02, 0.03, 0.20, "accent"),
+      ];
+      final lines = <((double, double), (double, double))>[
+        ((-w / 2 + 0.02, d / 2 - 0.02), (w / 2 - 0.02, d / 2 - 0.02)),
+        ((-w / 2 + 0.06, d / 2 - 0.06), (-w / 2 + 0.06, d / 2)),
+      ];
+      return BuiltModel(
+          primitives: prims, footprint: _rectFootprint(w, d), detailLines: lines);
+    case "stove":
+      final prims = <ModelPrimitive>[
+        ModelPrimitive.box(0, 0, (h - 0.02) / 2, w, d, h - 0.02, "body"),
+        ModelPrimitive.box(0, 0, h - 0.01, w - 0.04, d - 0.04, 0.02, "top"),
+        ModelPrimitive.box(0, d / 2 - 0.01, 0.35, w - 0.08, 0.02, 0.50, "accent"),
+        ModelPrimitive.box(0, d / 2 - 0.01, h - 0.09, w - 0.08, 0.02, 0.10, "dark"),
+      ];
+      final lines =
+          _rectLines(-w / 2 + 0.02, -d / 2 + 0.02, w / 2 - 0.02, d / 2 - 0.02);
+      for (final sx in [-1.0, 1.0]) {
+        for (final sy in [-1.0, 1.0]) {
+          prims.add(ModelPrimitive.cylinder(
+              sx * 0.13, sy * 0.11, h + 0.005, 0.07, 0.01, "dark"));
+          lines.addAll(_rectLines(sx * 0.13 - 0.05, sy * 0.11 - 0.05,
+              sx * 0.13 + 0.05, sy * 0.11 + 0.05));
+        }
+      }
+      if (p["burners"]!.round() == 5) {
+        prims.add(ModelPrimitive.cylinder(0, 0, h + 0.005, 0.09, 0.01, "dark"));
+        lines.addAll(_rectLines(-0.06, -0.06, 0.06, 0.06));
+      }
+      return BuiltModel(
+          primitives: prims, footprint: _rectFootprint(w, d), detailLines: lines);
+    case "washing_machine":
+      final prims = <ModelPrimitive>[
+        ModelPrimitive.box(0, 0, h / 2, w, d, h, "body"),
+        ModelPrimitive.box(0, d / 2 - 0.01, 0.42, 0.44, 0.02, 0.44, "accent"),
+        ModelPrimitive.box(0, d / 2 - 0.005, 0.42, 0.34, 0.01, 0.34, "dark"),
+        ModelPrimitive.box(0, d / 2 - 0.01, h - 0.06, w - 0.06, 0.02, 0.08, "top"),
+        ModelPrimitive.box(
+            w / 2 - 0.09, d / 2 - 0.01, h - 0.06, 0.05, 0.02, 0.05, "dark"),
+      ];
+      final lines = _rectLines(-0.22, d / 2 - 0.04, 0.22, d / 2)
+        ..add(((-w / 2 + 0.03, d / 2 - 0.06), (w / 2 - 0.03, d / 2 - 0.06)));
+      return BuiltModel(
+          primitives: prims, footprint: _rectFootprint(w, d), detailLines: lines);
+    case "basin":
+      final prims = <ModelPrimitive>[];
+      final lines = <((double, double), (double, double))>[];
+      if (p["vanity"]!.round() != 0) {
+        prims.add(
+            ModelPrimitive.box(0, 0, (h - 0.04) / 2, w, d - 0.02, h - 0.04, "body"));
+        lines.add(((0.0, -d / 2 + 0.02), (0.0, d / 2 - 0.02)));
+      } else {
+        prims.add(ModelPrimitive.box(
+            0, -0.03, (h - 0.04) / 2, 0.22, 0.22, h - 0.04, "body"));
+        prims.add(ModelPrimitive.box(0, -0.03, 0.02, 0.30, 0.30, 0.04, "body"));
+      }
+      prims.addAll([
+        ModelPrimitive.box(0, 0, h - 0.02, w, d, 0.04, "top"),
+        ModelPrimitive.box(0, 0.01, h - 0.044, w - 0.16, d - 0.14, 0.09, "dark"),
+        ModelPrimitive.cylinder(0, -d / 2 + 0.07, h + 0.09, 0.018, 0.18, "accent"),
+        ModelPrimitive.box(
+            0, -d / 2 + 0.12, h + 0.16, 0.025, 0.10, 0.025, "accent"),
+      ]);
+      lines.addAll(_rectLines(-(w - 0.16) / 2, 0.01 - (d - 0.14) / 2,
+          (w - 0.16) / 2, 0.01 + (d - 0.14) / 2));
+      return BuiltModel(
+          primitives: prims, footprint: _rectFootprint(w, d), detailLines: lines);
+    case "wc":
+      final bowlFront = -d / 2 + 0.16;
+      final prims = <ModelPrimitive>[
+        ModelPrimitive.box(
+            0, -d / 2 + 0.08, 0.40 + (h - 0.40) / 2, w, 0.16, h - 0.40, "body"),
+        ModelPrimitive.box(0, -d / 2 + 0.09, h - 0.015, w, 0.18, 0.03, "top"),
+        ModelPrimitive.box(0, -0.02, 0.19, 0.22, 0.30, 0.38, "body"),
+        ModelPrimitive.prism(
+            [(-w / 2 + 0.03, bowlFront), (w / 2 - 0.03, bowlFront),
+             (0.0, d / 2 - 0.02)],
+            0.30, 0.42, "body"),
+        ModelPrimitive.box(0, 0.02, 0.435, w - 0.06, d - 0.24, 0.03, "top"),
+      ];
+      final lines = _rectLines(-w / 2 + 0.02, -d / 2 + 0.02, w / 2 - 0.02,
+          -d / 2 + 0.16)
+        ..addAll(_rectLines(-(w - 0.06) / 2, 0.02 - (d - 0.24) / 2,
+            (w - 0.06) / 2, 0.02 + (d - 0.24) / 2));
+      return BuiltModel(
+          primitives: prims, footprint: _rectFootprint(w, d), detailLines: lines);
+    case "bathtub":
+      final sign = p["side"]!.round() == 1 ? 1.0 : -1.0;
+      final fx = sign * (w / 2 - 0.12);
+      final prims = <ModelPrimitive>[
+        ModelPrimitive.box(0, 0, h / 2, w, d, h, "body"),
+        ModelPrimitive.box(0, 0, h - 0.049, w - 0.16, d - 0.16, 0.10, "dark"),
+        ModelPrimitive.cylinder(fx, 0, h + 0.09, 0.02, 0.18, "accent"),
+        ModelPrimitive.box(
+            fx - sign * 0.05, 0, h + 0.16, 0.10, 0.025, 0.025, "accent"),
+      ];
+      final lines = _rectLines(-(w - 0.16) / 2, -(d - 0.16) / 2,
+          (w - 0.16) / 2, (d - 0.16) / 2)
+        ..addAll(_rectLines(fx - 0.04, -0.04, fx + 0.04, 0.04));
+      return BuiltModel(
+          primitives: prims, footprint: _rectFootprint(w, d), detailLines: lines);
+    case "shower":
+      final riserX = -w / 2 + 0.08, riserY = -d / 2 + 0.08;
+      final prims = <ModelPrimitive>[
+        ModelPrimitive.box(0, 0, 0.04, w, d, 0.08, "body"),
+      ];
+      final lines = <((double, double), (double, double))>[];
+      if (p["glass"]!.round() != 0) {
+        final panelH = h - 0.08;
+        prims.addAll([
+          ModelPrimitive.box(
+              0, d / 2 - 0.01, 0.08 + panelH / 2, w - 0.04, 0.02, panelH, "accent"),
+          ModelPrimitive.box(
+              w / 2 - 0.01, 0, 0.08 + panelH / 2, 0.02, d - 0.04, panelH, "accent"),
+          ModelPrimitive.box(w / 2 - 0.02, d / 2 - 0.02, h / 2, 0.04, 0.04, h, "dark"),
+        ]);
+        lines.add(((-w / 2 + 0.10, d / 2 - 0.01), (w / 2 - 0.05, d / 2 - 0.01)));
+      }
+      prims.addAll([
+        ModelPrimitive.cylinder(
+            riserX, riserY, (0.08 + h - 0.12) / 2, 0.015, h - 0.20, "accent"),
+        ModelPrimitive.cylinder(riserX, riserY, h - 0.10, 0.09, 0.02, "dark"),
+        ModelPrimitive.box(riserX, -d / 2 + 0.05, 1.05, 0.10, 0.06, 0.12, "accent"),
+      ]);
+      lines.addAll(
+          _rectLines(-w / 2 + 0.03, -d / 2 + 0.03, w / 2 - 0.03, d / 2 - 0.03));
+      lines.addAll(_rectLines(-0.05, -0.05, 0.05, 0.05));
+      return BuiltModel(
+          primitives: prims, footprint: _rectFootprint(w, d), detailLines: lines);
+    case "water_heater":
+      final r = p["radius_m"]!;
+      final prims = <ModelPrimitive>[
+        ModelPrimitive.cylinder(0, 0, h / 2, r, h, "body"),
+        ModelPrimitive.cylinder(0, 0, 0.03, r * 0.96, 0.06, "accent"),
+        ModelPrimitive.cylinder(-0.08, 0, -0.03, 0.02, 0.10, "accent"),
+        ModelPrimitive.cylinder(0.08, 0, -0.03, 0.02, 0.10, "accent"),
+        ModelPrimitive.box(0, r - 0.01, 0.18, 0.10, 0.03, 0.14, "dark"),
+      ];
+      final footprint = [
+        for (var k = 0; k < 8; k++)
+          (r * cos(pi / 4 * k), r * sin(pi / 4 * k))
+      ];
+      final lines = _rectLines(-0.05, r - 0.06, 0.05, r)
+        ..add(((-0.08, -0.04), (-0.08, 0.04)))
+        ..add(((0.08, -0.04), (0.08, 0.04)));
+      return BuiltModel(
+          primitives: prims, footprint: footprint, detailLines: lines);
+    case "mirror_cabinet":
+      final prims = <ModelPrimitive>[
+        ModelPrimitive.box(0, 0, h / 2, w, d, h, "body"),
+        ModelPrimitive.box(
+            0, d / 2 - 0.005, h / 2, w - 0.04, 0.01, h - 0.04, "top"),
+        ModelPrimitive.box(0, d / 2 - 0.02, 0.02, w - 0.06, 0.03, 0.02, "accent"),
+      ];
+      return BuiltModel(
+          primitives: prims,
+          footprint: _rectFootprint(w, d),
+          detailLines:
+              _rectLines(-w / 2 + 0.02, d / 2 - 0.04, w / 2 - 0.02, d / 2));
   }
   throw CalcValidationException(
       "model_id", "err_range", "unknown model $modelId");
@@ -490,6 +1173,9 @@ class ModelGeometry {
   final double zBaseM;
   final double zTopM;
   final List<ModelMeshFace>? mesh;
+
+  /// Run length for cable-tray placements, else null.
+  final double? lengthM;
   const ModelGeometry({
     required this.footprint,
     required this.footprintAreaM2,
@@ -504,6 +1190,7 @@ class ModelGeometry {
     required this.zBaseM,
     required this.zTopM,
     this.mesh,
+    this.lengthM,
   });
 }
 
@@ -518,11 +1205,14 @@ ModelGeometry modelGeometry(
   double rotationDeg,
   double mountHeightM, {
   bool includeMesh = false,
+  List<(double, double)>? points,
 }) {
-  final built = buildModel(modelId, params);
+  final isRun = requireModel3dDef(modelId).mount == "run";
+  final built = buildModel(modelId, params, points: points);
   final theta = rotationDeg * pi / 180;
   final c = cos(theta), s = sin(theta);
   (double, double) world(double px, double py) {
+    if (isRun) return (px, py);
     final (rx, ry) = _rot(px, py, c, s);
     return (rx + x, ry + y);
   }
@@ -559,10 +1249,16 @@ ModelGeometry modelGeometry(
       for (final face in prim.faces) {
         final verts = <(double, double, double)>[];
         for (final v in face.verts) {
-          final (rx, ry) = _rot(v.$1, v.$2, c, s);
-          verts.add((rx + x, ry + y, v.$3 + mountHeightM));
+          if (isRun) {
+            verts.add((v.$1, v.$2, v.$3 + mountHeightM));
+          } else {
+            final (rx, ry) = _rot(v.$1, v.$2, c, s);
+            verts.add((rx + x, ry + y, v.$3 + mountHeightM));
+          }
         }
-        final (rnx, rny) = _rot(face.normal.$1, face.normal.$2, c, s);
+        final (rnx, rny) = isRun
+            ? (face.normal.$1, face.normal.$2)
+            : _rot(face.normal.$1, face.normal.$2, c, s);
         mesh.add(ModelMeshFace(
             verts: verts,
             normal: (rnx, rny, face.normal.$3),
@@ -587,6 +1283,7 @@ ModelGeometry modelGeometry(
     zBaseM: mountHeightM + zMin,
     zTopM: mountHeightM + zMax,
     mesh: mesh,
+    lengthM: built.lengthM,
   );
 }
 
@@ -596,7 +1293,55 @@ ModelGeometry placedObjectGeometry(PlacedObject obj,
   final params = resolveModelParams(obj.modelId, obj.params);
   return modelGeometry(
       obj.modelId, params, obj.x, obj.y, obj.rotationDeg, obj.mountHeightM,
-      includeMesh: includeMesh);
+      includeMesh: includeMesh, points: obj.points);
+}
+
+/// Footprint centroid (polygon centroid; bbox centre fallback).
+(double, double) footprintCentroid(List<(double, double)> footprint) {
+  if (footprint.isEmpty) return (0, 0);
+  var crossSum = 0.0, cx = 0.0, cy = 0.0;
+  var minX = double.infinity, maxX = double.negativeInfinity;
+  var minY = double.infinity, maxY = double.negativeInfinity;
+  for (var i = 0; i < footprint.length; i++) {
+    final a = footprint[i];
+    final b = footprint[(i + 1) % footprint.length];
+    final cross = a.$1 * b.$2 - b.$1 * a.$2;
+    crossSum += cross;
+    cx += (a.$1 + b.$1) * cross;
+    cy += (a.$2 + b.$2) * cross;
+    minX = min(minX, a.$1);
+    maxX = max(maxX, a.$1);
+    minY = min(minY, a.$2);
+    maxY = max(maxY, a.$2);
+  }
+  if (crossSum.abs() < 1e-12) {
+    return ((minX + maxX) / 2, (minY + maxY) / 2);
+  }
+  return (cx / (3 * crossSum), cy / (3 * crossSum));
+}
+
+/// Stable centre of a placed object for handles/labels. Run objects
+/// persist points (x/y default to 0), so the centre comes from the
+/// world footprint bbox; raw objects keep their stored x/y.
+(double, double) placedObjectCenter(PlacedObject obj) {
+  if (obj.raw != null) return (obj.x, obj.y);
+  try {
+    final b = placedObjectGeometry(obj).bbox;
+    return ((b[0].$1 + b[2].$1) / 2, (b[0].$2 + b[2].$2) / 2);
+  } on CalcValidationException {
+    return (obj.x, obj.y);
+  }
+}
+
+/// Label anchor for a placed object: footprint centroid, so tray
+/// runs label on the run instead of at the plan origin.
+(double, double) placedObjectLabelPoint(PlacedObject obj) {
+  if (obj.raw != null) return (obj.x, obj.y);
+  try {
+    return footprintCentroid(placedObjectGeometry(obj).footprint);
+  } on CalcValidationException {
+    return (obj.x, obj.y);
+  }
 }
 
 /// Local-mesh cache (plan §6.3): keyed by model + resolved params;
@@ -627,6 +1372,13 @@ final ModelMeshCache modelMeshCache = ModelMeshCache();
 /// World mesh faces for one placed object via the shared cache.
 List<ModelMeshFace> placedObjectMesh(PlacedObject obj) {
   final params = resolveModelParams(obj.modelId, obj.params);
+  if (requireModel3dDef(obj.modelId).mount == "run") {
+    // Run primitives are already in world XY; only z shifts.
+    return modelGeometry(
+            obj.modelId, params, 0, 0, 0, obj.mountHeightM,
+            includeMesh: true, points: obj.points)
+        .mesh!;
+  }
   final local = modelMeshCache.localMesh(obj.modelId, params);
   final theta = obj.rotationDeg * pi / 180;
   final c = cos(theta), s = sin(theta);
@@ -667,6 +1419,7 @@ CalcResult model3dGeometryCalc({
   double rotationDeg = 0,
   double? mountHeightM,
   bool includeMesh = false,
+  List<(double, double)>? points,
 }) {
   final def = requireModel3dDef(modelId);
   final resolved = resolveModelParams(modelId, params);
@@ -677,7 +1430,7 @@ CalcResult model3dGeometryCalc({
         "mount_height_m", "err_range", "must be >= 0");
   }
   final geo = modelGeometry(modelId, resolved, x, y, rotation, mount,
-      includeMesh: includeMesh);
+      includeMesh: includeMesh, points: points);
   return CalcResult(
     calculator: "model3d_geometry",
     inputs: {
@@ -698,12 +1451,14 @@ CalcResult model3dGeometryCalc({
       "z_base_m": geo.zBaseM,
       "z_top_m": geo.zTopM,
       if (resolved.containsKey("load_w")) "load_w": resolved["load_w"]!,
+      if (geo.lengthM != null) "length_m": geo.lengthM!,
     },
     steps: [
       "${def.nameEn} ($modelId): footprint "
           "${geo.footprintAreaM2.toStringAsFixed(4)} m², bbox "
           "${geo.bboxWM.toStringAsFixed(3)}×${geo.bboxDM.toStringAsFixed(3)}×"
-          "${geo.bboxHM.toStringAsFixed(3)} m at ($x, $y) rot $rotation°.",
+          "${geo.bboxHM.toStringAsFixed(3)} m "
+          "${geo.lengthM != null ? "run of ${geo.lengthM!.toStringAsFixed(3)} m over ${points!.length} points" : "at ($x, $y) rot $rotation°"}.",
       "Solid volume ${geo.volumeM3.toStringAsFixed(4)} m³ from "
           "${geo.primitiveCount} primitives / ${geo.faceCount} mesh "
           "faces; z ${geo.zBaseM.toStringAsFixed(2)}.."
@@ -738,6 +1493,7 @@ CalcResult model3dGeometryCalc({
       "category": def.category,
       "mount": def.mount,
       "layer": def.layer,
+      "boq_code": resolvedBoqCode(modelId, resolved),
       if (includeMesh)
         "mesh": [
           for (final f in geo.mesh!)
@@ -797,4 +1553,492 @@ CalcResult model3dCatalogCalc({String? category}) {
       "palette": model3dPalette,
     },
   );
+}
+
+// ---------------------------------------------------------------------------
+// Layout collisions (Phase 15B2, plan §5.4) — Dart mirror of the
+// Python model3d_collisions core. Advisory checks over placed
+// objects: footprint overlap (z-gated), wall clearance, room
+// containment, door-swing intrusion, wall-mount flushness, ceiling
+// exceedance and tray/wall penetration. Touching edges are clean.
+// Findings never block saving or export.
+// ---------------------------------------------------------------------------
+
+const List<String> collisionKinds = [
+  "overlap",
+  "wall_clearance",
+  "outside_room",
+  "door_swing",
+  "wall_mount_off",
+  "ceiling_exceed",
+  "tray_wall_cross",
+];
+const double overlapMinAreaM2 = 0.01;
+const double wallClearanceMaxM = 0.05;
+const double wallMountToleranceM = 0.05;
+
+/// Door leaves are ~2.10 m tall: objects whose base sits above
+/// that (AC units, trays at 2.60 m) cannot block a swing.
+const double doorLeafHeightM = 2.10;
+
+class CollisionFinding {
+  final String aId;
+  final String? bId;
+  final String kind;
+  final double? overlapM2;
+  final double? clearanceM;
+  const CollisionFinding({
+    required this.aId,
+    required this.bId,
+    required this.kind,
+    this.overlapM2,
+    this.clearanceM,
+  });
+  String get severity =>
+      (kind == "overlap" || kind == "ceiling_exceed") ? "hard" : "warning";
+  String get messageKey => "model3d.$kind";
+  Map<String, dynamic> toJson() => {
+        "a_id": aId,
+        "b_id": bId,
+        "kind": kind,
+        "severity": severity,
+        "overlap_m2": overlapM2,
+        "clearance_m": clearanceM,
+        "message_key": messageKey,
+      };
+}
+
+/// Human-readable (English) text for one collision finding.
+String collisionFindingMessage(CollisionFinding f) {
+  return switch (f.kind) {
+    "overlap" =>
+      "${f.aId} overlaps ${f.bId} by ${f.overlapM2!.toStringAsFixed(3)} m² in plan with overlapping height ranges",
+    "wall_clearance" =>
+      "${f.aId} sits ${f.clearanceM!.toStringAsFixed(3)} m from a wall without being flush (gap too small to clean or paint)",
+    "outside_room" =>
+      "${f.aId} is not fully inside any room (extends ${f.clearanceM!.toStringAsFixed(3)} m beyond the nearest room boundary)",
+    "door_swing" =>
+      "${f.aId} intrudes into the swing of door ${f.bId} by ${f.overlapM2!.toStringAsFixed(3)} m²",
+    "wall_mount_off" =>
+      "${f.aId} is wall-mounted but its back face is ${f.clearanceM!.toStringAsFixed(3)} m from the nearest wall",
+    "ceiling_exceed" =>
+      "${f.aId} rises ${f.clearanceM!.toStringAsFixed(3)} m above the room ceiling",
+    "tray_wall_cross" =>
+      "${f.aId} crosses wall ${f.bId} ${f.clearanceM!.toStringAsFixed(3)} m below its top (sleeve/penetration needed)",
+    _ => "${f.aId}: ${f.kind}",
+  };
+}
+
+class CollisionObject {
+  final String id;
+  final String modelId;
+  final String mount;
+  final List<(double, double)> footprint;
+  final double z0;
+  final double z1;
+  final List<(double, double)> centres;
+  final ((double, double), (double, double))? backSegment;
+  final List<List<(double, double)>>? segmentPolys;
+  final List<(double, double)>? points;
+  const CollisionObject({
+    required this.id,
+    required this.modelId,
+    required this.mount,
+    required this.footprint,
+    required this.z0,
+    required this.z1,
+    required this.centres,
+    this.backSegment,
+    this.segmentPolys,
+    this.points,
+  });
+}
+
+class CollisionRoom {
+  final String id;
+  final List<(double, double)> polygon;
+  final double ceilingHeightM;
+  const CollisionRoom(
+      {required this.id, required this.polygon, required this.ceilingHeightM});
+}
+
+class CollisionWall {
+  final String id;
+  final double x1, y1, x2, y2, heightM;
+  const CollisionWall(
+      {required this.id,
+      required this.x1,
+      required this.y1,
+      required this.x2,
+      required this.y2,
+      required this.heightM});
+}
+
+class CollisionDoor {
+  final String ref;
+  final List<(double, double)> sector;
+  const CollisionDoor({required this.ref, required this.sector});
+}
+
+/// Door-swing sector as a convex polygon (arc sampled every 2°).
+List<(double, double)> sectorPolygon(
+    (double, double) hinge, double radius, double startDeg, double sweepDeg) {
+  final steps = max(1, (sweepDeg.abs() / 2).ceil());
+  final points = <(double, double)>[hinge];
+  for (var k = 0; k <= steps; k++) {
+    final angle = (startDeg + sweepDeg * k / steps) * pi / 180;
+    points.add((hinge.$1 + radius * cos(angle), hinge.$2 + radius * sin(angle)));
+  }
+  return ensureCcwPts(points);
+}
+
+/// Geometry record for one placed object; null for unknown /
+/// non-parametric placeholders (no computable footprint).
+CollisionObject? prepareCollisionObject(PlacedObject obj) {
+  if (obj.raw != null) return null;
+  final def = model3dDefById(obj.modelId);
+  if (def == null) return null;
+  final params = resolveModelParams(obj.modelId, obj.params);
+  final geo = placedObjectGeometry(obj);
+  if (def.mount == "run") {
+    final points = validateRunPoints(obj.points, "points");
+    return CollisionObject(
+      id: obj.id,
+      modelId: obj.modelId,
+      mount: def.mount,
+      footprint: geo.footprint,
+      z0: geo.zBaseM,
+      z1: geo.zTopM,
+      centres: [
+        for (var i = 0; i < points.length - 1; i++)
+          ((points[i].$1 + points[i + 1].$1) / 2,
+              (points[i].$2 + points[i + 1].$2) / 2)
+      ],
+      segmentPolys:
+          traySegmentPolygons(points, params["width_mm"]! / 1000),
+      points: points,
+    );
+  }
+  ((double, double), (double, double))? back;
+  if (def.mount == "wall") {
+    final theta = obj.rotationDeg * pi / 180;
+    final c = cos(theta), s = sin(theta);
+    final double halfW, backY;
+    if (params.containsKey("radius_m")) {
+      halfW = params["radius_m"]!;
+      backY = -params["radius_m"]!;
+    } else {
+      halfW = params["width_m"]! / 2;
+      backY = -params["depth_m"]! / 2;
+    }
+    (double, double) at(double lx) {
+      final (rx, ry) = _rot(lx, backY, c, s);
+      return (rx + obj.x, ry + obj.y);
+    }
+
+    back = (at(-halfW), at(halfW));
+  }
+  return CollisionObject(
+    id: obj.id,
+    modelId: obj.modelId,
+    mount: def.mount,
+    footprint: geo.footprint,
+    z0: geo.zBaseM,
+    z1: geo.zTopM,
+    centres: [(obj.x, obj.y)],
+    backSegment: back,
+  );
+}
+
+List<(double, double)> _clipPolygon(
+    List<(double, double)> subject, List<(double, double)> clipCcw) {
+  var output = [...subject];
+  for (var i = 0; i < clipCcw.length; i++) {
+    if (output.isEmpty) break;
+    final a = clipCcw[i];
+    final b = clipCcw[(i + 1) % clipCcw.length];
+    final ex = b.$1 - a.$1, ey = b.$2 - a.$2;
+    bool inside((double, double) pt) =>
+        ex * (pt.$2 - a.$2) - ey * (pt.$1 - a.$1) >= -1e-9;
+    (double, double) crossing((double, double) p1, (double, double) p2) {
+      final d1 = ex * (p1.$2 - a.$2) - ey * (p1.$1 - a.$1);
+      final d2 = ex * (p2.$2 - a.$2) - ey * (p2.$1 - a.$1);
+      final t = (d1 - d2).abs() > 1e-9 ? d1 / (d1 - d2) : 0.0;
+      return (p1.$1 + (p2.$1 - p1.$1) * t, p1.$2 + (p2.$2 - p1.$2) * t);
+    }
+
+    final source = output;
+    output = [];
+    for (var j = 0; j < source.length; j++) {
+      final current = source[j];
+      final previous = source[(j - 1 + source.length) % source.length];
+      if (inside(current)) {
+        if (!inside(previous)) output.add(crossing(previous, current));
+        output.add(current);
+      } else if (inside(previous)) {
+        output.add(crossing(previous, current));
+      }
+    }
+  }
+  return output;
+}
+
+/// Area of a ∩ b (b convex); 0 when disjoint or merely touching.
+double polygonIntersectionArea(
+    List<(double, double)> a, List<(double, double)> b) {
+  final clipped = _clipPolygon(a, ensureCcwPts(b));
+  if (clipped.length < 3) return 0;
+  return _signedAreaPts(clipped).abs();
+}
+
+bool _pointInPoly(double x, double y, List<(double, double)> points) {
+  var inside = false;
+  final n = points.length;
+  for (var i = 0; i < n; i++) {
+    final (x1, y1) = points[i];
+    final (x2, y2) = points[(i + 1) % n];
+    if ((y1 > y) != (y2 > y)) {
+      final xCross = x1 + (y - y1) * (x2 - x1) / (y2 - y1);
+      if (x < xCross) inside = !inside;
+    }
+  }
+  if (!inside) {
+    for (var i = 0; i < n; i++) {
+      final (x1, y1) = points[i];
+      final (x2, y2) = points[(i + 1) % n];
+      if (x >= min(x1, x2) - 1e-9 &&
+          x <= max(x1, x2) + 1e-9 &&
+          y >= min(y1, y2) - 1e-9 &&
+          y <= max(y1, y2) + 1e-9) {
+        final cross = (x - x1) * (y2 - y1) - (y - y1) * (x2 - x1);
+        if (cross.abs() <= 1e-7) return true;
+      }
+    }
+  }
+  return inside;
+}
+
+double _pointSegDist(double px, double py, (double, double) a,
+    (double, double) b) {
+  final dx = b.$1 - a.$1, dy = b.$2 - a.$2;
+  final lenSq = dx * dx + dy * dy;
+  if (lenSq <= 1e-9) {
+    return sqrt((px - a.$1) * (px - a.$1) + (py - a.$2) * (py - a.$2));
+  }
+  final t = (((px - a.$1) * dx + (py - a.$2) * dy) / lenSq).clamp(0.0, 1.0);
+  final cx = a.$1 + t * dx, cy = a.$2 + t * dy;
+  return sqrt((px - cx) * (px - cx) + (py - cy) * (py - cy));
+}
+
+/// (intersects, t along a->b). Collinear overlap counts.
+(bool, double) _segIntersection((double, double) a, (double, double) b,
+    (double, double) c, (double, double) d) {
+  final r = (b.$1 - a.$1, b.$2 - a.$2);
+  final s = (d.$1 - c.$1, d.$2 - c.$2);
+  final denom = r.$1 * s.$2 - r.$2 * s.$1;
+  final qp = (c.$1 - a.$1, c.$2 - a.$2);
+  if (denom.abs() <= 1e-9) {
+    if ((qp.$1 * r.$2 - qp.$2 * r.$1).abs() > 1e-7) return (false, 0.0);
+    final lenSq = r.$1 * r.$1 + r.$2 * r.$2;
+    if (lenSq <= 1e-9) return (false, 0.0);
+    final t0 = (qp.$1 * r.$1 + qp.$2 * r.$2) / lenSq;
+    final t1 = t0 + (s.$1 * r.$1 + s.$2 * r.$2) / lenSq;
+    final lo = min(t0, t1), hi = max(t0, t1);
+    if (hi < -1e-9 || lo > 1.0 + 1e-9) return (false, 0.0);
+    return (true, max(0.0, lo));
+  }
+  final t = (qp.$1 * s.$2 - qp.$2 * s.$1) / denom;
+  final u = (qp.$1 * r.$2 - qp.$2 * r.$1) / denom;
+  if (t >= -1e-9 && t <= 1.0 + 1e-9 && u >= -1e-9 && u <= 1.0 + 1e-9) {
+    return (true, t.clamp(0.0, 1.0));
+  }
+  return (false, 0.0);
+}
+
+double _segSegDist((double, double) a, (double, double) b,
+    (double, double) c, (double, double) d) {
+  if (_segIntersection(a, b, c, d).$1) return 0;
+  return [
+    _pointSegDist(a.$1, a.$2, c, d),
+    _pointSegDist(b.$1, b.$2, c, d),
+    _pointSegDist(c.$1, c.$2, a, b),
+    _pointSegDist(d.$1, d.$2, a, b),
+  ].reduce(min);
+}
+
+List<((double, double), (double, double))> _polyEdges(
+        List<(double, double)> points) =>
+    [
+      for (var i = 0; i < points.length; i++)
+        (points[i], points[(i + 1) % points.length])
+    ];
+
+double _polySegDist(List<(double, double)> points, (double, double) a,
+        (double, double) b) =>
+    _polyEdges(points).map((e) => _segSegDist(e.$1, e.$2, a, b)).reduce(min);
+
+double _pointPolyDist(double x, double y, List<(double, double)> points) {
+  if (_pointInPoly(x, y, points)) return 0;
+  return _polyEdges(points)
+      .map((e) => _pointSegDist(x, y, e.$1, e.$2))
+      .reduce(min);
+}
+
+bool _footprintInsideRoom(
+    List<(double, double)> footprint, List<(double, double)> roomPoly) {
+  for (final v in footprint) {
+    if (!_pointInPoly(v.$1, v.$2, roomPoly)) return false;
+  }
+  for (final e in _polyEdges(footprint)) {
+    final mx = (e.$1.$1 + e.$2.$1) / 2, my = (e.$1.$2 + e.$2.$2) / 2;
+    if (!_pointInPoly(mx, my, roomPoly)) return false;
+    for (final r in _polyEdges(roomPoly)) {
+      final (hit, t) = _segIntersection(e.$1, e.$2, r.$1, r.$2);
+      if (!hit) continue;
+      final (_, u) = _segIntersection(r.$1, r.$2, e.$1, e.$2);
+      if (t > 1e-9 && t < 1.0 - 1e-9 && u > 1e-9 && u < 1.0 - 1e-9) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+double _footprintExcursion(
+    List<(double, double)> footprint, List<(double, double)> roomPoly) {
+  var worst = 0.0;
+  final probes = [
+    ...footprint,
+    for (final e in _polyEdges(footprint))
+      ((e.$1.$1 + e.$2.$1) / 2, (e.$1.$2 + e.$2.$2) / 2)
+  ];
+  for (final v in probes) {
+    worst = max(worst, _pointPolyDist(v.$1, v.$2, roomPoly));
+  }
+  return worst;
+}
+
+double _pairOverlapArea(CollisionObject a, CollisionObject b) {
+  final aTray = a.mount == "run", bTray = b.mount == "run";
+  if (aTray && bTray) {
+    var total = 0.0;
+    for (final sa in a.segmentPolys!) {
+      for (final sb in b.segmentPolys!) {
+        total += polygonIntersectionArea(sa, sb);
+      }
+    }
+    return total;
+  }
+  if (aTray) return polygonIntersectionArea(a.footprint, b.footprint);
+  if (bTray) return polygonIntersectionArea(b.footprint, a.footprint);
+  return polygonIntersectionArea(a.footprint, b.footprint);
+}
+
+/// All §5.4 findings for prepared objects/rooms/walls/doors.
+List<CollisionFinding> computeCollisionFindings(
+  List<CollisionObject> objects,
+  List<CollisionRoom> rooms,
+  List<CollisionWall> walls,
+  List<CollisionDoor> doors,
+) {
+  final findings = <CollisionFinding>[];
+  CollisionFinding finding(String aId, String? bId, String kind,
+          {double? overlapM2, double? clearanceM}) =>
+      CollisionFinding(
+          aId: aId, bId: bId, kind: kind,
+          overlapM2: overlapM2, clearanceM: clearanceM);
+
+  for (var i = 0; i < objects.length; i++) {
+    for (var j = i + 1; j < objects.length; j++) {
+      final a = objects[i], b = objects[j];
+      final zOverlap = min(a.z1, b.z1) - max(a.z0, b.z0);
+      if (zOverlap <= 1e-9) continue;
+      final area = _pairOverlapArea(a, b);
+      if (area > overlapMinAreaM2 + 1e-9) {
+        findings.add(finding(a.id, b.id, "overlap", overlapM2: area));
+      }
+    }
+  }
+
+  for (final obj in objects) {
+    final isTray = obj.mount == "run";
+    if (!isTray) {
+      if (!rooms.any((r) => _footprintInsideRoom(obj.footprint, r.polygon))) {
+        var excursion = 0.0;
+        if (rooms.isNotEmpty) {
+          excursion = rooms
+              .map((r) => _footprintExcursion(obj.footprint, r.polygon))
+              .reduce(min);
+        }
+        findings.add(
+            finding(obj.id, null, "outside_room", clearanceM: excursion));
+      }
+    }
+    var excess = 0.0;
+    for (final c in obj.centres) {
+      for (final room in rooms) {
+        if (_pointInPoly(c.$1, c.$2, room.polygon)) {
+          excess = max(excess, obj.z1 - room.ceilingHeightM);
+          break;
+        }
+      }
+    }
+    if (excess > 1e-9) {
+      findings.add(
+          finding(obj.id, null, "ceiling_exceed", clearanceM: excess));
+    }
+    if (obj.mount == "wall" && obj.backSegment != null && walls.isNotEmpty) {
+      final back = obj.backSegment!;
+      final distance = walls
+          .map((wall) =>
+              _segSegDist(back.$1, back.$2, (wall.x1, wall.y1), (wall.x2, wall.y2)))
+          .reduce(min);
+      if (distance > wallMountToleranceM + 1e-9) {
+        findings.add(
+            finding(obj.id, null, "wall_mount_off", clearanceM: distance));
+      }
+    }
+    if (obj.mount == "floor" && walls.isNotEmpty) {
+      final gap = walls
+          .map((wall) => _polySegDist(
+              obj.footprint, (wall.x1, wall.y1), (wall.x2, wall.y2)))
+          .reduce(min);
+      if (gap > 1e-9 && gap <= wallClearanceMaxM + 1e-9) {
+        findings.add(
+            finding(obj.id, null, "wall_clearance", clearanceM: gap));
+      }
+    }
+    if (obj.z0 < doorLeafHeightM - 1e-9) {
+      for (final door in doors) {
+        final area = polygonIntersectionArea(obj.footprint, door.sector);
+        if (area > 1e-9) {
+          findings
+              .add(finding(obj.id, door.ref, "door_swing", overlapM2: area));
+        }
+      }
+    }
+    if (isTray) {
+      final points = obj.points!;
+      for (final wall in walls) {
+        if (obj.z0 >= wall.heightM - 1e-9) continue;
+        var crossed = false;
+        for (var i = 0; i < points.length - 1; i++) {
+          final (hit, t) = _segIntersection(points[i], points[i + 1],
+              (wall.x1, wall.y1), (wall.x2, wall.y2));
+          if (!hit) continue;
+          final atRunEnd = (i == 0 && t <= 1e-9) ||
+              (i == points.length - 2 && t >= 1.0 - 1e-9);
+          if (!atRunEnd) {
+            crossed = true;
+            break;
+          }
+        }
+        if (crossed) {
+          findings.add(finding(obj.id, wall.id, "tray_wall_cross",
+              clearanceM: wall.heightM - obj.z0));
+        }
+      }
+    }
+  }
+  return findings;
 }

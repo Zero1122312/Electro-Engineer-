@@ -9,7 +9,9 @@ import "package:printing/printing.dart";
 
 import "../../core/calc/calc_result.dart";
 import "../../core/calc/drawing.dart";
+import "../../core/calc/models3d.dart";
 import "../../core/l10n/app_strings.dart";
+import "../calculators/pdf_gate_footer.dart";
 
 /// A4/A3 landscape plan PDF (Phase 9): plan drawing with device
 /// symbols and circuit labels, legend, title block and (when given)
@@ -56,6 +58,7 @@ pw.Widget _planDrawing(
   required double widthPt,
   required double heightPt,
   bool heatmap = false,
+  bool showFurniture = true,
 }) {
   var minX = double.infinity, minY = double.infinity;
   var maxX = -double.infinity, maxY = -double.infinity;
@@ -189,6 +192,70 @@ pw.Widget _planDrawing(
         ]),
       ),
     ));
+  }
+  // Phase 15B2 (plan §5.6): placed-object footprints — light fill,
+  // outline, detail lines and a short label (equipment labels
+  // carry the BOQ code), drawn after rooms, before devices.
+  if (showFurniture && plan.placedObjects.isNotEmpty) {
+    final isAr = s.t("app_title").contains("المهندس");
+    final polys = <(List<(double, double)>, List<((double, double), (double, double))>)>[];
+    for (final obj in plan.placedObjects) {
+      if (obj.raw != null) continue;
+      try {
+        final geo = placedObjectGeometry(obj);
+        polys.add((geo.footprint, geo.detailLines));
+      } on CalcValidationException {
+        continue;
+      }
+    }
+    if (polys.isNotEmpty) {
+      children.add(pw.CustomPaint(
+        size: PdfPoint(widthPt, heightPt),
+        painter: (canvas, size) {
+          for (final (footprint, lines) in polys) {
+            if (footprint.isEmpty) continue;
+            canvas.setFillColor(const PdfColor.fromInt(0xFFE8E2D8));
+            canvas.setStrokeColor(const PdfColor.fromInt(0xFF8D6E63));
+            canvas.setLineWidth(0.9);
+            canvas.moveTo(px(footprint.first.$1), heightPt - py(footprint.first.$2));
+            for (final p in footprint.skip(1)) {
+              canvas.lineTo(px(p.$1), heightPt - py(p.$2));
+            }
+            canvas.closePath();
+            canvas.fillAndStrokePath();
+            canvas.setStrokeColor(const PdfColor.fromInt(0xFF8D6E63));
+            canvas.setLineWidth(0.5);
+            for (final (a, b) in lines) {
+              canvas.drawLine(px(a.$1), heightPt - py(a.$2), px(b.$1),
+                  heightPt - py(b.$2));
+              canvas.strokePath();
+            }
+          }
+        },
+      ));
+      for (final obj in plan.placedObjects) {
+        if (obj.raw != null) continue;
+        final def = model3dDefById(obj.modelId);
+        if (def == null) continue;
+        final boq = resolvedBoqCode(
+            obj.modelId, resolveModelParams(obj.modelId, obj.params));
+        final label = obj.label ??
+            (isAr ? def.nameAr : def.nameEn) + (boq != null ? " · $boq" : "");
+        final lp = placedObjectLabelPoint(obj);
+        children.add(pw.Positioned(
+          left: px(lp.$1) - 40,
+          top: py(lp.$2) - 5,
+          child: pw.SizedBox(
+            width: 80,
+            child: pw.Text(label,
+                textDirection: dir,
+                textAlign: pw.TextAlign.center,
+                style: pw.TextStyle(
+                    font: font, fontSize: 6.5, color: PdfColors.grey800)),
+          ),
+        ));
+      }
+    }
   }
   // Phase 14 CAD geometry: wall double lines, door swings, window
   // triples and dimension lines (vector CustomPaint; value texts are
@@ -485,9 +552,14 @@ Future<void> sharePlanPdf(
   CalcResult? route,
   bool a3 = false,
   bool heatmap = false,
+  bool showFurniture = true,
 }) async {
   final bytes = await buildPlanPdfBytes(plan, s,
-      validation: validation, route: route, a3: a3, heatmap: heatmap);
+      validation: validation,
+      route: route,
+      a3: a3,
+      heatmap: heatmap,
+      showFurniture: showFurniture);
   await Printing.sharePdf(bytes: bytes, filename: "${plan.name}.pdf");
 }
 
@@ -500,6 +572,7 @@ Future<Uint8List> buildPlanPdfBytes(
   CalcResult? route,
   bool a3 = false,
   bool heatmap = false,
+  bool showFurniture = true,
 }) async {
   final (font, fontBold) = await _fonts();
   final isAr = s.t("app_title").contains("المهندس");
@@ -598,12 +671,16 @@ Future<Uint8List> buildPlanPdfBytes(
               style: pw.TextStyle(font: fontBold, fontSize: 16)),
           pw.SizedBox(height: 6),
           _planDrawing(plan, s, font, fontBold, dir,
-              widthPt: contentW, heightPt: drawingH, heatmap: heatmap),
+              widthPt: contentW,
+              heightPt: drawingH,
+              heatmap: heatmap,
+              showFurniture: showFurniture),
           pw.SizedBox(height: 8),
           legend,
           pw.SizedBox(height: 8),
           titleBlock,
           pw.SizedBox(height: 6),
+          pdfGateStatusLine(font, fontBold, dir, s),
           pw.Text(
               "${s.t("drawing_scale_note")} · Electro Engineer Drawing Studio · engine $engineVersion",
               textDirection: dir,

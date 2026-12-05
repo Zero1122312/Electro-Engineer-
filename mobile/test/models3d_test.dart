@@ -119,7 +119,8 @@ void main() {
     });
 
     test("unknown model and bad material are rejected", () {
-      expect(() => model3dGeometryCalc(modelId: "sofa"), _field("model_id"));
+      expect(() => model3dGeometryCalc(modelId: "spaceship"),
+          _field("model_id"));
       expect(
         () => validateModelMaterials("desk", const {"body": "neon"}),
         _field("material_overrides.body"),
@@ -131,8 +132,11 @@ void main() {
     test("every model volume is the sum of primitive volumes", () {
       for (final def in model3dCatalog) {
         final params = resolveModelParams(def.id, const {});
-        final built = buildModel(def.id, params);
-        final geo = modelGeometry(def.id, params, 0, 0, 0, 0);
+        final pts = def.mount == "run"
+            ? const [(0.0, 0.0), (3.0, 0.0), (3.0, 2.0)]
+            : null;
+        final built = buildModel(def.id, params, points: pts);
+        final geo = modelGeometry(def.id, params, 0, 0, 0, 0, points: pts);
         final sum =
             built.primitives.fold<double>(0, (total, p) => total + p.volume);
         expect(geo.volumeM3, closeTo(sum, 1e-9), reason: def.id);
@@ -144,10 +148,13 @@ void main() {
     test("mesh faces have unit normals and catalog materials", () {
       for (final def in model3dCatalog) {
         final params = resolveModelParams(def.id, const {});
-        final built = buildModel(def.id, params);
+        final pts = def.mount == "run"
+            ? const [(0.0, 0.0), (3.0, 0.0), (3.0, 2.0)]
+            : null;
+        final built = buildModel(def.id, params, points: pts);
         final faces = [for (final p in built.primitives) ...p.faces];
-        final geo =
-            modelGeometry(def.id, params, 1, 1, 30, 0.5, includeMesh: true);
+        final geo = modelGeometry(def.id, params, 1, 1, 30, 0.5,
+            includeMesh: true, points: pts);
         expect(geo.faceCount, faces.length, reason: def.id);
         expect(geo.mesh, hasLength(faces.length), reason: def.id);
         for (final face in geo.mesh!) {
@@ -201,7 +208,7 @@ void main() {
 
     test("catalog shape and category filter", () {
       final all = model3dCatalogCalc();
-      expect(all.values["model_count"], 5);
+      expect(all.values["model_count"], 25);
       final models = all.details["models"] as List;
       expect(models.map((m) => (m as Map)["id"]).toSet(), {
         "desk",
@@ -209,15 +216,38 @@ void main() {
         "bed_double",
         "panel_surface",
         "ac_indoor",
+        "dining_chair",
+        "cabinet",
+        "bed_single",
+        "sofa",
+        "dining_table",
+        "panel_recessed",
+        "generator",
+        "transformer",
+        "cable_tray",
+        "kitchen_counter",
+        "kitchen_wall_cabinet",
+        "fridge",
+        "stove",
+        "washing_machine",
+        "basin",
+        "wc",
+        "bathtub",
+        "shower",
+        "water_heater",
+        "mirror_cabinet",
       });
       for (final raw in models) {
         final m = Map<String, dynamic>.from(raw as Map);
-        expect((m["defaults"] as Map)["width_m"], greaterThan(0));
+        expect((m["defaults"] as Map), isNotEmpty);
       }
       expect(
-          model3dCatalogCalc(category: "furniture").values["model_count"], 3);
+          model3dCatalogCalc(category: "furniture").values["model_count"], 8);
       expect(
-          model3dCatalogCalc(category: "equipment").values["model_count"], 2);
+          model3dCatalogCalc(category: "equipment").values["model_count"], 6);
+      expect(model3dCatalogCalc(category: "kitchen").values["model_count"], 5);
+      expect(
+          model3dCatalogCalc(category: "bathroom").values["model_count"], 6);
       expect(
           () => model3dCatalogCalc(category: "plumbing"), _field("category"));
     });
@@ -405,6 +435,212 @@ void main() {
           (issue as Map)["code"]
       ];
       expect(cleanCodes, isNot(contains("model3d_layout_only")));
+    });
+  });
+
+  group("Phase 15B2 catalog, tray and collisions", () {
+    test("15B2 presets: recessed ways, generator bands, BOQ codes", () {
+      final rec = resolveModelParams("panel_recessed", const {"ways": 36});
+      expect(rec["width_m"], 0.80);
+      expect(rec["height_m"], 1.20);
+      final gen = resolveModelParams("generator", const {"kva": 400});
+      expect(gen["width_m"], 3.40);
+      expect(gen["depth_m"], 1.40);
+      expect(gen["height_m"], 1.80);
+      final tr = resolveModelParams("transformer", const {"kva": 100});
+      expect(tr["width_m"], 1.40);
+      expect(resolvedBoqCode("generator", gen), "GEN-400");
+      expect(resolvedBoqCode("transformer", tr), "TR-100");
+      expect(
+          resolvedBoqCode(
+              "cable_tray", resolveModelParams("cable_tray", const {})),
+          "TRAY-300");
+      expect(
+          resolvedBoqCode("water_heater",
+              resolveModelParams("water_heater", const {"load_w": 2000})),
+          "ELEC-HEATER-2000");
+      expect(
+          resolvedBoqCode(
+              "fridge", resolveModelParams("fridge", const {})),
+          "ELEC-APP-FRIDGE");
+      expect(resolvedBoqCode("desk", resolveModelParams("desk", const {})),
+          isNull);
+    });
+
+    test("CL tray run geometry: length, area, ladder rails", () {
+      final r = model3dGeometryCalc(
+        modelId: "cable_tray",
+        points: const [(0.5, 3.8), (5.5, 3.8), (5.5, 1.0)],
+      );
+      expect(r.values["length_m"], closeTo(7.8, 1e-9));
+      expect(r.values["footprint_area_m2"], closeTo(2.34, 1e-9));
+      expect(r.values["bbox_w_m"], closeTo(5.15, 1e-9));
+      expect(r.values["bbox_d_m"], closeTo(2.95, 1e-9));
+      expect(r.values["bbox_h_m"], closeTo(0.05, 1e-9));
+      expect(r.values["primitive_count"], 2);
+      expect(r.values["face_count"], 12);
+      expect(r.details["boq_code"], "TRAY-300");
+      final ladder = model3dGeometryCalc(
+        modelId: "cable_tray",
+        params: const {"tray_type": 1},
+        points: const [(0.5, 3.8), (5.5, 3.8), (5.5, 1.0)],
+      );
+      expect(ladder.values["primitive_count"], 6);
+      expect(ladder.values["bbox_h_m"], closeTo(0.10, 1e-9));
+    });
+
+    test("run validation: points required, non-runs reject points", () {
+      expect(() => model3dGeometryCalc(modelId: "cable_tray"),
+          _field("points"));
+      expect(
+          () => model3dGeometryCalc(
+              modelId: "cable_tray", points: const [(1.0, 1.0)]),
+          _field("points"));
+      expect(
+          () => model3dGeometryCalc(
+              modelId: "desk", points: const [(0.0, 0.0), (1.0, 0.0)]),
+          _field("points"));
+      expect(
+          () => validatePlan(_planFrom({
+                "placed_objects": [
+                  {"id": "o1", "model_id": "cable_tray"},
+                ],
+              })),
+          _field("plan.placed_objects[0].points"));
+      expect(
+          () => validatePlan(_planFrom({
+                "placed_objects": [
+                  {
+                    "id": "o1",
+                    "model_id": "desk",
+                    "x": 2,
+                    "y": 2,
+                    "points": [
+                      [0, 0],
+                      [1, 0]
+                    ]
+                  },
+                ],
+              })),
+          _field("plan.placed_objects[0].points"));
+    });
+
+    test("CG-CK collision vectors through the calculator", () {
+      FloorPlan twoDesks(double dx) => _planFrom({
+            "placed_objects": [
+              {"id": "d1", "model_id": "desk", "x": 2, "y": 2},
+              {"id": "d2", "model_id": "desk", "x": 2 + dx, "y": 2},
+            ],
+          });
+      // CG: 0.30 m x-overlap over the 0.60 m depth -> 0.18 m².
+      final cg = model3dCollisionsCalc(plan: twoDesks(0.9));
+      expect(cg.values["finding_count"], 1);
+      expect(cg.values["overlap_count"], 1);
+      expect(cg.values["max_overlap_m2"], closeTo(0.18, 1e-9));
+      expect(cg.values["hard_count"], 1);
+      // CH: touching edge-to-edge is clean.
+      final ch = model3dCollisionsCalc(plan: twoDesks(1.2));
+      expect(ch.values["finding_count"], 0);
+      // CK: chair tucked under the desk overlaps (advisory).
+      final ck = model3dCollisionsCalc(
+          plan: _planFrom({
+        "placed_objects": [
+          {"id": "d1", "model_id": "desk", "x": 3, "y": 2},
+          {"id": "c1", "model_id": "dining_chair", "x": 3, "y": 2},
+        ],
+      }));
+      expect(ck.values["overlap_count"], 1);
+      expect(ck.values["max_overlap_m2"], closeTo(0.225, 1e-6));
+      // CJ: AC top 2.70 m in a 2.60 m ceiling room.
+      final cj = model3dCollisionsCalc(
+          plan: FloorPlan.fromJson({
+        "name": "CJ",
+        "rooms": [
+          {..._roomJson, "ceiling_height_m": 2.6}
+        ],
+        "placed_objects": [
+          {
+            "id": "ac1",
+            "model_id": "ac_indoor",
+            "x": 3,
+            "y": 3.89,
+            "rotation_deg": 180,
+            "mount_height_m": 2.4,
+          },
+        ],
+      }));
+      expect(cj.values["ceiling_exceed_count"], 1);
+      expect(cj.values["min_clearance_m"], closeTo(0.1, 1e-9));
+    });
+
+    test("z-separation: wall cabinet above counter never overlaps", () {
+      final r = model3dCollisionsCalc(
+          plan: _planFrom({
+        "placed_objects": [
+          {
+            "id": "k1",
+            "model_id": "kitchen_counter",
+            "x": 3,
+            "y": 0.30,
+          },
+          {
+            "id": "k2",
+            "model_id": "kitchen_wall_cabinet",
+            "x": 3,
+            "y": 0.175,
+          },
+        ],
+      }));
+      expect(r.values["overlap_count"], 0);
+      expect(r.values["wall_mount_off_count"], 0);
+    });
+
+    test("outside room and door swing findings", () {
+      final r = model3dCollisionsCalc(
+          plan: FloorPlan.fromJson({
+        "name": "door",
+        "rooms": [
+          {
+            ..._roomJson,
+            "openings": [
+              {
+                "wall": "south",
+                "offset_m": 1.0,
+                "width_m": 0.9,
+                "kind": "door",
+                "hinge": "start",
+                "swing_deg": 90,
+              },
+            ],
+          }
+        ],
+        "placed_objects": [
+          {"id": "w1", "model_id": "wc", "x": 1.45, "y": 0.45},
+          {"id": "x1", "model_id": "desk", "x": 7.5, "y": 2},
+        ],
+      }));
+      expect(r.values["door_swing_count"], 1);
+      expect(r.values["outside_room_count"], 1);
+      final findings = r.details["findings"] as List;
+      expect(
+          findings.any((f) =>
+              (f as Map)["kind"] == "door_swing" && f["a_id"] == "w1"),
+          isTrue);
+    });
+
+    test("validation merge carries collision warnings", () {
+      final r = validatePlanCalc(_planFrom({
+        "placed_objects": [
+          {"id": "d1", "model_id": "desk", "x": 2, "y": 2},
+          {"id": "d2", "model_id": "desk", "x": 2.9, "y": 2},
+        ],
+      }));
+      final codes = [
+        for (final issue in r.details["issues"] as List)
+          (issue as Map)["code"]
+      ];
+      expect(codes, contains("model3d_overlap"));
+      expect(r.ok, isTrue);
     });
   });
 }

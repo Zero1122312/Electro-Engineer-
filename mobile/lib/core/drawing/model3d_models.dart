@@ -176,7 +176,7 @@ class PlacedObject {
   }
 
   factory PlacedObject.fromJson(Map<String, dynamic> j,
-      {bool knownModel = true}) {
+      {bool knownModel = true, double defaultMountHeightM = 0}) {
     final source = "${j["source"] ?? "parametric"}";
     if (!knownModel || source != "parametric") {
       return PlacedObject(
@@ -217,7 +217,10 @@ class PlacedObject {
       x: (j["x"] as num?)?.toDouble() ?? 0,
       y: (j["y"] as num?)?.toDouble() ?? 0,
       rotationDeg: (j["rotation_deg"] as num?)?.toDouble() ?? 0,
-      mountHeightM: (j["mount_height_m"] as num?)?.toDouble() ?? 0,
+      // Absent mount height falls back to the catalog default
+      // (mirror of the Python plan validator).
+      mountHeightM:
+          (j["mount_height_m"] as num?)?.toDouble() ?? defaultMountHeightM,
       params: params,
       materialOverrides: materials,
       label: j["label"] as String?,

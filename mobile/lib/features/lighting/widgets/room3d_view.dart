@@ -3,9 +3,9 @@ import "dart:math";
 import "package:flutter/material.dart";
 
 import "../../../core/calc/calc_result.dart";
+import "../../../core/calc/drawing.dart";
 import "../../../core/calc/models3d.dart";
 import "../../../core/calc/photometry.dart";
-import "../../../core/drawing/model3d_models.dart";
 import "../../../core/l10n/app_strings.dart";
 import "../../../core/lighting/lighting_design.dart";
 import "../../../core/lighting/luminaire_models.dart";
@@ -479,6 +479,7 @@ List<Room3DQuad> buildModelObjectQuads({
   required double azimuthDeg,
   required double elevationDeg,
   bool section = false,
+  bool falseColour = false,
 }) {
   final a = azimuthDeg * pi / 180;
   final e = elevationDeg * pi / 180;
@@ -519,7 +520,12 @@ List<Room3DQuad> buildModelObjectQuads({
           materials[face.material] ?? "grey_metal"));
       quads.add(Room3DQuad(
         points: face.verts,
-        color: shadedColor3d(base, floorMeanLux * factor),
+        // Phase 15B2 (plan §6.2): false-colour mode renders placed
+        // objects as neutral silhouettes so the lux-bearing floor
+        // and walls keep the only photometric colours.
+        color: falseColour
+            ? room3dSilhouetteColor
+            : shadedColor3d(base, floorMeanLux * factor),
         depth: _quadDepth3d(
           face.verts,
           lengthM: roomLengthM,
@@ -534,6 +540,488 @@ List<Room3DQuad> buildModelObjectQuads({
   }
   quads.sort((x, y) => y.depth.compareTo(x.depth));
   return quads;
+}
+
+/// Phase 15B2 neutral silhouette colour for luminaire bodies and
+/// device plates in false-colour mode (plan §6.2): the lux-bearing
+/// floor/wall surfaces keep the only photometric colours.
+const Color room3dSilhouetteColor = Color(0x8C9E9E9E);
+
+/// Phase 15B2 luminaire housing base colour (realistic mode).
+const Color room3dLuminaireBodyBase = Color(0xFFECEFF1);
+
+/// Phase 15B2 socket/switch wall-plate size in metres
+/// (width × depth × height, plan §3.4).
+const double room3dPlateWidthM = 0.08;
+const double room3dPlateDepthM = 0.02;
+const double room3dPlateHeightM = 0.08;
+
+/// Ceiling-body dimensions for one luminaire visual type
+/// (Phase 15B2, plan §3.4). [widthM]/[depthM] are the plan
+/// footprint (diameter for cylinders), [heightM] the body depth
+/// below the ceiling.
+class LuminaireBodySpec3d {
+  final bool cylinder;
+  final double widthM;
+  final double depthM;
+  final double heightM;
+  const LuminaireBodySpec3d({
+    required this.cylinder,
+    required this.widthM,
+    required this.depthM,
+    required this.heightM,
+  });
+}
+
+/// Body spec per luminaire illustration type (the `luminaireType`
+/// values used by the seed catalog and device illustrations):
+/// panel 0.60×0.60×0.05, downlight cylinder r 0.09, batten
+/// 1.20×0.15×0.06 (long axis along the room length), highbay and
+/// spot cylinders, small boxes for bulkhead/emergency/flood/
+/// street. Unknown types fall back to the panel body.
+LuminaireBodySpec3d luminaireBodySpec3d(String luminaireType) =>
+    switch (luminaireType) {
+      "downlight" => const LuminaireBodySpec3d(
+          cylinder: true, widthM: 0.18, depthM: 0.18, heightM: 0.10),
+      "batten" => const LuminaireBodySpec3d(
+          cylinder: false, widthM: 1.20, depthM: 0.15, heightM: 0.06),
+      "highbay" => const LuminaireBodySpec3d(
+          cylinder: true, widthM: 0.40, depthM: 0.40, heightM: 0.22),
+      "spot" => const LuminaireBodySpec3d(
+          cylinder: true, widthM: 0.10, depthM: 0.10, heightM: 0.12),
+      "bulkhead" => const LuminaireBodySpec3d(
+          cylinder: false, widthM: 0.30, depthM: 0.15, heightM: 0.08),
+      "emergency" => const LuminaireBodySpec3d(
+          cylinder: false, widthM: 0.35, depthM: 0.10, heightM: 0.12),
+      "flood" || "street" => const LuminaireBodySpec3d(
+          cylinder: false, widthM: 0.40, depthM: 0.20, heightM: 0.08),
+      _ => const LuminaireBodySpec3d(
+          cylinder: false, widthM: 0.60, depthM: 0.60, heightM: 0.05),
+    };
+
+/// One socket/switch wall plate in room-local coordinates
+/// (Phase 15B2): plan position, plate-centre mounting height and
+/// device kind ("socket" or "switch").
+class Room3DPlatePoint {
+  final double x;
+  final double y;
+  final double heightM;
+  final String kind;
+  const Room3DPlatePoint({
+    required this.x,
+    required this.y,
+    required this.heightM,
+    required this.kind,
+  });
+}
+
+/// Room-local plate points for the socket/switch devices of
+/// [room], heights from [deviceMountHeightM] (explicit
+/// `mounting_height_m`, else socket 0.30 m / switch 1.20 m).
+List<Room3DPlatePoint> room3dPlatePoints(
+        List<PlanDevice> devices, PlanRoom room) =>
+    [
+      for (final d in devices)
+        if (d.roomId == room.id && (d.kind == "socket" || d.kind == "switch"))
+          Room3DPlatePoint(
+            x: d.x - room.x,
+            y: d.y - room.y,
+            heightM: deviceMountHeightM(d, room),
+            kind: d.kind,
+          ),
+    ];
+
+/// Nearest room wall ("south"/"north"/"west"/"east") to a
+/// room-local point; ties resolve south, north, west, east.
+String plateWall3d(double x, double y, double lengthM, double widthM) {
+  var wall = "south";
+  var best = y;
+  if (widthM - y < best) {
+    wall = "north";
+    best = widthM - y;
+  }
+  if (x < best) {
+    wall = "west";
+    best = x;
+  }
+  if (lengthM - x < best) wall = "east";
+  return wall;
+}
+
+typedef _Face3d = (
+  List<(double, double, double)> verts,
+  (double, double, double) normal,
+  Color base,
+  bool emissive,
+  String kind,
+);
+
+List<_Face3d> _boxFaces3d({
+  required double cx,
+  required double cy,
+  required double halfW,
+  required double halfD,
+  required double zBottom,
+  required double zTop,
+  required Color base,
+  required String kind,
+  Color? bottomBase,
+  bool emissiveBottom = false,
+}) {
+  final x0 = cx - halfW, x1 = cx + halfW;
+  final y0 = cy - halfD, y1 = cy + halfD;
+  return [
+    (
+      [(x0, y0, zBottom), (x1, y0, zBottom), (x1, y1, zBottom), (x0, y1, zBottom)],
+      (0.0, 0.0, -1.0),
+      bottomBase ?? base,
+      emissiveBottom,
+      kind,
+    ),
+    (
+      [(x0, y0, zTop), (x1, y0, zTop), (x1, y1, zTop), (x0, y1, zTop)],
+      (0.0, 0.0, 1.0),
+      base,
+      false,
+      kind,
+    ),
+    (
+      [(x1, y0, zBottom), (x1, y1, zBottom), (x1, y1, zTop), (x1, y0, zTop)],
+      (1.0, 0.0, 0.0),
+      base,
+      false,
+      kind,
+    ),
+    (
+      [(x0, y0, zBottom), (x0, y1, zBottom), (x0, y1, zTop), (x0, y0, zTop)],
+      (-1.0, 0.0, 0.0),
+      base,
+      false,
+      kind,
+    ),
+    (
+      [(x0, y1, zBottom), (x1, y1, zBottom), (x1, y1, zTop), (x0, y1, zTop)],
+      (0.0, 1.0, 0.0),
+      base,
+      false,
+      kind,
+    ),
+    (
+      [(x0, y0, zBottom), (x1, y0, zBottom), (x1, y0, zTop), (x0, y0, zTop)],
+      (0.0, -1.0, 0.0),
+      base,
+      false,
+      kind,
+    ),
+  ];
+}
+
+List<_Face3d> _cylinderFaces3d({
+  required double cx,
+  required double cy,
+  required double radius,
+  required double zBottom,
+  required double zTop,
+  required Color base,
+  required String kind,
+  Color? bottomBase,
+  bool emissiveBottom = false,
+  int segments = 8,
+}) {
+  (double, double) at(int i) {
+    final a = i * 2 * pi / segments;
+    return (cx + radius * cos(a), cy + radius * sin(a));
+  }
+
+  return [
+    (
+      [for (var i = 0; i < segments; i++) (at(i).$1, at(i).$2, zBottom)],
+      (0.0, 0.0, -1.0),
+      bottomBase ?? base,
+      emissiveBottom,
+      kind,
+    ),
+    (
+      [for (var i = 0; i < segments; i++) (at(i).$1, at(i).$2, zTop)],
+      (0.0, 0.0, 1.0),
+      base,
+      false,
+      kind,
+    ),
+    for (var i = 0; i < segments; i++)
+      (
+        [
+          (at(i).$1, at(i).$2, zBottom),
+          (at(i + 1).$1, at(i + 1).$2, zBottom),
+          (at(i + 1).$1, at(i + 1).$2, zTop),
+          (at(i).$1, at(i).$2, zTop),
+        ],
+        (
+          cos((i + 0.5) * 2 * pi / segments),
+          sin((i + 0.5) * 2 * pi / segments),
+          0.0,
+        ),
+        base,
+        false,
+        kind,
+      ),
+  ];
+}
+
+/// Shade generated faces exactly like placed-object meshes
+/// (Phase 15B1): backface-culled against the orbit view
+/// direction, Lambert factor toward the ceiling centre (1.0 for
+/// top faces, else max(0.25, n·L)), section cut drops faces
+/// entirely above 1.2 m. Emissive faces (luminaire undersides)
+/// keep their base colour; false-colour mode renders every face
+/// as a neutral grey silhouette.
+List<Room3DQuad> _shadeFaces3d(
+  List<_Face3d> faces, {
+  required double floorMeanLux,
+  required double roomLengthM,
+  required double roomWidthM,
+  required double ceilingM,
+  required double azimuthDeg,
+  required double elevationDeg,
+  bool section = false,
+  bool falseColour = false,
+}) {
+  final a = azimuthDeg * pi / 180;
+  final e = elevationDeg * pi / 180;
+  final viewDir = (-sin(a), cos(a), -sin(e));
+  final lightTarget = (roomLengthM / 2, roomWidthM / 2, ceilingM);
+  final quads = <Room3DQuad>[];
+  for (final (verts, n, base, emissive, kind) in faces) {
+    if (section && verts.every((p) => p.$3 > room3dSectionHeightM)) {
+      continue;
+    }
+    final dotView = n.$1 * viewDir.$1 + n.$2 * viewDir.$2 + n.$3 * viewDir.$3;
+    if (dotView >= 0) continue; // backface
+    final Color color;
+    if (falseColour) {
+      color = room3dSilhouetteColor;
+    } else if (emissive) {
+      color = base;
+    } else {
+      final c = (
+        verts.fold<double>(0, (sum, p) => sum + p.$1) / verts.length,
+        verts.fold<double>(0, (sum, p) => sum + p.$2) / verts.length,
+        verts.fold<double>(0, (sum, p) => sum + p.$3) / verts.length,
+      );
+      final lx = lightTarget.$1 - c.$1;
+      final ly = lightTarget.$2 - c.$2;
+      final lz = lightTarget.$3 - c.$3;
+      final llen = sqrt(lx * lx + ly * ly + lz * lz);
+      final dotLight =
+          llen <= 0 ? 0.0 : (n.$1 * lx + n.$2 * ly + n.$3 * lz) / llen;
+      final factor = n.$3 > 0.9 ? 1.0 : max(0.25, dotLight);
+      color = shadedColor3d(base, floorMeanLux * factor);
+    }
+    quads.add(Room3DQuad(
+      points: verts,
+      color: color,
+      depth: _quadDepth3d(
+        verts,
+        lengthM: roomLengthM,
+        widthM: roomWidthM,
+        ceilingM: ceilingM,
+        azimuthDeg: azimuthDeg,
+        elevationDeg: elevationDeg,
+      ),
+      kind: kind,
+    ));
+  }
+  quads.sort((x, y) => y.depth.compareTo(x.depth));
+  return quads;
+}
+
+/// Phase 15B2 luminaire ceiling bodies (plan §3.4): one simple
+/// body per luminaire position, top flush with the ceiling
+/// (z = ceiling − body depth at the underside), sized by
+/// [luminaireBodySpec3d]. The emitting underside is drawn in
+/// [glowTint] under the existing glow sprite; the housing is
+/// Lambert-shaded like placed-object meshes. In section view
+/// the bodies sit above the 1.2 m cut and drop out with the
+/// other above-cut faces.
+List<Room3DQuad> buildLuminaireBodyQuads3d({
+  required String luminaireType,
+  required List<(double, double)> positions,
+  required double floorMeanLux,
+  required Color glowTint,
+  required double roomLengthM,
+  required double roomWidthM,
+  required double ceilingM,
+  required double azimuthDeg,
+  required double elevationDeg,
+  bool section = false,
+  bool falseColour = false,
+}) {
+  final spec = luminaireBodySpec3d(luminaireType);
+  final kind = "luminaire-body:$luminaireType";
+  final zBottom = ceilingM - spec.heightM;
+  final faces = <_Face3d>[
+    for (final (x, y) in positions)
+      ...(spec.cylinder
+          ? _cylinderFaces3d(
+              cx: x,
+              cy: y,
+              radius: spec.widthM / 2,
+              zBottom: zBottom,
+              zTop: ceilingM,
+              base: room3dLuminaireBodyBase,
+              bottomBase: glowTint,
+              emissiveBottom: true,
+              kind: kind,
+            )
+          : _boxFaces3d(
+              cx: x,
+              cy: y,
+              halfW: spec.widthM / 2,
+              halfD: spec.depthM / 2,
+              zBottom: zBottom,
+              zTop: ceilingM,
+              base: room3dLuminaireBodyBase,
+              bottomBase: glowTint,
+              emissiveBottom: true,
+              kind: kind,
+            )),
+  ];
+  return _shadeFaces3d(
+    faces,
+    floorMeanLux: floorMeanLux,
+    roomLengthM: roomLengthM,
+    roomWidthM: roomWidthM,
+    ceilingM: ceilingM,
+    azimuthDeg: azimuthDeg,
+    elevationDeg: elevationDeg,
+    section: section,
+    falseColour: falseColour,
+  );
+}
+
+/// Phase 15B2 socket/switch wall plates (plan §3.4): a
+/// 0.08×0.02×0.08 m plate box per point at its mounting height,
+/// plus a small inset quad suggesting the socket face / switch
+/// rocker. Simplification: the plate is snapped flush to the
+/// nearest room wall (back face on the wall plane, along-wall
+/// coordinate kept from the device point and clamped inside the
+/// room), because 2D device points are not guaranteed to sit
+/// exactly on a wall. The 2D symbols are unchanged.
+List<Room3DQuad> buildDevicePlateQuads3d({
+  required List<Room3DPlatePoint> plates,
+  required double floorMeanLux,
+  required double roomLengthM,
+  required double roomWidthM,
+  required double ceilingM,
+  required double azimuthDeg,
+  required double elevationDeg,
+  bool section = false,
+  bool falseColour = false,
+}) {
+  const halfW = room3dPlateWidthM / 2;
+  const halfD = room3dPlateDepthM / 2;
+  const halfH = room3dPlateHeightM / 2;
+  final faces = <_Face3d>[];
+  for (final p in plates) {
+    final kind = "plate:${p.kind}";
+    final wall = plateWall3d(p.x, p.y, roomLengthM, roomWidthM);
+    final zc = p.heightM
+        .clamp(halfH, max(halfH, ceilingM - halfH))
+        .toDouble();
+    final zBottom = zc - halfH;
+    final zTop = zc + halfH;
+    const insetHalfW = 0.018;
+    final insetHalfH = p.kind == "switch" ? 0.028 : 0.018;
+    final insetBase =
+        p.kind == "switch" ? const Color(0xFFCFD8DC) : const Color(0xFF9E9E9E);
+    const plateBase = Color(0xFFF5F5F2);
+    switch (wall) {
+      case "north":
+        final cx = p.x.clamp(halfW, max(halfW, roomLengthM - halfW)).toDouble();
+        final cy = roomWidthM - halfD;
+        faces.addAll(_boxFaces3d(
+            cx: cx, cy: cy, halfW: halfW, halfD: halfD,
+            zBottom: zBottom, zTop: zTop, base: plateBase, kind: kind));
+        final fy = roomWidthM - room3dPlateDepthM - 0.0015;
+        faces.add((
+          [
+            (cx - insetHalfW, fy, zc - insetHalfH),
+            (cx + insetHalfW, fy, zc - insetHalfH),
+            (cx + insetHalfW, fy, zc + insetHalfH),
+            (cx - insetHalfW, fy, zc + insetHalfH),
+          ],
+          (0.0, -1.0, 0.0),
+          insetBase,
+          false,
+          kind,
+        ));
+      case "west":
+        final cy = p.y.clamp(halfW, max(halfW, roomWidthM - halfW)).toDouble();
+        faces.addAll(_boxFaces3d(
+            cx: halfD, cy: cy, halfW: halfD, halfD: halfW,
+            zBottom: zBottom, zTop: zTop, base: plateBase, kind: kind));
+        const fx = room3dPlateDepthM + 0.0015;
+        faces.add((
+          [
+            (fx, cy - insetHalfW, zc - insetHalfH),
+            (fx, cy + insetHalfW, zc - insetHalfH),
+            (fx, cy + insetHalfW, zc + insetHalfH),
+            (fx, cy - insetHalfW, zc + insetHalfH),
+          ],
+          (1.0, 0.0, 0.0),
+          insetBase,
+          false,
+          kind,
+        ));
+      case "east":
+        final cy = p.y.clamp(halfW, max(halfW, roomWidthM - halfW)).toDouble();
+        faces.addAll(_boxFaces3d(
+            cx: roomLengthM - halfD, cy: cy, halfW: halfD, halfD: halfW,
+            zBottom: zBottom, zTop: zTop, base: plateBase, kind: kind));
+        final fx = roomLengthM - room3dPlateDepthM - 0.0015;
+        faces.add((
+          [
+            (fx, cy - insetHalfW, zc - insetHalfH),
+            (fx, cy + insetHalfW, zc - insetHalfH),
+            (fx, cy + insetHalfW, zc + insetHalfH),
+            (fx, cy - insetHalfW, zc + insetHalfH),
+          ],
+          (-1.0, 0.0, 0.0),
+          insetBase,
+          false,
+          kind,
+        ));
+      default: // south
+        final cx = p.x.clamp(halfW, max(halfW, roomLengthM - halfW)).toDouble();
+        faces.addAll(_boxFaces3d(
+            cx: cx, cy: halfD, halfW: halfW, halfD: halfD,
+            zBottom: zBottom, zTop: zTop, base: plateBase, kind: kind));
+        const fy = room3dPlateDepthM + 0.0015;
+        faces.add((
+          [
+            (cx - insetHalfW, fy, zc - insetHalfH),
+            (cx + insetHalfW, fy, zc - insetHalfH),
+            (cx + insetHalfW, fy, zc + insetHalfH),
+            (cx - insetHalfW, fy, zc + insetHalfH),
+          ],
+          (0.0, 1.0, 0.0),
+          insetBase,
+          false,
+          kind,
+        ));
+    }
+  }
+  return _shadeFaces3d(
+    faces,
+    floorMeanLux: floorMeanLux,
+    roomLengthM: roomLengthM,
+    roomWidthM: roomWidthM,
+    ceilingM: ceilingM,
+    azimuthDeg: azimuthDeg,
+    elevationDeg: elevationDeg,
+    section: section,
+    falseColour: falseColour,
+  );
 }
 
 /// Interactive 3D room view: false-colour (Phase 13) and realistic
@@ -570,6 +1058,15 @@ class Room3DView extends StatefulWidget {
   /// (rendered in realistic mode; false-colour is unchanged).
   final List<PlacedObject> placedObjects;
 
+  /// Phase 15B2 socket/switch wall plates in room-local
+  /// coordinates (shaded in realistic mode, neutral grey
+  /// silhouettes in false-colour mode).
+  final List<Room3DPlatePoint> platePoints;
+
+  /// Phase 15B2: initial state of the false-colour furniture
+  /// silhouette toggle (plan §6.2; default ON).
+  final bool showFurniture;
+
   const Room3DView({
     super.key,
     required this.outcome,
@@ -584,6 +1081,8 @@ class Room3DView extends StatefulWidget {
     this.initialMode = Room3DMode.falseColour,
     this.showControls = true,
     this.placedObjects = const [],
+    this.platePoints = const [],
+    this.showFurniture = true,
   });
 
   @override
@@ -596,6 +1095,7 @@ class _Room3DViewState extends State<Room3DView> {
   late Room3DMode _mode;
   late double _wallHeight;
   bool _section = false;
+  late bool _showFurniture;
   Offset _pan = Offset.zero;
   double _zoom = 1;
   double _baseZoom = 1;
@@ -608,6 +1108,7 @@ class _Room3DViewState extends State<Room3DView> {
     _azimuth = widget.initialAzimuth;
     _elevation = widget.initialElevation.clamp(5, 85).toDouble();
     _mode = widget.initialMode;
+    _showFurniture = widget.showFurniture;
     _wallHeight = widget.ceilingM;
     _refreshWalls();
   }
@@ -820,6 +1321,8 @@ class _Room3DViewState extends State<Room3DView> {
                     section: _section,
                     pan: _pan,
                     placedObjects: widget.placedObjects,
+                    platePoints: widget.platePoints,
+                    showFurniture: _showFurniture,
                   ),
                   size: Size.infinite,
                 ),
@@ -856,6 +1359,23 @@ class _Room3DViewState extends State<Room3DView> {
           const SizedBox(height: 4),
           Text(s.t("room3d_walls_note"), style: theme.textTheme.bodySmall),
           Text(s.t("room3d_workplane_note"), style: theme.textTheme.bodySmall),
+          if (widget.placedObjects.isNotEmpty)
+            Material(
+              type: MaterialType.transparency,
+              child: Row(
+                children: [
+                  Switch(
+                    key: const Key("room3d_show_furniture"),
+                    value: _showFurniture,
+                    onChanged: (v) => setState(() => _showFurniture = v),
+                  ),
+                  Expanded(
+                    child: Text(s.t("view3d_show_furniture"),
+                        style: theme.textTheme.bodySmall),
+                  ),
+                ],
+              ),
+            ),
         ] else ...[
           Row(
             children: [
@@ -923,6 +1443,13 @@ class Room3DPainter extends CustomPainter {
 
   /// Phase 15B placed 3D-library objects (room-local), realistic mode.
   final List<PlacedObject> placedObjects;
+
+  /// Phase 15B2 socket/switch wall plates (room-local).
+  final List<Room3DPlatePoint> platePoints;
+
+  /// Phase 15B2: show placed-object silhouettes in false-colour
+  /// mode (plan §6.2 toggle; realistic mode always shows them).
+  final bool showFurniture;
   final VisualTextPainter _text = VisualTextPainter();
 
   Room3DPainter({
@@ -942,6 +1469,8 @@ class Room3DPainter extends CustomPainter {
     this.section = false,
     this.pan = Offset.zero,
     this.placedObjects = const [],
+    this.platePoints = const [],
+    this.showFurniture = true,
   });
 
   /// Wall height after the section clip, clamped to the ceiling.
@@ -1161,6 +1690,51 @@ class Room3DPainter extends CustomPainter {
       maxLux: maxLux,
       wallHeightM: effectiveWallHeightM,
     );
+    // Phase 15B2: luminaire bodies + device plates as neutral
+    // grey silhouettes (plan §6.2), merged into the depth sort.
+    quads.addAll(buildLuminaireBodyQuads3d(
+      luminaireType: luminaire.luminaireType,
+      positions: outcome.positions,
+      floorMeanLux: meanLux3d(outcome.grid),
+      glowTint: cctTint3d(luminaire.cctK),
+      roomLengthM: length,
+      roomWidthM: width,
+      ceilingM: ceilingM,
+      azimuthDeg: azimuth,
+      elevationDeg: elevation,
+      section: section,
+      falseColour: true,
+    ));
+    if (platePoints.isNotEmpty) {
+      quads.addAll(buildDevicePlateQuads3d(
+        plates: platePoints,
+        floorMeanLux: meanLux3d(outcome.grid),
+        roomLengthM: length,
+        roomWidthM: width,
+        ceilingM: ceilingM,
+        azimuthDeg: azimuth,
+        elevationDeg: elevation,
+        section: section,
+        falseColour: true,
+      ));
+    }
+    // Phase 15B2 (plan §6.2): placed objects as neutral grey
+    // silhouettes in false-colour mode, behind the toggle so a
+    // clean photometric read stays one tap away.
+    if (showFurniture && placedObjects.isNotEmpty) {
+      quads.addAll(buildModelObjectQuads(
+        placedObjects: placedObjects,
+        floorMeanLux: meanLux3d(outcome.grid),
+        roomLengthM: length,
+        roomWidthM: width,
+        ceilingM: ceilingM,
+        azimuthDeg: azimuth,
+        elevationDeg: elevation,
+        section: section,
+        falseColour: true,
+      ));
+    }
+    quads.sort((a, b) => b.depth.compareTo(a.depth));
     final markerDepths = <(double, Offset, Offset)>[
       for (final (x, y) in outcome.positions)
         (_proj(x, y, ceilingM).$3, at(x, y, ceilingM), at(x, y, workplaneM))
@@ -1232,8 +1806,35 @@ class Room3DPainter extends CustomPainter {
         elevationDeg: elevation,
         section: section,
       ));
-      quads.sort((a, b) => b.depth.compareTo(a.depth));
     }
+    // Phase 15B2: luminaire ceiling bodies under the glow
+    // sprites + socket/switch wall plates, merged into the same
+    // depth sort as the room and model faces.
+    quads.addAll(buildLuminaireBodyQuads3d(
+      luminaireType: luminaire.luminaireType,
+      positions: outcome.positions,
+      floorMeanLux: meanLux3d(outcome.grid),
+      glowTint: cctTint3d(luminaire.cctK),
+      roomLengthM: length,
+      roomWidthM: width,
+      ceilingM: ceilingM,
+      azimuthDeg: azimuth,
+      elevationDeg: elevation,
+      section: section,
+    ));
+    if (platePoints.isNotEmpty) {
+      quads.addAll(buildDevicePlateQuads3d(
+        plates: platePoints,
+        floorMeanLux: meanLux3d(outcome.grid),
+        roomLengthM: length,
+        roomWidthM: width,
+        ceilingM: ceilingM,
+        azimuthDeg: azimuth,
+        elevationDeg: elevation,
+        section: section,
+      ));
+    }
+    quads.sort((a, b) => b.depth.compareTo(a.depth));
     for (final quad in quads) {
       final path = pathOf(quad.points);
       fill.color = quad.color;
@@ -1314,6 +1915,8 @@ class Room3DPainter extends CustomPainter {
       old.mode != mode ||
       old.wallHeightM != wallHeightM ||
       old.section != section ||
+      old.showFurniture != showFurniture ||
       old.pan != pan ||
-      old.placedObjects != placedObjects;
+      old.placedObjects != placedObjects ||
+      old.platePoints != platePoints;
 }

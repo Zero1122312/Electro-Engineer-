@@ -96,7 +96,7 @@ def test_result_structure_and_to_dict():
         pf=0.9, conductor_temp_c=70, limit_pct=5.0,
     )
     assert result.calculator == "voltage_drop"
-    assert result.engine_version == ENGINE_VERSION == "1.14.0"
+    assert result.engine_version == ENGINE_VERSION == "1.15.0"
     assert result.ok is True
     assert result.inputs["current_a"] == pytest.approx(40)
     assert result.steps and result.assumptions and result.references
@@ -106,10 +106,13 @@ def test_result_structure_and_to_dict():
     assert parsed.tzinfo is not None
 
     payload = result.to_dict()
+    # Phase 15C: warning_codes joins the payload (parity contract).
     assert set(payload) == {
         "calculator", "inputs", "values", "steps", "assumptions", "warnings",
-        "references", "clause_refs", "ok", "engine_version", "created_at",
+        "warning_codes", "references", "clause_refs", "ok", "engine_version",
+        "created_at",
     }
+    assert payload["warning_codes"] == result.warning_codes
     json.dumps(payload)  # must be JSON-serialisable for storage / Dart mirror
 
     # to_dict returns copies: mutating it must not affect the result.

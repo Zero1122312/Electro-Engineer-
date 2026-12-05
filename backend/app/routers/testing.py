@@ -38,7 +38,7 @@ def _run(fn, inputs: dict[str, Any]) -> dict[str, Any]:
     except ValidationError as exc:
         raise HTTPException(
             status_code=422,
-            detail={"field": exc.field, "message": exc.message},
+            detail={"field": exc.field, "message": exc.message, "code": exc.code},
         ) from exc
     except TypeError as exc:  # unknown / missing input keys
         raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -102,6 +102,6 @@ def testing_checklist_items(
     except ValidationError as exc:
         raise HTTPException(
             status_code=422,
-            detail={"field": exc.field, "message": exc.message},
+            detail={"field": exc.field, "message": exc.message, "code": exc.code},
         ) from exc
     return {"items": items, "count": len(items)}

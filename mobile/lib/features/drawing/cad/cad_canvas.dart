@@ -115,6 +115,13 @@ class CadCanvas extends StatefulWidget {
 
   /// Phase 15B placement ghost (footprint preview while placing).
   final PlacedObject? modelGhost;
+
+  /// Phase 15B2 ghost tint from collision severity (green/amber/red).
+  final Color? modelGhostTint;
+
+  /// Phase 15B2 cable-tray run being placed (committed points).
+  final List<(double, double)> trayPoints;
+  final (double, double)? trayCursor;
   final bool heatmap;
   final bool isolux;
   final bool printFrame;
@@ -145,6 +152,9 @@ class CadCanvas extends StatefulWidget {
     required this.dragBox,
     required this.roomRect,
     this.modelGhost,
+    this.modelGhostTint,
+    this.trayPoints = const [],
+    this.trayCursor,
     required this.heatmap,
     required this.isolux,
     required this.printFrame,
@@ -302,6 +312,9 @@ class _CadCanvasState extends State<CadCanvas> {
                         dragBox: widget.dragBox,
                         roomRect: widget.roomRect,
                         modelGhost: widget.modelGhost,
+                        modelGhostTint: widget.modelGhostTint,
+                        trayPoints: widget.trayPoints,
+                        trayCursor: widget.trayCursor,
                         arabicLabels: widget.strings
                             .t("app_title")
                             .contains("المهندس"),
@@ -564,6 +577,13 @@ class CadPainter extends CustomPainter {
   /// Phase 15B placement ghost (footprint preview while placing).
   final PlacedObject? modelGhost;
 
+  /// Phase 15B2 ghost tint from collision severity.
+  final Color? modelGhostTint;
+
+  /// Phase 15B2 cable-tray run being placed.
+  final List<(double, double)> trayPoints;
+  final (double, double)? trayCursor;
+
   /// Draw placed-model labels in Arabic (UI locale).
   final bool arabicLabels;
   final bool heatmap;
@@ -589,6 +609,9 @@ class CadPainter extends CustomPainter {
     required this.dragBox,
     required this.roomRect,
     this.modelGhost,
+    this.modelGhostTint,
+    this.trayPoints = const [],
+    this.trayCursor,
     this.arabicLabels = false,
     required this.heatmap,
     required this.isolux,
@@ -968,6 +991,7 @@ class CadPainter extends CustomPainter {
     path.close();
     final materials = placedObjectMaterials(obj);
     final body = Color(model3dPaletteArgb(materials["body"] ?? "grey_metal"));
+    final ghostColor = modelGhostTint ?? accentColor;
     canvas.drawPath(
         path,
         Paint()
@@ -976,11 +1000,11 @@ class CadPainter extends CustomPainter {
     canvas.drawPath(
         path,
         Paint()
-          ..color = ghost ? accentColor : layerColor
+          ..color = ghost ? ghostColor : layerColor
           ..style = PaintingStyle.stroke
           ..strokeWidth = ghost ? 2.0 : 1.6);
     final detailPaint = Paint()
-      ..color = (ghost ? accentColor : layerColor)
+      ..color = (ghost ? ghostColor : layerColor)
           .withValues(alpha: ghost ? 0.7 : 0.85)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.0;
@@ -992,7 +1016,8 @@ class CadPainter extends CustomPainter {
       final label = obj.label ??
           (arabicLabels ? def?.nameAr : def?.nameEn) ??
           obj.modelId;
-      _drawText(canvas, label, _s(obj.x, obj.y), size: 9, bold: true);
+      final lp = footprintCentroid(geo.footprint);
+      _drawText(canvas, label, _s(lp.$1, lp.$2), size: 9, bold: true);
     }
   }
 
@@ -1096,6 +1121,23 @@ class CadPainter extends CustomPainter {
         Rect.fromPoints(_s(r.$1, r.$4), _s(r.$3, r.$2)),
         paint,
       );
+    }
+    // Phase 15B2 cable-tray run polyline.
+    if (trayPoints.isNotEmpty) {
+      final trayPaint = Paint()
+        ..color = modelGhostTint ?? accentColor
+        ..strokeWidth = 1.8
+        ..style = PaintingStyle.stroke;
+      final pts = [...trayPoints, if (trayCursor != null) trayCursor!];
+      for (var i = 0; i + 1 < pts.length; i++) {
+        canvas.drawLine(
+            _s(pts[i].$1, pts[i].$2), _s(pts[i + 1].$1, pts[i + 1].$2),
+            trayPaint);
+      }
+      for (final p in trayPoints) {
+        canvas.drawCircle(
+            _s(p.$1, p.$2), 4, Paint()..color = modelGhostTint ?? accentColor);
+      }
     }
     // Phase 15B placement ghost.
     if (modelGhost != null) {
@@ -1257,6 +1299,9 @@ class CadPainter extends CustomPainter {
       old.dragBox != dragBox ||
       old.roomRect != roomRect ||
       old.modelGhost != modelGhost ||
+      old.modelGhostTint != modelGhostTint ||
+      old.trayPoints != trayPoints ||
+      old.trayCursor != trayCursor ||
       old.arabicLabels != arabicLabels ||
       old.heatmap != heatmap ||
       old.isolux != isolux ||

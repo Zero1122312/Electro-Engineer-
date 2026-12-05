@@ -10,6 +10,7 @@
 library;
 
 import "calc_result.dart";
+import "verification.dart";
 import "clause_links.dart";
 
 const List<String> boqSections = [
@@ -820,8 +821,10 @@ CalcResult reportPack({
     page += estPages;
   }
   final passed = sources.where((s) => s.result.ok).length;
+  final gate = releaseGate();
   final summaryLines = <String>[
     "Project: $projectName",
+    "Issuance status: ${gate.statusEn} / ${gate.statusAr}",
     "Calculations included: ${sources.length} ($passed passed, ${sources.length - passed} with failed checks)",
     if (boq != null)
       "BOQ grand total: ${boq.values["grand_total_egp"]} EGP (subtotal ${boq.values["subtotal_egp"]} EGP)",
@@ -849,8 +852,10 @@ CalcResult reportPack({
       "The pack references the saved calculation results as-is; re-run calculations after any design change before issuing.",
       "Seed unit rates are typical Egyptian market estimates for budgeting only — update every rate with current supplier/contractor prices before tender or purchase.",
     ],
-    warningKeys:
-        passed == sources.length ? const [] : const ["warn_boq_failed_source"],
+    warningKeys: [
+      if (!gate.gateOpen) "warn_release_gate_closed",
+      if (passed != sources.length) "warn_boq_failed_source",
+    ],
     references: const ["Electro Engineer Phases 1–7 calculation records"],
     clauseRefs: clauseRefsFor("report_pack"),
     ok: true,
@@ -861,6 +866,8 @@ CalcResult reportPack({
       "jurisdiction": jurisdiction,
       "toc": toc,
       "summary_lines": summaryLines,
+      "issuance_state": gate.issuanceState,
+      "release_gate_blocking_open": gate.blockingOpen,
     },
   );
 }
@@ -875,7 +882,9 @@ String boqToCsv(CalcResult priced) {
     return s.contains(",") || s.contains('"') ? '"${s.replaceAll('"', '""')}"' : s;
   }
 
+  final gate = releaseGate();
   final lines = <String>[
+    "issuance_status,${gate.statusEn},${gate.statusAr},blocking_open=${gate.blockingOpen}",
     "item_no,code,description_en,description_ar,section,unit,qty,rate_egp,total_egp,source"
   ];
   for (var i = 0; i < items.length; i++) {

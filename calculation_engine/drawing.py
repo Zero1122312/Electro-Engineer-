@@ -86,6 +86,8 @@ from .models3d import (
     CATALOG as _MODEL3D_CATALOG,
     MODEL3D_CAVEAT,
     category_layer as _model3d_category_layer,
+    finding_message as _model3d_finding_message,
+    model3d_collisions as _model3d_collisions,
     resolve_params as _model3d_resolve_params,
     validate_material_overrides as _model3d_validate_materials,
 )
@@ -453,6 +455,21 @@ def _validate_placed_object(prefix: str, raw: Any,
                 require_number(f"{prefix}.points[{j}][1]", pt[1]),
             ])
         points = clean_points
+    if model["mount"] == "run":
+        if points is None:
+            raise ValidationError(
+                f"{prefix}.points",
+                f"run model {model_id!r} is placed by points, not x/y")
+        for j in range(len(points) - 1):
+            if math.hypot(points[j + 1][0] - points[j][0],
+                          points[j + 1][1] - points[j][1]) <= 0.0:
+                raise ValidationError(
+                    f"{prefix}.points[{j + 1}]",
+                    "duplicate point (zero-length segment)")
+    elif points is not None:
+        raise ValidationError(
+            f"{prefix}.points",
+            f"model {model_id!r} is not a run model; place it with x/y")
     panel_id = raw.get("panel_id")
     if panel_id is not None:
         panel_id = require_non_empty_str(f"{prefix}.panel_id", panel_id)
@@ -1300,6 +1317,13 @@ def drawing_validate_plan(
         issue("warning", "model3d_layout_only",
               f"{len(p['placed_objects'])} placed 3D-library object(s): "
               f"{MODEL3D_CAVEAT}")
+        # Phase 15B2 layout collisions (plan §5.4): advisory warnings,
+        # never blocking — hard findings (overlap, ceiling) still
+        # surface at warning severity here.
+        for finding in _model3d_collisions(plan=p).values["findings"]:
+            issue("warning", f"model3d_{finding['kind']}",
+                  _model3d_finding_message(finding),
+                  object_id=finding["a_id"], other_id=finding["b_id"])
 
     # --- containment + assignment -------------------------------------------
     for d in p["devices"]:

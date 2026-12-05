@@ -26,6 +26,7 @@ _CALCULATOR_ALIASES = {
     # Phase 15B parametric 3D library shares the Drawing Studio links.
     "model3d_geometry": "drawing_export",
     "model3d_catalog": "drawing_export",
+    "model3d_collisions": "drawing_export",
 }
 
 

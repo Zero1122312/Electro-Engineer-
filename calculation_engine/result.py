@@ -13,7 +13,19 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
 
-ENGINE_VERSION = "1.14.0"
+ENGINE_VERSION = "1.15.0"
+
+
+def add_warning(warnings: list[str], warning_codes: list[str],
+                code: str, text: str) -> None:
+    """Append a warning text together with its stable parity code.
+
+    Core calculators (Phase 15C) build both lists side by side so the
+    Dart mirror and the shared reference vectors can assert identical
+    ``warn_*`` code sequences, not just identical numbers.
+    """
+    warnings.append(text)
+    warning_codes.append(code)
 
 
 def _utc_now_iso() -> str:
@@ -34,6 +46,12 @@ class CalculationResult:
         assumptions: Engineering assumptions behind the result.
         warnings: Non-fatal engineering warnings (limits exceeded, guidance
             ranges, typical-data disclaimers, ...).
+        warning_codes: Stable machine-readable codes parallel to
+            ``warnings`` (Phase 15C parity layer). The Dart mirror emits
+            the same ``warn_*`` keys, and the shared reference vectors
+            assert code-for-code equality between the two engines.
+            Calculators that have not been migrated yet leave this empty;
+            see docs/PARITY.md for the covered set.
         references: Standards / method references for the calculation.
         clause_refs: Codes Library clause references linked to this
             calculator (Phase 2); each entry is a dict with ``clause_id``,
@@ -51,6 +69,7 @@ class CalculationResult:
     steps: list[str] = field(default_factory=list)
     assumptions: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    warning_codes: list[str] = field(default_factory=list)
     references: list[str] = field(default_factory=list)
     clause_refs: list[dict[str, Any]] = field(default_factory=list)
     ok: bool = True
@@ -66,6 +85,7 @@ class CalculationResult:
             "steps": list(self.steps),
             "assumptions": list(self.assumptions),
             "warnings": list(self.warnings),
+            "warning_codes": list(self.warning_codes),
             "references": list(self.references),
             "clause_refs": copy.deepcopy(self.clause_refs),
             "ok": self.ok,

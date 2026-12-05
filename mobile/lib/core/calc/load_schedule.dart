@@ -38,39 +38,47 @@ CalcResult calculateLoadSchedule({
   }
   if (voltageV <= 0) {
     throw const CalcValidationException(
-        "voltage", "err_positive", "Voltage must be > 0");
+        "voltage_v", "err_positive", "Voltage must be > 0");
   }
   if (diversity <= 0 || diversity > 1) {
     throw const CalcValidationException(
-        "diversity", "err_range", "Diversity must be in (0,1]");
+        "overall_diversity", "err_range", "Diversity must be in (0,1]");
   }
   for (var i = 0; i < items.length; i++) {
     final it = items[i];
     if (it.qty <= 0) {
       throw CalcValidationException(
-          "qty_$i", "err_positive", "Quantity must be a positive integer");
+          "items[$i].quantity", "err_range", "Quantity must be a positive integer");
     }
     if (it.unitW <= 0) {
       throw CalcValidationException(
-          "unitw_$i", "err_positive", "Unit power must be > 0");
+          "items[$i].unit_power_w", "err_positive", "Unit power must be > 0");
     }
     if (it.pf <= 0 || it.pf > 1) {
-      throw CalcValidationException("pf_$i", "err_pf", "pf must be in (0,1]");
+      throw CalcValidationException("items[$i].pf", "err_pf", "pf must be in (0,1]");
     }
     if (it.demandFactor < 0 || it.demandFactor > 1) {
       throw CalcValidationException(
-          "df_$i", "err_df", "Demand factor must be in [0,1]");
+          "items[$i].demand_factor", "err_df", "Demand factor must be in [0,1]");
     }
     if (it.phases != 1 && it.phases != 3) {
       throw CalcValidationException(
-          "phases_$i", "err_range", "Phases must be 1 or 3");
+          "items[$i].phases", "err_range", "Phases must be 1 or 3");
+    }
+    if (it.name.trim().isEmpty) {
+      throw CalcValidationException(
+          "items[$i].name", "err_required", "Name must not be empty");
+    }
+    if (it.phase != null && it.phases == 3) {
+      throw CalcValidationException("items[$i].phase", "err_choice",
+          "An explicit phase applies only to single-phase items");
     }
     if (it.phase != null &&
         it.phase != "L1" &&
         it.phase != "L2" &&
         it.phase != "L3") {
       throw CalcValidationException(
-          "phase_$i", "err_range", "Phase must be L1/L2/L3");
+          "items[$i].phase", "err_choice", "Phase must be L1/L2/L3");
     }
   }
 
@@ -128,11 +136,12 @@ CalcResult calculateLoadSchedule({
 
   final warnings = <String>[];
   if (imbalance > 15) warnings.add("warn_imbalance");
-  for (final it in items) {
-    if (it.pf < 0.8) {
-      warnings.add("warn_low_pf");
-      break;
-    }
+  if (breaker == null) warnings.add("warn_no_size");
+  if (transformer == null) warnings.add("warn_transformer_size");
+  if (demandKva == 0) {
+    warnings.add("warn_zero_demand");
+  } else if (demandKw / demandKva < 0.8) {
+    warnings.add("warn_low_pf");
   }
 
   final steps = <String>[
@@ -158,6 +167,7 @@ CalcResult calculateLoadSchedule({
     },
     values: {
       "connected_w": connectedW,
+      "connected_kva": items.fold(0.0, (s, e) => s + e.connectedW / 1000 / e.pf),
       "demand_w": demandW * diversity,
       "demand_kw": demandKw,
       "demand_kva": demandKva,

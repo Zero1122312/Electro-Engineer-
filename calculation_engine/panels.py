@@ -40,7 +40,7 @@ import math
 from typing import Any
 
 from .clause_links import clause_refs_for
-from .result import CalculationResult
+from .result import CalculationResult, add_warning
 from .units import (
     AMPACITY_DISCLAIMER,
     K_FACTORS,
@@ -200,6 +200,7 @@ def fault_level(
             raise ValidationError(
                 "utility_fault_mva",
                 "exactly one of utility_fault_mva and utility_ik_ka must be given",
+                code="err_required",
             )
         xr = xr_ratio if xr_ratio is not None else 10.0
         xr = require_positive("xr_ratio", xr)
@@ -281,8 +282,12 @@ def fault_level(
     steps.append(f"Source-terminal fault level = {source_ik:.3f} kA")
 
     warnings: list[str] = []
+    warning_codes: list[str] = []
+    add_warning(warnings, warning_codes, "warn_panel_guidance",
+                GUIDANCE_DISCLAIMER)
     if ik > 100:
-        warnings.append(
+        add_warning(
+            warnings, warning_codes, "warn_icu",
             f"Prospective fault current {ik:.1f} kA exceeds the standard Icu "
             "series (100 kA) — specialist switchgear study required."
         )
@@ -322,6 +327,7 @@ def fault_level(
         steps=steps,
         assumptions=assumptions,
         warnings=warnings,
+        warning_codes=warning_codes,
         references=[
             "IEC 60909 (short-circuit currents; voltage factor c, peak factor κ) — verify licensed current edition",
             "IEC 60364-4-43 (protection against overcurrent; breaking capacity) — verify licensed current edition",
@@ -348,6 +354,305 @@ def required_disconnection_time_s(
     if earthing_system == "TT":
         return 0.2 if final else 1.0
     return None
+
+
+def earth_fault_loop(
+    *,
+    voltage_v: float = 400.0,
+    phases: int = 3,
+    earthing_system: str = "TN",
+    source_type: str = "transformer",
+    transformer_kva: float | None = None,
+    uk_pct: float | None = None,
+    xr_ratio: float | None = None,
+    utility_fault_mva: float | None = None,
+    utility_ik_ka: float | None = None,
+    cable_chain: list[dict[str, Any]] | None = None,
+    length_m: float,
+    size_mm2: float,
+    pe_size_mm2: float | None = None,
+    material: str = "Cu",
+    insulation: str = "PVC",
+    breaker_in_a: float,
+    breaker_curve: str = "C",
+    circuit_type: str = "final",
+    rcd_ma: float | None = None,
+    earth_electrode_ohm: float | None = None,
+    reactance_ohm_per_km: float = 0.08,
+) -> CalculationResult:
+    """Earth-fault loop impedance and automatic-disconnection check.
+
+    Standalone Zs verification (Phase 15C) following the IEC 60364-4-41
+    structure already used inside :func:`design_panel`, surfaced as its
+    own calculator so a single circuit can be checked without a full
+    panel design:
+
+        Zs  = |Z_source + Z_supply(phase+PE) + Z_circuit(phase+PE)|
+        If  = 0.95 * U0 / Zs          (minimum-fault voltage factor)
+        Ia  = curve multiple * In     (B: 5, C: 10, D: 20)
+        condition: Zs * Ia <= 0.95 * U0   (equivalently If >= Ia)
+
+    Circuit conductors are evaluated hot (Tmax); the supply chain uses
+    its stated ``resistance_temp_c`` (default 20 °C). TT loops add the
+    installation earth-electrode resistance Ra (20 Ω assumed when not
+    measured, as in design_panel) and are checked against both the
+    overcurrent device and the RCD touch-voltage condition
+    Ra * Idn <= 50 V. IT reports the first-fault alarm philosophy.
+
+    The maximum circuit length for guaranteed disconnection is solved
+    exactly from the quadratic |Z(L)| = Zs_max (design_panel uses a
+    linear estimate). The PE adiabatic minimum size uses
+    S >= If * sqrt(t_eff) / k with t_eff = 0.02 s when If >= Ia
+    (instantaneous current-limiting trip), else the required
+    disconnection time.
+
+    Indicative pending licensed-code sign-off: disconnection times,
+    Ia multiples, the 0.95 factor and the 50 V TT limit are guidance
+    values (sign-off rows 18, 19, 24, 48 stay open); manufacturer
+    time-current curves and selectivity tables govern final designs.
+    """
+    phase_count = require_phases("phases", phases)
+    voltage = require_positive("voltage_v", voltage_v)
+    system = require_choice(
+        "earthing_system", str(earthing_system).strip().upper(),
+        EARTHING_SYSTEMS)
+    length = require_positive("length_m", length_m)
+    size = require_positive("size_mm2", size_mm2)
+    pe_size = (require_positive("pe_size_mm2", pe_size_mm2)
+               if pe_size_mm2 is not None else size)
+    mat = normalize_material("material", material)
+    ins = normalize_insulation("insulation", insulation)
+    breaker_in = require_positive("breaker_in_a", breaker_in_a)
+    curve = require_choice(
+        "breaker_curve", str(breaker_curve).strip().upper(), _CURVES)
+    ctype = require_choice(
+        "circuit_type", str(circuit_type).strip().lower(),
+        ("final", "distribution"))
+    rcd = (require_positive("rcd_ma", rcd_ma)
+           if rcd_ma is not None else None)
+    ra_given = (require_non_negative("earth_electrode_ohm", earth_electrode_ohm)
+                if earth_electrode_ohm is not None else None)
+    x_km = require_non_negative("reactance_ohm_per_km", reactance_ohm_per_km)
+
+    v_ll = voltage if phase_count == 3 else voltage * SQRT3
+    u0 = v_ll / SQRT3
+
+    # Source + supply-chain impedance from the fault_level engine.
+    fault = fault_level(
+        voltage_v=voltage, phases=phase_count, source_type=source_type,
+        transformer_kva=transformer_kva, uk_pct=uk_pct, xr_ratio=xr_ratio,
+        utility_fault_mva=utility_fault_mva, utility_ik_ka=utility_ik_ka,
+        cable_chain=cable_chain)
+    fv = fault.values
+    # Loop source term: source winding + supply phase AND PE conductors
+    # (2x the per-conductor chain impedance, fault_level 1ph convention).
+    r0 = fv["r_source_ohm"] + 2 * fv["r_cable_ohm"]
+    x0 = fv["x_source_ohm"] + 2 * fv["x_cable_ohm"]
+
+    warnings: list[str] = []
+    warning_codes: list[str] = []
+    add_warning(warnings, warning_codes, "warn_panel_guidance",
+                GUIDANCE_DISCLAIMER)
+    steps: list[str] = [
+        f"U0 = {u0:.2f} V; source Z = {fv['r_source_ohm']:.5f} + "
+        f"j{fv['x_source_ohm']:.5f} Ω, supply chain (per conductor) "
+        f"R = {fv['r_cable_ohm']:.5f} Ω, X = {fv['x_cable_ohm']:.5f} Ω",
+        f"Loop source term (phase+PE): R0 = {r0:.5f} Ω, X0 = {x0:.5f} Ω",
+    ]
+    assumptions: list[str] = [
+        "Minimum-fault basis: 0.95 voltage factor and circuit "
+        "conductors at Tmax; supply-chain resistance at its stated "
+        "temperature (default 20 °C).",
+        "Ia is the upper magnetic-trip threshold of the MCB curve "
+        "(B: 5xIn, C: 10xIn, D: 20xIn), so If >= Ia guarantees "
+        "instantaneous disconnection; lower fault currents must be "
+        "verified against manufacturer time-current curves.",
+        "Supply PE is taken as the same impedance as the supply phase "
+        "conductor (TN-S/TN-C-S loop through the supply cable).",
+        "Zero-sequence and earth-return impedance differences are "
+        "neglected (ohmic loop model).",
+        "Indicative pending licensed-code sign-off (rows 18/19/24/48): "
+        "disconnection times, Ia multiples and the TT 50 V limit are "
+        "guidance values.",
+        GUIDANCE_DISCLAIMER,
+    ]
+
+    rho_hot = resistivity_at_temp(mat, TMAX_C[ins])
+    r_per_m = rho_hot * (1.0 / size + 1.0 / pe_size)
+    x_per_m = 2 * x_km / 1000.0
+    r_loop = r_per_m * length
+    x_loop = x_per_m * length
+    ra = 0.0
+    if system == "TT":
+        ra = ra_given if ra_given is not None else 20.0
+        if ra_given is None:
+            assumptions.append(
+                "TT earth-electrode resistance not measured; Ra = 20 Ω assumed.")
+        r_loop += ra
+    steps.append(
+        f"Circuit loop: R = ρ(Tmax) × L × (1/{size:g} + 1/{pe_size:g})"
+        + (f" + Ra {ra:g}" if system == "TT" else "")
+        + f" = {r_loop:.5f} Ω; X = {x_loop:.5f} Ω")
+
+    zs = math.hypot(r0 + r_loop, x0 + x_loop)
+    if_a = C_MIN_FAULT * u0 / zs
+    ia = _CURVE_IA_MULTIPLE[curve] * breaker_in
+    zs_max = C_MIN_FAULT * u0 / ia
+    zs_ok = zs <= zs_max + _EPS
+    steps.append(f"Zs = |Z0 + Zloop| = {zs:.5f} Ω; If = 0.95×U0/Zs = {if_a:.2f} A")
+    steps.append(
+        f"Ia = {_CURVE_IA_MULTIPLE[curve]:g} × {breaker_in:g} = {ia:g} A; "
+        f"Zs_max = 0.95×U0/Ia = {zs_max:.5f} Ω; "
+        f"Zs×Ia = {zs * ia:.2f} V vs 0.95×U0 = {C_MIN_FAULT * u0:.2f} V")
+
+    t_req = required_disconnection_time_s(system, ctype, breaker_in)
+    if t_req is None:
+        disc_ok = True
+        disc_mode, disc_mode_code = "it_first_fault_alarm", 0
+        add_warning(
+            warnings, warning_codes, "warn_it_first_fault",
+            "IT system — disconnection on first fault is not required; "
+            "verify insulation monitoring and second-fault disconnection "
+            "conditions.")
+    elif if_a >= ia - _EPS:
+        disc_ok = True
+        disc_mode, disc_mode_code = "instantaneous", 1
+    else:
+        disc_ok = False
+        disc_mode, disc_mode_code = "not_guaranteed", 3
+        add_warning(
+            warnings, warning_codes, "warn_disconnection",
+            f"Earth-fault current at circuit end {if_a:.1f} A < Ia {ia:g} A "
+            f"({curve}{breaker_in:g}) — disconnection within {t_req:g} s is "
+            "not guaranteed; increase cable/PE size, choose a faster curve, "
+            "or provide RCD fault protection. Verify with manufacturer curves.")
+    if not disc_ok and rcd is not None and t_req is not None:
+        if if_a >= 5 * rcd / 1000.0:
+            disc_ok = True
+            disc_mode, disc_mode_code = "rcd", 2
+            kept = [(w, c) for w, c in zip(warnings, warning_codes)
+                    if c != "warn_disconnection"]
+            warnings = [w for w, _ in kept]
+            warning_codes = [c for _, c in kept]
+            steps.append(
+                f"RCD {rcd:g} mA trips instantaneously (If >= 5×Idn = "
+                f"{5 * rcd / 1000:g} A) — disconnection satisfied by RCD.")
+
+    # TT touch-voltage condition and RCD requirement.
+    touch_v = ra * rcd / 1000.0 if (system == "TT" and rcd is not None) else 0.0
+    touch_ok = True
+    rcd_ok = True
+    if system == "TT":
+        rcd_ok = rcd is not None
+        if not rcd_ok:
+            add_warning(
+                warnings, warning_codes, "warn_rcd_tt",
+                "TT system — RCD fault protection is required; none specified.")
+        elif touch_v > 50:
+            touch_ok = False
+            add_warning(
+                warnings, warning_codes, "warn_rcd_tt",
+                f"Ra × Idn = {touch_v:.1f} V exceeds 50 V — reduce the "
+                "earth electrode resistance or the RCD rating.")
+    if rcd is not None and ctype == "final" and rcd > 30:
+        add_warning(
+            warnings, warning_codes, "warn_rcd_tt",
+            f"RCD {rcd:g} mA on a final circuit does not provide 30 mA "
+            "additional (personnel) protection.")
+
+    # Maximum length for guaranteed disconnection (exact quadratic).
+    a_q = r_per_m * r_per_m + x_per_m * x_per_m
+    b_q = 2 * (r0 * r_per_m + x0 * x_per_m)
+    c_q = r0 * r0 + x0 * x0 - zs_max * zs_max
+    if c_q >= 0:
+        max_length = 0.0
+    elif a_q > 0:
+        max_length = (-b_q + math.sqrt(b_q * b_q - 4 * a_q * c_q)) / (2 * a_q)
+    else:
+        max_length = float("inf")
+    if system == "TT":
+        # Ra is length-independent; it is already inside r_loop via r0 shift.
+        r0_tt = r0 + ra
+        c_q = r0_tt * r0_tt + x0 * x0 - zs_max * zs_max
+        b_q = 2 * (r0_tt * r_per_m + x0 * x_per_m)
+        if c_q >= 0:
+            max_length = 0.0
+        elif a_q > 0:
+            max_length = (-b_q + math.sqrt(b_q * b_q - 4 * a_q * c_q)) / (2 * a_q)
+    steps.append(
+        f"Maximum length for guaranteed disconnection: {max_length:.2f} m "
+        f"(circuit length {length:g} m)")
+
+    # PE adiabatic minimum size.
+    k_fac = K_FACTORS[(mat, ins)]
+    t_eff = 0.02 if if_a >= ia else (t_req if t_req is not None else 5.0)
+    pe_min = if_a * math.sqrt(t_eff) / k_fac
+    pe_ok = pe_size >= pe_min - _EPS
+    if not pe_ok:
+        add_warning(
+            warnings, warning_codes, "warn_sc_thermal",
+            f"PE conductor {pe_size:g} mm² below the adiabatic minimum "
+            f"{pe_min:.2f} mm² (If = {if_a:.1f} A, t_eff = {t_eff:g} s, "
+            f"k = {k_fac:g}) — increase the PE size.")
+    steps.append(
+        f"PE adiabatic check: S_min = If×√t/k = {if_a:.2f}×√{t_eff:g}/"
+        f"{k_fac:g} = {pe_min:.3f} mm² vs PE {pe_size:g} mm²")
+
+    ok = bool(disc_ok and pe_ok and touch_ok and rcd_ok)
+    values: dict[str, Any] = {
+        "u0_v": u0,
+        "zs_ohm": zs,
+        "zs_max_ohm": zs_max,
+        "zs_x_ia_v": zs * ia,
+        "u0_check_v": C_MIN_FAULT * u0,
+        "if_a": if_a,
+        "ia_a": ia,
+        "zs_ok": 1.0 if zs_ok else 0.0,
+        "t_req_s": t_req if t_req is not None else 0.0,
+        "disc_mode_code": float(disc_mode_code),
+        "disconnection_ok": 1.0 if disc_ok else 0.0,
+        "max_length_m": max_length,
+        "r_loop_ohm": r_loop,
+        "x_loop_ohm": x_loop,
+        "r_source_loop_ohm": r0,
+        "x_source_loop_ohm": x0,
+        "ra_ohm": ra,
+        "touch_voltage_v": touch_v,
+        "touch_ok": 1.0 if touch_ok else 0.0,
+        "pe_min_size_mm2": pe_min,
+        "pe_ok": 1.0 if pe_ok else 0.0,
+        "disc_mode": disc_mode,
+    }
+    inputs: dict[str, Any] = {
+        "voltage_v": voltage, "phases": phase_count,
+        "earthing_system": system, "source_type": source_type,
+        "transformer_kva": transformer_kva, "uk_pct": uk_pct,
+        "xr_ratio": xr_ratio, "utility_fault_mva": utility_fault_mva,
+        "utility_ik_ka": utility_ik_ka, "cable_chain": cable_chain,
+        "length_m": length, "size_mm2": size, "pe_size_mm2": pe_size,
+        "material": mat, "insulation": ins, "breaker_in_a": breaker_in,
+        "breaker_curve": curve, "circuit_type": ctype, "rcd_ma": rcd,
+        "earth_electrode_ohm": ra_given,
+        "reactance_ohm_per_km": x_km,
+    }
+    return CalculationResult(
+        calculator="earth_fault_loop",
+        inputs=inputs,
+        values=values,
+        steps=steps,
+        assumptions=assumptions,
+        warnings=warnings,
+        warning_codes=warning_codes,
+        references=[
+            "IEC 60364-4-41 (protection against electric shock; automatic disconnection, Zs x Ia <= U0) — verify licensed current edition",
+            "IEC 60364-4-43 (overcurrent protection; PE adiabatic S >= If*sqrt(t)/k) — verify licensed current edition",
+            "IEC 60364-5-54 (earthing arrangements and protective conductors) — verify licensed current edition",
+            "IEC 60909 (source impedance structure) — verify licensed current edition",
+            "Egyptian Code for electrical installations — verify current edition before professional release",
+        ],
+        clause_refs=clause_refs_for("earth_fault_loop"),
+        ok=ok,
+    )
 
 
 def _validate_panel(panel: Any) -> dict[str, Any]:
@@ -377,7 +682,7 @@ def _validate_panel(panel: Any) -> dict[str, Any]:
         "panel.grouped_circuits", panel.get("grouped_circuits", 1), 1
     )
     if grouped > 20:
-        raise ValidationError("panel.grouped_circuits", f"must be at most 20, got {grouped}")
+        raise ValidationError("panel.grouped_circuits", f"must be at most 20, got {grouped}", code="err_range")
     return {
         "name": require_non_empty_str("panel.name", panel.get("name")),
         "phases": phases,
@@ -424,15 +729,16 @@ def _validate_circuit(index: int, circuit: Any, panel: dict[str, Any]) -> dict[s
         raise ValidationError(
             f"{prefix}.load_kw",
             "exactly one of load_kw and current_a must be given",
+            code="err_required",
         )
     phases = require_phases(f"{prefix}.phases", circuit.get("phases", 1))
     if panel["phases"] == 1 and phases == 3:
-        raise ValidationError(f"{prefix}.phases", "3-phase circuit on a single-phase panel")
+        raise ValidationError(f"{prefix}.phases", "3-phase circuit on a single-phase panel", code="err_range")
     phase = circuit.get("phase")
     if phase is not None:
         phase = require_choice(f"{prefix}.phase", phase, _PHASES)
         if phases == 3:
-            raise ValidationError(f"{prefix}.phase", "an explicit phase applies only to single-phase circuits")
+            raise ValidationError(f"{prefix}.phase", "an explicit phase applies only to single-phase circuits", code="err_choice")
         if panel["phases"] == 1:
             phase = "L1"
     pf_raw = circuit.get("pf")
@@ -467,6 +773,7 @@ def _validate_circuit(index: int, circuit: Any, panel: dict[str, Any]) -> dict[s
         raise ValidationError(
             f"{prefix}.ambient_temp_c",
             f"must be below the {insulation} maximum conductor temperature",
+            code="err_range",
         )
     grouped = require_int_at_least(
         f"{prefix}.grouped_circuits",
@@ -474,7 +781,7 @@ def _validate_circuit(index: int, circuit: Any, panel: dict[str, Any]) -> dict[s
         1,
     )
     if grouped > 20:
-        raise ValidationError(f"{prefix}.grouped_circuits", f"must be at most 20, got {grouped}")
+        raise ValidationError(f"{prefix}.grouped_circuits", f"must be at most 20, got {grouped}", code="err_range")
     return {
         "name": require_non_empty_str(f"{prefix}.name", circuit.get("name")),
         "load_kw": load_kw,
@@ -548,11 +855,11 @@ def design_panel(
     """
     panel_v = _validate_panel(panel)
     if circuits is None or (isinstance(circuits, list) and len(circuits) == 0):
-        raise ValidationError("circuits", "must contain at least one circuit")
+        raise ValidationError("circuits", "must contain at least one circuit", code="err_required")
     if not isinstance(circuits, list):
         raise ValidationError("circuits", f"must be a list of circuit dicts, got {circuits!r}")
     if (fault is None) == (ik_ka is None):
-        raise ValidationError("fault", "exactly one of fault and ik_ka must be given")
+        raise ValidationError("fault", "exactly one of fault and ik_ka must be given", code="err_required")
 
     validated = [_validate_circuit(i, c, panel_v) for i, c in enumerate(circuits)]
 
@@ -561,6 +868,9 @@ def design_panel(
 
     steps: list[str] = []
     warnings: list[str] = []
+    warning_codes: list[str] = []
+    add_warning(warnings, warning_codes, "warn_panel_guidance",
+                GUIDANCE_DISCLAIMER)
     assumptions: list[str] = [
         AMPACITY_DISCLAIMER,
         GUIDANCE_DISCLAIMER,
@@ -583,9 +893,12 @@ def design_panel(
         ik = fault_values["ik_ka"]
         r_src, x_src = fault_values["r_source_ohm"], fault_values["x_source_ohm"]
         # Include the supply cable chain in the source impedance seen by
-        # circuit earth-fault loops.
-        r_src += fault_values["r_cable_ohm"]
-        x_src += fault_values["x_cable_ohm"]
+        # circuit earth-fault loops. Phase 15C: the loop includes the
+        # supply PE conductor as well as the phase conductor (2x the
+        # per-conductor chain impedance), matching the fault_level
+        # single-phase loop convention.
+        r_src += 2 * fault_values["r_cable_ohm"]
+        x_src += 2 * fault_values["x_cable_ohm"]
         steps.append(
             f"Fault level at panel: Ik = {ik:.3f} kA, ip = {fault_values['ip_ka']:.3f} kA "
             f"(κ = {fault_values['kappa']:.3f})"
@@ -635,6 +948,7 @@ def design_panel(
             "length_m": c["length_m"],
         }
         c_warnings: list[str] = []
+        c_codes: list[str] = []
         if breaker_in is None:
             entry.update(
                 {
@@ -645,10 +959,12 @@ def design_panel(
                     "rcd_ok": False, "selectivity": "not_assessed", "ok": False,
                 }
             )
-            c_warnings.append(
+            add_warning(
+                c_warnings, c_codes, "warn_no_size",
                 f"{c['name']}: Ib = {ib:.2f} A exceeds the largest standard breaker (630 A)."
             )
             entry["warnings"] = c_warnings
+            entry["warning_codes"] = c_codes
             circuit_results.append(entry)
             continue
 
@@ -737,17 +1053,20 @@ def design_panel(
 
         coordination_ok = ib <= breaker_in + _EPS and breaker_in <= iz + _EPS
         if not coordination_ok:
-            c_warnings.append(
+            add_warning(
+                c_warnings, c_codes, "warn_coordination",
                 f"{c['name']}: coordination Ib ≤ In ≤ Iz not satisfied "
                 f"({ib:.2f} ≤ {breaker_in:g} ≤ {iz:.2f})."
             )
         if not vd_ok:
-            c_warnings.append(
+            add_warning(
+                c_warnings, c_codes, "warn_vd_exceeded",
                 f"{c['name']}: voltage drop {drop_pct:.2f} % exceeds the "
                 f"{c['vd_limit_pct']:g} % limit."
             )
         if not sc_ok:
-            c_warnings.append(
+            add_warning(
+                c_warnings, c_codes, "warn_sc_thermal",
                 f"{c['name']}: cable {size:g} mm² below the short-circuit thermal "
                 f"minimum {sc_min_size:.2f} mm² (far-end fault, t_eff = {sc_t_eff:g} s) — "
                 "verify against manufacturer let-through I²t data."
@@ -757,14 +1076,16 @@ def design_panel(
         if c["breaker_icu_ka"] is not None:
             icu_ok = c["breaker_icu_ka"] >= ik - _EPS
             if not icu_ok:
-                c_warnings.append(
+                add_warning(
+                    c_warnings, c_codes, "warn_icu",
                     f"{c['name']}: breaker Icu {c['breaker_icu_ka']:g} kA < Ik {ik:.2f} kA — "
                     "select a device with higher breaking capacity (or verify backup protection)."
                 )
         else:
             icu_ok = icu_required is not None
             if not icu_ok:
-                c_warnings.append(
+                add_warning(
+                    c_warnings, c_codes, "warn_icu",
                     f"{c['name']}: Ik {ik:.2f} kA exceeds the standard Icu series (100 kA)."
                 )
 
@@ -777,7 +1098,8 @@ def design_panel(
         if t_disc is None:
             disc_ok = True
             disc_mode = "it_first_fault_alarm"
-            c_warnings.append(
+            add_warning(
+                c_warnings, c_codes, "warn_it_first_fault",
                 f"{c['name']}: IT system — disconnection on first fault is not required; "
                 "verify insulation monitoring and second-fault disconnection conditions."
             )
@@ -787,7 +1109,8 @@ def design_panel(
         else:
             disc_ok = False
             disc_mode = "not_guaranteed"
-            c_warnings.append(
+            add_warning(
+                c_warnings, c_codes, "warn_disconnection",
                 f"{c['name']}: earth-fault current at circuit end {fault_current_end:.1f} A < "
                 f"Ia {ia:g} A ({c['breaker_curve']}{breaker_in:g}) — disconnection within "
                 f"{t_disc:g} s is not guaranteed; increase cable/PE size, choose a faster "
@@ -801,13 +1124,17 @@ def design_panel(
             if fault_current_end >= 5 * c["rcd_ma"] / 1000.0:
                 disc_ok = True
                 disc_mode = "rcd"
-                c_warnings = [
-                    w for w in c_warnings if "disconnection within" not in w
+                kept = [
+                    (w, code) for w, code in zip(c_warnings, c_codes)
+                    if "disconnection within" not in w
                 ]
+                c_warnings = [w for w, _ in kept]
+                c_codes = [code for _, code in kept]
             if panel_v["earthing_system"] == "TT":
                 ra = panel_v["earth_electrode_ohm"] or 20.0
                 if ra * c["rcd_ma"] / 1000.0 > 50:
-                    c_warnings.append(
+                    add_warning(
+                        c_warnings, c_codes, "warn_rcd_tt",
                         f"{c['name']}: Ra × Idn = {ra * c['rcd_ma'] / 1000:.1f} V exceeds "
                         "50 V — reduce the earth electrode resistance or the RCD rating."
                     )
@@ -817,14 +1144,16 @@ def design_panel(
         if panel_v["earthing_system"] == "TT":
             rcd_ok = c["rcd_ma"] is not None
             if not rcd_ok:
-                c_warnings.append(
+                add_warning(
+                    c_warnings, c_codes, "warn_rcd_tt",
                     f"{c['name']}: TT system — RCD fault protection is required "
                     f"(suggested {rcd_suggested:g} mA); none specified."
                 )
         else:
             rcd_ok = True
         if c["rcd_ma"] is not None and c["circuit_type"] == "final" and c["rcd_ma"] > 30:
-            c_warnings.append(
+            add_warning(
+                c_warnings, c_codes, "warn_rcd_tt",
                 f"{c['name']}: RCD {c['rcd_ma']:g} mA on a final circuit does not provide "
                 "30 mA additional (personnel) protection."
             )
@@ -856,6 +1185,7 @@ def design_panel(
                 "rcd_suggested_ma": rcd_suggested,
                 "rcd_ok": rcd_ok,
                 "warnings": c_warnings,
+                "warning_codes": c_codes,
             }
         )
         steps.append(
@@ -971,7 +1301,8 @@ def design_panel(
                     "redistribute single-phase circuits."
                 )
     if imbalance_warning:
-        warnings.append(imbalance_warning)
+        add_warning(warnings, warning_codes, "warn_imbalance",
+                    imbalance_warning)
 
     # --- incoming device, selectivity, busbar, neutral -------------------------
     # Phase 5: incoming selection uses the extended MCCB/ACB frame data
@@ -991,23 +1322,27 @@ def design_panel(
         and incoming_icu_ok is not False
     )
     if incoming_in is None:
-        warnings.append(
+        add_warning(
+            warnings, warning_codes, "warn_incoming",
             f"Demand current {demand_current:.2f} A exceeds the largest standard "
             "incoming device (3200 A ACB) — split the panel / use parallel incomers."
         )
     elif incoming_in < demand_current - _EPS:
-        warnings.append(
+        add_warning(
+            warnings, warning_codes, "warn_incoming",
             f"Incoming device {incoming_in:g} A is below the demand current "
             f"{demand_current:.2f} A."
         )
     if incoming_icu_ok is False:
-        warnings.append(
+        add_warning(
+            warnings, warning_codes, "warn_icu",
             f"Incoming device Icu {incoming_icu_ka:g} kA ({incoming_device_type}) "
             f"is below the prospective fault current {ik:.2f} kA — select a "
             "higher-Icu frame or verify backup protection."
         )
     if incoming_in is not None and incoming_in > 630:
-        warnings.append(
+        add_warning(
+            warnings, warning_codes, "warn_extended_frame",
             f"Incoming device {incoming_in:g} A is an {incoming_device_type} "
             "frame (Phase 5 extended data, typical Icu) — verify frame, "
             "trip unit and Icu/Ics against manufacturer data."
@@ -1036,6 +1371,7 @@ def design_panel(
                     f"{entry['name']}: selectivity ratio vs incoming is {ratio:.2f} — "
                     "full selectivity is unlikely; verify with manufacturer tables."
                 )
+                entry.setdefault("warning_codes", []).append("warn_selectivity")
         entry["ok"] = bool(
             entry["coordination_ok"] and entry["vd_ok"] and entry["sc_thermal_ok"]
             and entry["icu_ok"] and entry["disconnection_ok"] and entry["rcd_ok"]
@@ -1051,7 +1387,8 @@ def design_panel(
             and panel_v["busbar_rating_a"] * panel_v["busbar_derating"] >= incoming_in - _EPS
         )
         if not busbar_ok:
-            warnings.append(
+            add_warning(
+                warnings, warning_codes, "warn_busbar",
                 f"Busbar rating {panel_v['busbar_rating_a']:g} A (derated "
                 f"{panel_v['busbar_rating_a'] * panel_v['busbar_derating']:.1f} A) is below "
                 f"the incoming device {incoming_in} A."
@@ -1103,6 +1440,7 @@ def design_panel(
     circuits_failed = len(circuit_results) - circuits_passed
     for entry in circuit_results:
         warnings.extend(entry["warnings"])
+        warning_codes.extend(entry.get("warning_codes", []))
     ok = circuits_failed == 0 and incoming_ok and busbar_ok
 
     values: dict[str, Any] = {
@@ -1144,6 +1482,7 @@ def design_panel(
         steps=steps,
         assumptions=assumptions,
         warnings=warnings,
+        warning_codes=warning_codes,
         references=[
             "IEC 60364-4-41 (protection against electric shock; disconnection times, RCD additional protection) — verify licensed current edition",
             "IEC 60364-4-43 (overcurrent protection: Ib ≤ In ≤ Iz, breaking capacity, selectivity principles) — verify licensed current edition",

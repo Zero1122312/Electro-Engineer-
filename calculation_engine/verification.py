@@ -25,6 +25,39 @@ VERIFICATION_DISCLAIMER = (
     "compliance; code sign-off is rows 11-12."
 )
 
+# ---------------------------------------------------------------------------
+# Release gate (Phase 15C): the single source of truth for issuance
+# state. While any blocking sign-off row (1-10) is open, generated
+# reports must present themselves as preliminary; the gate opens
+# automatically from this same data when the blocking rows close.
+# ---------------------------------------------------------------------------
+
+RELEASE_GATE_CLOSED_EN = "Preliminary — blocking verification items open"
+RELEASE_GATE_CLOSED_AR = "نسخة تجريبية — بنود اعتماد مانعة مفتوحة"
+RELEASE_GATE_OPEN_EN = "Release gate open — blocking verification items signed"
+RELEASE_GATE_OPEN_AR = "بوابة الإصدار مفتوحة — بنود الاعتماد المانعة موقّعة"
+
+
+def release_gate(rows: list[dict] | None = None) -> dict:
+    """Release-gate state derived from the sign-off rows.
+
+    ``rows`` defaults to the live registry; tests pass a fixture with
+    the blocking rows marked signed to prove the gate opens. The gate
+    never changes row statuses — it only reads them.
+    """
+    source = rows if rows is not None else verification_rows()
+    blocking_open = sum(
+        1 for r in source
+        if r["status"] == "open" and r["priority"] == "blocking")
+    gate_open = blocking_open == 0
+    return {
+        "gate_open": gate_open,
+        "blocking_open": blocking_open,
+        "issuance_state": "issued" if gate_open else "preliminary",
+        "status_en": RELEASE_GATE_OPEN_EN if gate_open else RELEASE_GATE_CLOSED_EN,
+        "status_ar": RELEASE_GATE_OPEN_AR if gate_open else RELEASE_GATE_CLOSED_AR,
+    }
+
 # module id -> (phase, label_en, label_ar)
 MODULES = {
     "cables": (1, "Cables & protection", "الكابلات والحماية"),
@@ -362,6 +395,7 @@ def verification_status(module: str | None = None) -> CalculationResult:
         bucket["total"] += 1
         bucket["signed" if r["status"] == "signed" else "open"] += 1
     signed_pct = (100.0 * signed / total) if total else 0.0
+    gate = release_gate()
     values = {
         "total_rows": total,
         "signed_rows": signed,
@@ -370,6 +404,9 @@ def verification_status(module: str | None = None) -> CalculationResult:
         "high_open": high_open,
         "signed_pct": signed_pct,
         "release_gate_open": 1 if blocking_open == 0 else 0,
+        "issuance_state": gate["issuance_state"],
+        "release_gate_status_en": gate["status_en"],
+        "release_gate_status_ar": gate["status_ar"],
         "by_module": by_module,
         "rows": rows,
         "modules": {
@@ -393,6 +430,7 @@ def verification_status(module: str | None = None) -> CalculationResult:
         ],
         assumptions=[VERIFICATION_DISCLAIMER],
         warnings=warnings,
+        warning_codes=list(warnings),
         references=[
             "docs/TABLE_VERIFICATION.md §4 (sign-off checklist)",
             "docs/SIGNOFF_DASHBOARD.md (Phase 12 burn-down)",

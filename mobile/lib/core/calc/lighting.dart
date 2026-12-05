@@ -17,39 +17,47 @@ CalcResult calculateLighting({
 }) {
   if (lengthM <= 0) {
     throw const CalcValidationException(
-        "length", "err_positive", "Length must be > 0");
+        "length_m", "err_positive", "Length must be > 0");
   }
   if (widthM <= 0) {
     throw const CalcValidationException(
-        "width", "err_positive", "Width must be > 0");
+        "width_m", "err_positive", "Width must be > 0");
   }
-  if (ceilingM <= 0 || workplaneM < 0 || workplaneM >= ceilingM) {
+  if (ceilingM <= 0) {
     throw const CalcValidationException(
-        "workplane", "err_range", "Workplane must be below ceiling");
+        "ceiling_height_m", "err_positive", "Ceiling height must be > 0");
+  }
+  if (workplaneM < 0) {
+    throw const CalcValidationException(
+        "working_plane_height_m", "err_non_negative", "Workplane must be >= 0");
+  }
+  if (workplaneM >= ceilingM) {
+    throw const CalcValidationException(
+        "working_plane_height_m", "err_range", "Workplane must be below ceiling");
   }
   if (targetLux <= 0) {
     throw const CalcValidationException(
-        "lux", "err_positive", "Target lux must be > 0");
+        "target_lux", "err_positive", "Target lux must be > 0");
   }
   if (lumens <= 0) {
     throw const CalcValidationException(
-        "lumens", "err_positive", "Lumens must be > 0");
+        "luminaire_lumens", "err_positive", "Lumens must be > 0");
   }
   if (watts <= 0) {
     throw const CalcValidationException(
-        "watts", "err_positive", "Watts must be > 0");
+        "luminaire_watts", "err_positive", "Watts must be > 0");
   }
   if (maintenanceFactor <= 0 || maintenanceFactor > 1) {
     throw const CalcValidationException(
-        "mf", "err_range", "MF must be in (0,1]");
+        "maintenance_factor", "err_pf", "MF must be in (0,1]");
   }
   if (!ufTables.containsKey(reflectanceSet)) {
     throw const CalcValidationException(
-        "reflectance", "err_range", "Unknown reflectance set");
+        "reflectance_set", "err_choice", "Unknown reflectance set");
   }
   if (shrMax <= 0) {
     throw const CalcValidationException(
-        "shr", "err_positive", "SHRmax must be > 0");
+        "shr_max", "err_positive", "SHRmax must be > 0");
   }
 
   final hm = ceilingM - workplaneM;
@@ -108,6 +116,7 @@ CalcResult calculateLighting({
       "hm_m": hm,
       "k": k,
       "uf": uf,
+      "n_exact": nExact,
       "n_required": n.toDouble(),
       "cols": cols.toDouble(),
       "rows": rows.toDouble(),

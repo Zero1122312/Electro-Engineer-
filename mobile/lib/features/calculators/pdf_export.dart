@@ -6,6 +6,7 @@ import "package:pdf/widgets.dart" as pw;
 import "package:printing/printing.dart";
 import "../../core/calc/calc_result.dart";
 import "../../core/l10n/app_strings.dart";
+import "pdf_gate_footer.dart";
 import "pdf_visuals.dart";
 
 /// Builds a PDF report from a [CalcResult] and opens the share/print sheet.
@@ -42,12 +43,14 @@ Future<void> exportResultPdf(
   doc.addPage(
     pw.MultiPage(
       pageFormat: PdfPageFormat.a4,
+      footer: (ctx) => pdfGateFooter(font, fontBold, dir, s),
       build: (ctx) => [
         pw.Text(s.t("pdf_title"),
             textDirection: dir,
             style: pw.TextStyle(font: fontBold, fontSize: 18)),
         pw.SizedBox(height: 4),
         body("$title — ${s.t("pdf_date")}: $dateStr", ltr: true),
+        pdfGateStatusLine(font, fontBold, dir, s),
         pw.Divider(),
         heading(s.t("inputs")),
         pw.TableHelper.fromTextArray(

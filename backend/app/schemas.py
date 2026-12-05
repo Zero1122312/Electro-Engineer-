@@ -100,7 +100,7 @@ class CalculationRequest(BaseModel):
             "|drawing_snap_point|drawing_dimension_value"
             "|drawing_close_walls|drawing_room_walls"
             "|drawing_layer_objects|drawing_transform"
-            "|model3d_geometry|model3d_catalog)$"
+            "|model3d_geometry|model3d_catalog|model3d_collisions)$"
         )
     )
     inputs: dict[str, Any]

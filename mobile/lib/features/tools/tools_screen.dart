@@ -3,6 +3,7 @@ import "package:flutter_riverpod/flutter_riverpod.dart";
 import "../../core/l10n/app_strings.dart";
 import "../../core/visuals/device_illustrations.dart";
 import "../calculators/cable_sizing_screen.dart";
+import "../calculators/earth_fault_loop_screen.dart";
 import "../calculators/lighting_screen.dart";
 import "../calculators/load_schedule_screen.dart";
 import "../calculators/voltage_drop_screen.dart";
@@ -22,6 +23,8 @@ class ToolsScreen extends ConsumerWidget {
           const LoadScheduleScreen()),
       ("lighting", s.t("calc_lighting"),
           s.t("calc_lighting_desc"), const LightingScreen()),
+      ("panel", s.t("calc_zs"), s.t("calc_zs_desc"),
+          const EarthFaultLoopScreen()),
     ];
     return Scaffold(
       appBar: AppBar(title: Text(s.t("tools_title"))),

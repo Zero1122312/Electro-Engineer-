@@ -19,7 +19,7 @@ from __future__ import annotations
 from typing import Any
 
 from .clause_links import clause_refs_for
-from .result import CalculationResult
+from .result import CalculationResult, add_warning
 from .units import SQRT3, smallest_breaker_at_least, smallest_transformer_at_least
 from .validation import (
     ValidationError,
@@ -46,7 +46,8 @@ def _validate_item(index: int, item: Any) -> dict[str, Any]:
     unit_power_w = require_positive(f"{prefix}.unit_power_w", item.get("unit_power_w"))
     power_factor = require_pf(f"{prefix}.pf", item.get("pf"))
     demand_factor = require_range(
-        f"{prefix}.demand_factor", item.get("demand_factor", 1.0), 0.0, 1.0
+        f"{prefix}.demand_factor", item.get("demand_factor", 1.0), 0.0, 1.0,
+        code="err_df",
     )
     phases = require_phases(f"{prefix}.phases", item.get("phases"))
     phase = item.get("phase")
@@ -56,6 +57,7 @@ def _validate_item(index: int, item: Any) -> dict[str, Any]:
             raise ValidationError(
                 f"{prefix}.phase",
                 "an explicit phase applies only to single-phase items",
+                code="err_choice",
             )
     return {
         "name": name,
@@ -93,7 +95,8 @@ def load_schedule(
         1.25 margin).
     """
     if items is None or (isinstance(items, list) and len(items) == 0):
-        raise ValidationError("items", "must contain at least one load item")
+        raise ValidationError(
+            "items", "must contain at least one load item", code="err_required")
     if not isinstance(items, list):
         raise ValidationError("items", f"must be a list of load dicts, got {items!r}")
     voltage = require_positive("voltage_v", voltage_v)
@@ -242,27 +245,33 @@ def load_schedule(
         )
 
     warnings: list[str] = []
+    warning_codes: list[str] = []
     if imbalance_pct > IMBALANCE_WARN_PCT:
-        warnings.append(
+        add_warning(
+            warnings, warning_codes, "warn_imbalance",
             f"Phase imbalance {imbalance_pct:.2f} % exceeds {IMBALANCE_WARN_PCT:g} % "
             "— rebalance single-phase loads across L1/L2/L3."
         )
     if suggested_breaker is None:
-        warnings.append(
+        add_warning(
+            warnings, warning_codes, "warn_no_size",
             f"Demand current {demand_current:.2f} A exceeds the largest standard "
             "breaker (630 A) — split the supply or use a larger protection scheme."
         )
     if suggested_transformer is None:
-        warnings.append(
+        add_warning(
+            warnings, warning_codes, "warn_transformer_size",
             f"Required transformer capacity {transformer_required:.2f} kVA exceeds "
             "the largest standard size (2500 kVA) — consider multiple transformers."
         )
     if demand_kva == 0:
-        warnings.append(
+        add_warning(
+            warnings, warning_codes, "warn_zero_demand",
             "Total demand is zero (all demand factors are 0) — check the load data."
         )
     elif demand_kw / demand_kva < 0.8:
-        warnings.append(
+        add_warning(
+            warnings, warning_codes, "warn_low_pf",
             f"Overall demand power factor {demand_kw / demand_kva:.3f} is below "
             "0.8 — review power-factor correction."
         )
@@ -302,10 +311,12 @@ def load_schedule(
         steps=steps,
         assumptions=assumptions,
         warnings=warnings,
+        warning_codes=warning_codes,
         references=[
             "IEC 60364-1 / Egyptian Code load-estimation practice — verify current edition and applicable demand/diversity guidance",
             "Preliminary sizing only: confirm with the project load study and utility requirements",
         ],
         clause_refs=clause_refs_for("load_schedule"),
-        ok=True,
+        # Phase 15C parity: ok mirrors the Dart engine (imbalance gate).
+        ok=imbalance_pct <= IMBALANCE_WARN_PCT,
     )

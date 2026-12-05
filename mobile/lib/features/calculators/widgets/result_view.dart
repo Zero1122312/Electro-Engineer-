@@ -58,6 +58,16 @@ const Map<String, (String, String, int)> valueMeta = {
   "iterations": ("val_iterations", "", 0),
   // Phase 4 — panel design
   "ik_ka": ("val_ik", "kA", 2),
+  // Phase 15C — earth-fault loop
+  "u0_v": ("val_u0_v", "V", 1),
+  "zs_ohm": ("val_zs", "ohm", 4),
+  "zs_x_ia_v": ("val_zs_x_ia", "V", 1),
+  "u0_check_v": ("val_u0_check_v", "V", 1),
+  "if_a": ("val_if", "A", 1),
+  "t_req_s": ("val_t_req", "s", 2),
+  "disc_mode_code": ("val_disc_mode", "", 0),
+  "max_length_m": ("val_max_length", "m", 1),
+  "pe_min_size_mm2": ("val_pe_min", "mm2", 2),
   "ik_3ph_ka": ("val_ik", "kA", 2),
   "ip_ka": ("val_ip", "kA", 2),
   "kappa": ("val_kappa", "", 3),

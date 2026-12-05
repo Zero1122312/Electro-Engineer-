@@ -1,0 +1,191 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  flutter:
+    name: Flutter analyze, test and build APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Cache pub dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.pub-cache
+          key: pub-${{ runner.os }}-${{ hashFiles('mobile/pubspec.lock') }}
+          restore-keys: |
+            pub-${{ runner.os }}-
+
+      - name: Generate Android scaffold if missing
+        shell: bash
+        run: |
+          if [ ! -f mobile/android/app/build.gradle ] && [ ! -f mobile/android/app/build.gradle.kts ]; then
+            echo "Generating Android platform scaffold..."
+            flutter create --platforms=android --project-name electro_engineer --org com.electroengineer /tmp/scaffold
+            cp -r /tmp/scaffold/android/. mobile/android/
+            cp -n /tmp/scaffold/.gitignore mobile/.gitignore 2>/dev/null || true
+            cp -n /tmp/scaffold/.metadata mobile/.metadata 2>/dev/null || true
+            echo "Scaffold copied."
+          else
+            echo "Android scaffold already present."
+          fi
+          ls mobile/android
+
+      - name: Verify vendored Arabic fonts
+        shell: bash
+        run: |
+          # Fonts are vendored in the repo (Phase 15A) with the OFL
+          # license; fail loudly instead of downloading unpinned bytes.
+          for f in NotoSansArabic-Regular.ttf NotoSansArabic-Bold.ttf OFL-NotoSansArabic.txt; do
+            test -s "mobile/assets/fonts/$f" || { echo "Missing vendored font file: $f"; exit 1; }
+          done
+          sha256sum mobile/assets/fonts/*.ttf
+
+      - name: Install dependencies
+        working-directory: mobile
+        run: flutter pub get
+
+      - name: Analyze
+        working-directory: mobile
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Test with coverage
+        working-directory: mobile
+        run: flutter test --coverage
+
+      - name: Coverage summary
+        if: always()
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os
+          lf = lh = 0
+          try:
+              for line in open("mobile/coverage/lcov.info"):
+                  if line.startswith("LF:"):
+                      lf += int(line[3:])
+                  elif line.startswith("LH:"):
+                      lh += int(line[3:])
+              pct = 100.0 * lh / lf if lf else 0.0
+              text = f"Flutter line coverage: {lh}/{lf} = {pct:.1f}%"
+          except FileNotFoundError:
+              text = "Flutter coverage file not found (tests may have failed earlier)."
+          print(text)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as fh:
+              fh.write(f"### Flutter tests\n\n{text}\n")
+          PY
+
+      - name: Upload Flutter coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: flutter-coverage
+          path: mobile/coverage/lcov.info
+          if-no-files-found: warn
+
+      - name: Build release APK
+        working-directory: mobile
+        run: flutter build apk --release
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: electro-engineer-release-apk
+          path: mobile/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+
+  python:
+    name: Python calculation engine tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install test dependencies
+        run: |
+          pip install -r backend/requirements.txt pytest pytest-cov
+
+      - name: Seed parity gate
+        run: python tools/check_seed_parity.py
+
+      - name: Run engine tests with coverage
+        shell: bash
+        run: |
+          pytest tests -q \
+            --cov=calculation_engine --cov=knowledge_core \
+            --cov-report=term --cov-report=xml:coverage.xml \
+            | tee pytest-output.txt
+          total=$(grep -E "^TOTAL" pytest-output.txt | tail -1 || true)
+          {
+            echo "### Python tests"
+            echo ""
+            echo "Engine + knowledge-core coverage:"
+            echo ""
+            echo "$total"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  windows-build:
+    name: Windows analyze, test and build EXE
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Enable Windows desktop
+        run: flutter config --enable-windows-desktop
+
+      - name: Download Arabic fonts (not stored in git)
+        shell: bash
+        run: |
+          mkdir -p mobile/assets/fonts
+          base="https://raw.githubusercontent.com/notofonts/noto-fonts/main/hinted/ttf/NotoSansArabic"
+          for f in NotoSansArabic-Regular.ttf NotoSansArabic-Bold.ttf; do
+            if [ ! -s "mobile/assets/fonts/$f" ]; then
+              curl -fL "$base/$f" -o "mobile/assets/fonts/$f"
+            fi
+          done
+          ls -lh mobile/assets/fonts
+
+      - name: Install dependencies
+        working-directory: mobile
+        run: flutter pub get
+
+      - name: Analyze
+        working-directory: mobile
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Test
+        working-directory: mobile
+        run: flutter test
+
+      - name: Build Windows release
+        working-directory: mobile
+        run: flutter build windows --release
+
+      - name: Upload Windows build
+        uses: actions/upload-artifact@v4
+        with:
+          name: electro-engineer-windows
+          path: mobile/build/windows/x64/runner/Release
+          if-no-files-found: error

@@ -54,7 +54,7 @@ import math
 from typing import Any
 
 from .clause_links import clause_refs_for
-from .result import CalculationResult
+from .result import CalculationResult, add_warning
 from .units import SQRT3, STANDARD_TRANSFORMER_SIZES_KVA
 from .validation import (
     ValidationError,
@@ -249,7 +249,8 @@ def size_transformer(
     """
     if (demand_kva is None) == (demand_kw is None):
         raise ValidationError(
-            "demand_kva", "exactly one of demand_kva and demand_kw must be given")
+            "demand_kva", "exactly one of demand_kva and demand_kw must be given",
+            code="err_required")
     pf_v = require_pf("pf", pf)
     if demand_kw is not None:
         kw = require_positive("demand_kw", demand_kw)
@@ -263,7 +264,7 @@ def size_transformer(
     growth = require_range("future_growth_pct", future_growth_pct, 0.0, 200.0)
     units = require_int_at_least("parallel_units", parallel_units, 1)
     if units > 4:
-        raise ValidationError("parallel_units", f"must be at most 4, got {units}")
+        raise ValidationError("parallel_units", f"must be at most 4, got {units}", code="err_range")
     lf = require_range("load_factor", load_factor, 0.0, 1.0, min_inclusive=False)
     hours = require_positive("operating_hours", operating_hours)
     uk_given = None
@@ -283,6 +284,9 @@ def size_transformer(
         + (f" over {units} units = {required_unit:.2f} kVA each" if units > 1 else ""),
     ]
     warnings: list[str] = []
+    warning_codes: list[str] = []
+    add_warning(warnings, warning_codes, "warn_power_guidance",
+                POWER_GUIDANCE_DISCLAIMER)
     values: dict[str, Any] = {
         "demand_kva": kva, "demand_kw": kw, "design_kva": design_kva,
         "required_kva": required_total, "required_unit_kva": required_unit,
@@ -290,7 +294,8 @@ def size_transformer(
     }
     ok = selected is not None
     if selected is None:
-        warnings.append(
+        add_warning(
+            warnings, warning_codes, "warn_no_size",
             f"Required unit capacity {required_unit:.1f} kVA exceeds the largest "
             "standard size (2500 kVA) — add parallel units or split the supply.")
         steps.append("No standard size is sufficient.")
@@ -333,18 +338,22 @@ def size_transformer(
             f"uk = {uk_used:g} % → terminal fault current ≈ {ik_terminal:.2f} kA "
             "per unit (c = 1.0; use the fault-level calculator for design)")
         if loading > 100.0:
-            warnings.append(f"Loading {loading:.1f} % exceeds 100 % of rating.")
+            add_warning(warnings, warning_codes, "warn_overload",
+                        f"Loading {loading:.1f} % exceeds 100 % of rating.")
             ok = False
         elif loading > 90.0:
-            warnings.append(
+            add_warning(
+                warnings, warning_codes, "warn_high_loading",
                 f"Loading {loading:.1f} % leaves little margin — consider the "
                 "next size up for thermal life and future load.")
         if loading_now < 30.0:
-            warnings.append(
+            add_warning(
+                warnings, warning_codes, "warn_low_loading",
                 f"Present loading {loading_now:.1f} % is low — no-load losses "
                 "dominate; confirm the growth allowance justifies the size.")
         if units > 1:
-            warnings.append(
+            add_warning(
+                warnings, warning_codes, "warn_parallel_transformer",
                 "Parallel operation: units must match voltage ratio, vector "
                 "group and uk (within ~±10 %); load shares in proportion to "
                 "rating/uk — verify with manufacturer data.")
@@ -381,6 +390,7 @@ def size_transformer(
             "use the Phase 4 fault-level calculator for protection design.",
         ],
         warnings=warnings,
+        warning_codes=warning_codes,
         references=[
             "IEC 60076 (power transformers) — verify licensed current edition",
             "IEC 60364-1 (assessment of general characteristics) — verify licensed current edition",
@@ -420,7 +430,8 @@ def size_generator(
     motor_kw = require_non_negative("largest_motor_kw", largest_motor_kw)
     if motor_kw > run_kw:
         raise ValidationError(
-            "largest_motor_kw", "cannot exceed the total running load")
+            "largest_motor_kw", "cannot exceed the total running load",
+            code="err_range")
     m_pf = require_pf("motor_pf", motor_pf)
     m_eff = require_range("motor_efficiency", motor_efficiency, 0.0, 1.0,
                           min_inclusive=False)
@@ -466,6 +477,9 @@ def size_generator(
         f"(step ≤ {step_acc:g} of rating) → {required:.2f} kVA")
 
     warnings: list[str] = []
+    warning_codes: list[str] = []
+    add_warning(warnings, warning_codes, "warn_power_guidance",
+                POWER_GUIDANCE_DISCLAIMER)
     values: dict[str, Any] = {
         "running_kva": running_kva, "motor_kva": motor_kva,
         "starting_kva": starting_kva, "peak_kva": peak_kva,
@@ -475,7 +489,8 @@ def size_generator(
     }
     ok = selected is not None
     if selected is None:
-        warnings.append(
+        add_warning(
+            warnings, warning_codes, "warn_no_size",
             f"Required rating {required:.1f} kVA exceeds the largest standard "
             "genset (2500 kVA) — consider parallel sets or load shedding.")
         values.update({
@@ -503,19 +518,23 @@ def size_generator(
             f"{load_fraction * 100:.0f} % load"
             + (f" → runtime {runtime:.1f} h on {tank:g} L" if runtime else ""))
         if loading > 100.0:
-            warnings.append(f"Running loading {loading:.1f} % exceeds the rating.")
+            add_warning(warnings, warning_codes, "warn_overload",
+                        f"Running loading {loading:.1f} % exceeds the rating.")
             ok = False
         if loading < 30.0:
-            warnings.append(
+            add_warning(
+                warnings, warning_codes, "warn_low_loading",
                 f"Running loading {loading:.1f} % is low — sustained light "
                 "loading risks wet stacking; confirm the starting case governs.")
         if dip > 20.0:
-            warnings.append(
+            add_warning(
+                warnings, warning_codes, "warn_voltage_dip",
                 f"Estimated starting voltage dip {dip:.1f} % exceeds 20 % — "
                 "consider soft-start/VSD or a larger set; verify with the "
                 "manufacturer's motor-starting curves.")
         if method == "dol" and motor_kw > 0 and step_pct > 40.0:
-            warnings.append(
+            add_warning(
+                warnings, warning_codes, "warn_dol_starting",
                 "Direct-on-line starting of the largest motor dominates the "
                 "sizing — star-delta/soft-start/VSD would reduce the set size.")
         values.update({
@@ -549,6 +568,7 @@ def size_generator(
             "from the load schedule.",
         ],
         warnings=warnings,
+        warning_codes=warning_codes,
         references=[
             "ISO 8528 (reciprocating internal combustion engine driven generating sets) — verify licensed current edition",
             "IEC 60364-5-53 (selection and erection of protective devices) — verify licensed current edition",
@@ -590,7 +610,8 @@ def size_ups(
     if abs(blocks_exact - round(blocks_exact)) > 1e-6 or blocks_exact < 1:
         raise ValidationError(
             "battery_voltage_v",
-            f"must be a multiple of {BATTERY_BLOCK_V:g} V (12 V blocks)")
+            f"must be a multiple of {BATTERY_BLOCK_V:g} V (12 V blocks)",
+            code="err_range")
     blocks = int(round(blocks_exact))
     eff = require_range("inverter_efficiency", inverter_efficiency, 0.0, 1.0,
                         min_inclusive=False)
@@ -622,20 +643,26 @@ def size_ups(
         + f" of {block_ah:g} Ah",
     ]
     warnings: list[str] = []
+    warning_codes: list[str] = []
+    add_warning(warnings, warning_codes, "warn_power_guidance",
+                POWER_GUIDANCE_DISCLAIMER)
     ok = selected is not None
     if selected is None:
-        warnings.append(
+        add_warning(
+            warnings, warning_codes, "warn_no_size",
             f"Required UPS rating {required_kva:.1f} kVA exceeds the largest "
             "standard size (1000 kVA) — consider modular/parallel UPS.")
     else:
         steps.insert(1, f"Selected UPS = {selected} kVA → loading "
                         f"{load_kva / selected * 100:.1f} %")
     if autonomy > 60:
-        warnings.append(
+        add_warning(
+            warnings, warning_codes, "warn_long_autonomy",
             "Autonomy above 60 min: battery cost/size grows quickly — "
             "confirm a generator changeover is not the intended backup.")
     if dis < 0.7:
-        warnings.append(
+        add_warning(
+            warnings, warning_codes, "warn_battery_discharge",
             "Low discharge factor: verify against the battery manufacturer's "
             "constant-power discharge tables for the actual autonomy.")
 
@@ -667,6 +694,7 @@ def size_ups(
             "outside this calculation.",
         ],
         warnings=warnings,
+        warning_codes=warning_codes,
         references=[
             "IEC 62040 (uninterruptible power systems) — verify licensed current edition",
             "IEC 60364-5-53 (selection and erection of protective devices) — verify licensed current edition",
@@ -704,7 +732,8 @@ def pf_correction(
     pf2 = require_pf("pf_target", pf_target)
     if pf2 <= pf1:
         raise ValidationError(
-            "pf_target", "must be greater than pf_initial for correction")
+            "pf_target", "must be greater than pf_initial for correction",
+            code="err_range")
     voltage = require_positive("voltage_v", voltage_v)
     ph = require_phases("phases", phases)
     ssc = None
@@ -758,9 +787,13 @@ def pf_correction(
         f"Load current {i1:.1f} A → {i2:.1f} A ({current_reduction:.1f} % reduction)",
     ]
     warnings: list[str] = []
+    warning_codes: list[str] = []
+    add_warning(warnings, warning_codes, "warn_power_guidance",
+                POWER_GUIDANCE_DISCLAIMER)
     detuned_recommended = False
     if leading:
-        warnings.append(
+        add_warning(
+            warnings, warning_codes, "warn_leading_pf",
             "The selected bank over-compensates at this load (leading pf) — "
             "the automatic controller must switch steps out at light load.")
     if resonance_order is not None:
@@ -770,17 +803,20 @@ def pf_correction(
         for h in (5.0, 7.0):
             if abs(resonance_order - h) <= 0.5:
                 detuned_recommended = True
-                warnings.append(
+                add_warning(
+                    warnings, warning_codes, "warn_resonance",
                     f"Resonance order {resonance_order:.2f} is close to the "
                     f"{h:g}th harmonic — use detuned (reactor) steps "
                     "(7 % detuning tunes to ~189 Hz; 5.67 % to ~210 Hz).")
     if harmonics_present and not detuned_recommended:
         detuned_recommended = True
-        warnings.append(
+        add_warning(
+            warnings, warning_codes, "warn_detuned_harmonics",
             "Harmonics present: use detuned capacitor steps (5.67 % or 7 % "
             "reactors) and verify capacitor harmonic current rating.")
     if pf2 > 0.98:
-        warnings.append(
+        add_warning(
+            warnings, warning_codes, "warn_high_pf_target",
             "Target pf above 0.98 risks leading pf at light load — confirm "
             "the utility tariff requirement.")
 
@@ -815,6 +851,7 @@ def pf_correction(
             "harmonic.",
         ],
         warnings=warnings,
+        warning_codes=warning_codes,
         references=[
             "IEC 60364-1 (assessment of general characteristics) — verify licensed current edition",
             "IEC 61921 / IEC 60831 (power capacitors) — verify licensed current edition",
@@ -870,7 +907,7 @@ def earthing_resistance(
     diameter_mm = require_positive("rod_diameter_mm", rod_diameter_mm)
     count = require_int_at_least("rod_count", rod_count, 1)
     if count > 50:
-        raise ValidationError("rod_count", f"must be at most 50, got {count}")
+        raise ValidationError("rod_count", f"must be at most 50, got {count}", code="err_range")
     spacing = length if rod_spacing_m is None else require_positive(
         "rod_spacing_m", rod_spacing_m)
     target = None
@@ -887,7 +924,8 @@ def earthing_resistance(
     grid_area = grid_len = None
     if (grid_area_m2 is None) != (grid_length_m is None):
         raise ValidationError(
-            "grid_area_m2", "grid_area_m2 and grid_length_m must be given together")
+            "grid_area_m2", "grid_area_m2 and grid_length_m must be given together",
+            code="err_required")
     if grid_area_m2 is not None:
         grid_area = require_positive("grid_area_m2", grid_area_m2)
         grid_len = require_positive("grid_length_m", grid_length_m)
@@ -931,10 +969,14 @@ def earthing_resistance(
 
     max_ra_rcd = 50.0 / (rcd / 1000.0) if rcd is not None else None
     warnings: list[str] = []
+    warning_codes: list[str] = []
+    add_warning(warnings, warning_codes, "warn_power_guidance",
+                POWER_GUIDANCE_DISCLAIMER)
     ok = True
     if target is not None and r_rods > target + _EPS:
         ok = False
-        warnings.append(
+        add_warning(
+            warnings, warning_codes, "warn_earth_target",
             f"Rod system resistance {r_rods:.2f} Ω exceeds the target "
             f"{target:g} Ω"
             + (f" — {required_rods} rods required at this spacing."
@@ -943,7 +985,8 @@ def earthing_resistance(
     if system == "TT" and rcd is not None and max_ra_rcd is not None:
         if r_rods > max_ra_rcd + _EPS:
             ok = False
-            warnings.append(
+            add_warning(
+                warnings, warning_codes, "warn_earth_tt_rcd",
                 f"TT with {rcd:g} mA RCD requires Ra ≤ 50/Idn = "
                 f"{max_ra_rcd:.1f} Ω; achieved {r_rods:.2f} Ω — add rods or "
                 "use a more sensitive RCD.")
@@ -952,12 +995,14 @@ def earthing_resistance(
                 f"TT/RCD check: Ra {r_rods:.2f} Ω ≤ 50/{rcd:g} mA = "
                 f"{max_ra_rcd:.1f} Ω → OK")
     if system == "TT" and rcd is None:
-        warnings.append(
+        add_warning(
+            warnings, warning_codes, "warn_rcd_tt",
             "TT system without an RCD: earth-fault disconnection by "
             "overcurrent devices alone is generally impractical — RCD fault "
             "protection is required (see Phase 4 panel checks).")
     if spacing < length:
-        warnings.append(
+        add_warning(
+            warnings, warning_codes, "warn_rod_spacing",
             "Rod spacing below the rod length reduces utilisation — space "
             "rods at least one rod length apart where possible.")
 
@@ -995,6 +1040,7 @@ def earthing_resistance(
             "the measured/calculated value.",
         ],
         warnings=warnings,
+        warning_codes=warning_codes,
         references=[
             "IEC 60364-5-54 (earthing arrangements and protective conductors) — verify licensed current edition",
             "IEC 60364-4-41 (protection against electric shock; TT conditions) — verify licensed current edition",
@@ -1188,9 +1234,11 @@ def generate_sld(
         "Layout: source → incomer → busbar → feeders (breaker, cable, load)",
     ]
     warnings: list[str] = []
+    warning_codes: list[str] = []
     failed = [f["name"] for f in feeders if f["ok"] is False]
     if failed:
-        warnings.append(
+        add_warning(
+            warnings, warning_codes, "warn_sld_failed_feeders",
             f"{len(failed)} feeder(s) failed Phase 4 checks "
             f"({', '.join(failed[:5])}) — shown in red on the SLD; resolve "
             "before issuing for construction.")
@@ -1225,6 +1273,7 @@ def generate_sld(
             "PDF and manufacturer device data.",
         ],
         warnings=warnings,
+        warning_codes=warning_codes,
         references=[
             "IEC 60364-5-53 (selection and erection of protective devices) — verify licensed current edition",
             "IEC 60617 (graphical symbols for diagrams) — verify licensed current edition",

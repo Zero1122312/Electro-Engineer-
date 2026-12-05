@@ -127,7 +127,7 @@ def _run(fn, **kwargs):
     except ValidationError as exc:
         raise HTTPException(
             status_code=422,
-            detail={"field": exc.field, "message": exc.message}) from exc
+            detail={"field": exc.field, "message": exc.message, "code": exc.code}) from exc
 
 
 @router.get("/dashboard/summary")
@@ -172,7 +172,7 @@ def _pm_add(project_id: str, kind: str, data: dict, request: Request) -> dict:
     except ValidationError as exc:
         raise HTTPException(
             status_code=422,
-            detail={"field": exc.field, "message": exc.message}) from exc
+            detail={"field": exc.field, "message": exc.message, "code": exc.code}) from exc
 
 
 def _pm_update(project_id: str, kind: str, item_id: str, data: dict,
@@ -183,7 +183,7 @@ def _pm_update(project_id: str, kind: str, item_id: str, data: dict,
     except ValidationError as exc:
         raise HTTPException(
             status_code=422,
-            detail={"field": exc.field, "message": exc.message}) from exc
+            detail={"field": exc.field, "message": exc.message, "code": exc.code}) from exc
     if item is None:
         raise HTTPException(status_code=404, detail="item not found")
     return item

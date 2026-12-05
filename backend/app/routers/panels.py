@@ -12,7 +12,12 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException
 
-from calculation_engine import ValidationError, design_panel, fault_level
+from calculation_engine import (
+    ValidationError,
+    design_panel,
+    earth_fault_loop,
+    fault_level,
+)
 
 from ..schemas import PanelRequest
 
@@ -25,7 +30,7 @@ def _run(fn, inputs: dict[str, Any]) -> dict[str, Any]:
     except ValidationError as exc:
         raise HTTPException(
             status_code=422,
-            detail={"field": exc.field, "message": exc.message},
+            detail={"field": exc.field, "message": exc.message, "code": exc.code},
         ) from exc
     except TypeError as exc:  # unknown / missing input keys
         raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -42,3 +47,9 @@ def panel_fault_level(payload: PanelRequest) -> dict[str, Any]:
 def panel_calculate(payload: PanelRequest) -> dict[str, Any]:
     """Full panel design/check: schedule, protection, busbar, enclosure."""
     return _run(design_panel, payload.inputs)
+
+
+@router.post("/earth-fault-loop")
+def panel_earth_fault_loop(payload: PanelRequest) -> dict[str, Any]:
+    """Earth-fault loop impedance (Zs) and disconnection check (Phase 15C)."""
+    return _run(earth_fault_loop, payload.inputs)

@@ -8,13 +8,103 @@ Three version lines move independently:
 | **Engine** (Python + Dart mirror) | `calculation_engine/` + Dart `engineVersion` | Every calculation result, PDF reports |
 | **API** (FastAPI backend) | `backend/` | `GET /health`, OpenAPI docs |
 
-## Current state (2026-12-05, Phase 15B1)
+## Current state (2026-12-05, Phase 15B2)
 
-- App **1.3.0+6** · Engine **1.14.0** · API **0.15.0**
-- Tests: 566 Python (89% engine coverage), 385 Dart (65.8% line
-  coverage) — all passing; `flutter analyze` 0 errors
+- App **1.4.0+7** · Engine **1.15.0** · API **0.16.0**
+- Tests: 793 Python, 557 Dart — all passing;
+  `flutter analyze` 0 errors / 0 warnings (141 info lints)
 - Sign-off gate: 61 rows, 8 signed (Elsewedy 39–46), 10 release-blocking open;
   review-by targets set for all 27 blocking/high rows (2026-12-21 → 2027-01-25)
+
+## App 1.4.0+7 · Engine 1.15.0 · API 0.16.0 — 2026-12-05 (Phase 15B2, 3D library completion)
+
+Full report: `PHASE15B2_REPORT.md`. The parametric 3D library grows
+from 5 to 25 models and gains placement intelligence; no engineering
+calculation values change (Elsewedy default untouched, furniture
+stays layout-only and never blocks light).
+
+- **20 new parametric models**: dining chair, cabinet (2–4 doors),
+  single bed, sofa (2–4 seats), dining table, recessed panel,
+  generator and transformer (kVA size bands), cable tray (tap-tap
+  run placement), kitchen counter (sink + hob), wall cabinet,
+  fridge, stove, washing machine, basin, WC, bathtub, shower,
+  water heater and mirror cabinet — each with AR/EN parameter
+  schemas, 2D footprint + 3D mesh from the same metre parameters,
+  and dynamic BOQ codes (`GEN-<kVA>`, `TR-<kVA>`, `TRAY-<mm>`,
+  `ELEC-HEATER-<W>`, …).
+- **Placement UX**: wall models snap their back face to a nearby
+  wall and auto-rotate into the room; floor models flush-snap a
+  parallel edge; the placement ghost tints green/amber/red from
+  live collision severity; cable trays place as tap-tap runs with
+  a live length readout.
+- **Collision checker** (`model3d_collisions`): overlap,
+  wall clearance, outside-room, door-swing, wall-mount-off,
+  ceiling-exceed and tray-wall-cross findings — advisory warnings
+  in validation, the editor status chip and the inspector (tap a
+  finding to select the other object); they never block saving.
+- **Kitchen/Bathroom room templates** (300 lx / 200 lx, EN 12464)
+  plus socket mounting-height presets (0.30 / 1.10 / 1.20 m).
+- **3D completion**: luminaire ceiling bodies, socket/switch wall
+  plates at mounting height, and furniture silhouettes in
+  false-colour mode with a show/hide toggle.
+- **Exports**: placed-object footprints with labels and BOQ codes
+  in the plan PDF (with a furniture on/off prompt) and SVG.
+- Appliance `load_w` is displayed and manually linkable to a
+  circuit for future load-schedule work — display only, no
+  automatic circuit changes.
+- Reference vectors CG–CT (90 cases) lock Python↔Dart parity for
+  the new geometry and collision numbers.
+
+## App 1.3.1+7 · Engine 1.15.0 · API 0.16.0 — 2026-12-05 (Phase 15C, engineering reliability)
+
+Full report: `PHASE15C_REPORT.md`. Five reliability workstreams;
+no sign-off status changes, no formula changes except the new Zs
+calculations and the documented parity-divergence fixes.
+
+- **Python↔Dart parity hardening.** The shared reference-vector
+  system now asserts identical results AND identical warning/error
+  codes on both sides (155 vector cases; `docs/PARITY.md`,
+  `docs/PARITY_SUMMARY.md`). `CalculationResult` gained
+  `warning_codes`; validation errors carry stable codes end to end
+  (engine → API 422 `code` field → Dart `CalcValidationException`).
+  Ten real divergences found and fixed (cable Ib>630 A behaviour,
+  SC-upsize warning, VD-limit cap, load low-pf scope, load/lumen
+  `ok` gating, IT disconnection code, panel Zs supply-PE term,
+  validation fields/codes, guidance warnings).
+- **Photometry independent reference validation**
+  (`tests/test_photometry_reference.py`): analytic point
+  illuminance (inverse-square/cosine³), isotropic flux 4πI,
+  cosine-source flux πI0, lumen-method hand case, CIE 117 UGR
+  hand computation + structural invariants. No DIALux comparison
+  is claimed (no licence/output available) — stated plainly.
+- **Release gate.** `release_gate()` in
+  `calculation_engine/verification.py` (Dart mirror) drives
+  issuance state from the sign-off rows: while blocking rows 1–10
+  are open, report packs, BOQ CSV/XLSX/text and every PDF carry
+  «نسخة تجريبية — بنود اعتماد مانعة مفتوحة» / "Preliminary —
+  blocking verification items open" and no approved state; the
+  gate opens automatically when blocking rows close. Surfaced in
+  the Verification screen; tests prove closed now and open with a
+  test-only fixture.
+- **Save/reopen round-trip.** End-to-end persistence tests
+  (Python plan JSON + backend store; Dart FloorPlan + SharedPrefs
+  repositories) over a project with loads, circuits, panels,
+  luminaires, placed 3D objects (edited dimensions, rotation,
+  links, cable-tray run) and BOQ links. One data-mutation bug
+  found and fixed: an explicit null room `target_lux` was
+  silently replaced by the space-type default on reopen.
+- **Earth-fault loop completion.** `earth_fault_loop()` (Python +
+  Dart + `POST /panels/earth-fault-loop`): Zs from source +
+  supply + circuit phase/PE impedances, Zs×Ia ≤ 0.95·U0 per
+  IEC 60364-4-41, TN/TT/IT coverage, TT Ra×IΔn ≤ 50 V unified,
+  RCD rescue, exact max-length solution, PE adiabatic check,
+  steps/references/warnings in CalcResult style; new in-app
+  calculator screen. Results remain indicative pending
+  licensed-code sign-off (rows stay open). The panel-design loop
+  impedance now counts the supply PE conductor (see report).
+- **API 0.16.0** (minor bump justified by the new
+  `/panels/earth-fault-loop` endpoint; 422 bodies gained the
+  stable `code` field).
 
 ## App 1.3.0+6 · Engine 1.14.0 · API 0.15.0 — 2026-12-05 (Phase 15B1, parametric 3D library core)
 

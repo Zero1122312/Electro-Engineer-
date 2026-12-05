@@ -61,7 +61,7 @@ from .luminaires import (
     Luminaire,
     resolve_luminaire,
 )
-from .result import CalculationResult
+from .result import CalculationResult, add_warning
 from .units import REFLECTANCE_SETS
 from .validation import (
     ValidationError,
@@ -524,6 +524,7 @@ def lighting_point_grid(
     lpd = total_power / area
 
     warnings: list[str] = []
+    warning_codes: list[str] = []
     steps: list[str] = []
     ok = True
 
@@ -576,7 +577,8 @@ def lighting_point_grid(
     if target is not None:
         if e_avg + _EPS < target:
             ok = False
-            warnings.append(
+            add_warning(
+                warnings, warning_codes, "warn_below_target_lux",
                 f"Average illuminance {e_avg:.1f} lux is below the target "
                 f"{target:g} lux — add luminaires or choose a higher-output "
                 "luminaire."
@@ -588,7 +590,8 @@ def lighting_point_grid(
     if u0_goal is not None:
         if u0 + _EPS < u0_goal:
             ok = False
-            warnings.append(
+            add_warning(
+                warnings, warning_codes, "warn_u0_below_target",
                 f"Uniformity U0 = {u0:.3f} is below the target {u0_goal:g} — "
                 "reduce spacing (more luminaires) or use a wider "
                 "distribution."
@@ -599,31 +602,37 @@ def lighting_point_grid(
             )
     if cols_v and (shr_x > shr_limit or shr_y > shr_limit):
         ok = False
-        warnings.append(
+        add_warning(
+            warnings, warning_codes, "warn_spacing",
             f"Spacing-to-height ratio exceeds the luminaire guidance "
             f"{shr_limit:g} (x: {shr_x:.3f}, y: {shr_y:.3f}) — uniformity "
             "may suffer; add luminaires or reduce spacing."
         )
     if not include_indirect:
-        warnings.append(
+        add_warning(
+            warnings, warning_codes, "warn_direct_only",
             "Direct component only: interreflected light is excluded, so "
             "values are conservative (real illuminance will be higher, "
             "especially near walls)."
         )
     if uf_info["uf_clamped"]:
-        warnings.append(
+        add_warning(
+            warnings, warning_codes, "warn_uf_clamped",
             "Photometric UF exceeded 0.98 and was clamped — check the "
             "reflectance inputs."
         )
     if mf < 0.6 or mf > 0.9:
-        warnings.append(
+        add_warning(
+            warnings, warning_codes, "warn_mf",
             f"Maintenance factor {mf:g} is outside the usual guidance "
             "range 0.6–0.9 — confirm the maintenance regime behind it."
         )
     if lum.verification_status == "typical_photometry":
-        warnings.append(PHOTOMETRY_DISCLAIMER)
+        add_warning(warnings, warning_codes, "warn_photometry_typical",
+                    PHOTOMETRY_DISCLAIMER)
     elif lum.verification_status == "manufacturer_file":
-        warnings.append(MANUFACTURER_FILE_NOTE)
+        add_warning(warnings, warning_codes, "warn_manufacturer_file",
+                    MANUFACTURER_FILE_NOTE)
 
     assumptions = [
         "Point-by-point direct illuminance from rotationally symmetric photometry I(θ); luminaires treated as point sources at the ceiling plane.",
@@ -691,6 +700,7 @@ def lighting_point_grid(
         steps=steps,
         assumptions=assumptions,
         warnings=warnings,
+        warning_codes=warning_codes,
         references=[
             "Point-by-point (inverse-square + cosine) method — CIE/IES lighting calculation practice",
             "EN 12464-1 (lighting of work places) for illuminance and uniformity requirements — verify applicability and current edition",
@@ -890,6 +900,7 @@ def lighting_layout(
     lpd = total_power / area
 
     warnings: list[str] = []
+    warning_codes: list[str] = []
     steps: list[str] = []
     steps.append(
         f"hm = {ceiling:g} − {workplane:g} = {hm:g} m; A = {area:g} m²; "
@@ -927,31 +938,42 @@ def lighting_layout(
     )
 
     if not passed:
+        add_warning(
+            warnings, warning_codes, "warn_layout_not_converged",
+            "The layout search did not reach all targets within the "
+            "luminaire cap — see the specific shortfalls below.")
         if e_avg + _EPS < target:
-            warnings.append(
+            add_warning(
+                warnings, warning_codes, "warn_below_target_lux",
                 f"Layout reaches only {e_avg:.1f} lux average vs target "
                 f"{target:g} lux within the {max_n}-luminaire cap — choose "
                 "a higher-output luminaire."
             )
         if u0 + _EPS < u0_goal:
-            warnings.append(
+            add_warning(
+                warnings, warning_codes, "warn_u0_below_target",
                 f"Uniformity U0 = {u0:.3f} remains below {u0_goal:g} — "
                 "consider a wider distribution, lower mounting height "
                 "ratio, or a higher luminaire count."
             )
         if shr_x > shr_limit or shr_y > shr_limit:
-            warnings.append(
+            add_warning(
+                warnings, warning_codes, "warn_spacing",
                 f"Spacing-to-height ratio exceeds {shr_limit:g} "
                 f"(x: {shr_x:.3f}, y: {shr_y:.3f}) at the luminaire cap."
             )
     if space is not None:
-        warnings.append(SPACE_TYPE_DISCLAIMER)
+        add_warning(warnings, warning_codes, "warn_space_guidance",
+                    SPACE_TYPE_DISCLAIMER)
     if lum.verification_status == "typical_photometry":
-        warnings.append(PHOTOMETRY_DISCLAIMER)
+        add_warning(warnings, warning_codes, "warn_photometry_typical",
+                    PHOTOMETRY_DISCLAIMER)
     elif lum.verification_status == "manufacturer_file":
-        warnings.append(MANUFACTURER_FILE_NOTE)
+        add_warning(warnings, warning_codes, "warn_manufacturer_file",
+                    MANUFACTURER_FILE_NOTE)
     if mf < 0.6 or mf > 0.9:
-        warnings.append(
+        add_warning(
+            warnings, warning_codes, "warn_mf",
             f"Maintenance factor {mf:g} is outside the usual guidance "
             "range 0.6–0.9 — confirm the maintenance regime behind it."
         )
@@ -1023,6 +1045,7 @@ def lighting_layout(
         steps=steps,
         assumptions=assumptions,
         warnings=warnings,
+        warning_codes=warning_codes,
         references=[
             "Lumen method with photometric utilisation factor (split-flux) + point-by-point verification",
             "EN 12464-1 (lighting of work places) for illuminance and uniformity requirements — verify applicability and current edition",
@@ -1144,6 +1167,7 @@ def emergency_lighting_check(
 
     ok = e_min + _EPS >= min_lux_v and ratio <= ratio_limit + _EPS
     warnings: list[str] = []
+    warning_codes: list[str] = []
     steps: list[str] = []
     steps.append(
         f"Route {route_length:g} m × {route_width:g} m; luminaires on the "
@@ -1172,34 +1196,41 @@ def emergency_lighting_check(
     )
 
     if e_min + _EPS < min_lux_v:
-        warnings.append(
+        add_warning(
+            warnings, warning_codes, "warn_emergency_min_lux",
             f"Centre-line minimum {e_min:.2f} lux is below the "
             f"{min_lux_v:g} lux escape-route guidance — reduce spacing "
             f"(max ≈ {max_spacing:.1f} m at this height) or use a "
             "higher-output emergency luminaire."
         )
     if ratio > ratio_limit + _EPS:
-        warnings.append(
+        add_warning(
+            warnings, warning_codes, "warn_emergency_ratio",
             f"Max:min ratio {ratio:.1f}:1 exceeds the {ratio_limit:g}:1 "
             "guidance — closer spacing evens out the route illuminance."
         )
     if spacing > max_spacing > 0:
-        warnings.append(
+        add_warning(
+            warnings, warning_codes, "warn_emergency_spacing",
             f"Spacing {spacing:g} m exceeds the estimated maximum "
             f"{max_spacing:.1f} m for {min_lux_v:g} lux at {hm:g} m."
         )
     if route_width > 2.0:
-        warnings.append(
+        add_warning(
+            warnings, warning_codes, "warn_emergency_wide_route",
             "Route wider than 2 m: EN 1838 also addresses the central "
             "band (half the route width) and anti-panic/open-area "
             "lighting — verify the full route cross-section in detailed "
             "design."
         )
-    warnings.append(EMERGENCY_DISCLAIMER)
+    add_warning(warnings, warning_codes, "warn_emergency_guidance",
+                EMERGENCY_DISCLAIMER)
     if lum.verification_status == "typical_photometry":
-        warnings.append(PHOTOMETRY_DISCLAIMER)
+        add_warning(warnings, warning_codes, "warn_photometry_typical",
+                    PHOTOMETRY_DISCLAIMER)
     elif lum.verification_status == "manufacturer_file":
-        warnings.append(MANUFACTURER_FILE_NOTE)
+        add_warning(warnings, warning_codes, "warn_manufacturer_file",
+                    MANUFACTURER_FILE_NOTE)
 
     assumptions = [
         "Direct component only (interreflection excluded) — conservative for emergency design.",
@@ -1242,6 +1273,7 @@ def emergency_lighting_check(
         steps=steps,
         assumptions=assumptions,
         warnings=warnings,
+        warning_codes=warning_codes,
         references=[
             "EN 1838 (emergency lighting applications) — escape-route illuminance, uniformity and duration guidance; verify current edition",
             "EN 12464-1 for normal-lighting design of the same spaces",

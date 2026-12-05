@@ -24,17 +24,25 @@ CalcResult calculateCableSizing({
 }) {
   if ((powerKw == null) == (currentA == null)) {
     throw const CalcValidationException(
-        "power", "err_required", "Provide exactly one of power or current");
+        "load_power_kw", "err_required", "Provide exactly one of power or current");
   }
   if (phases != 1 && phases != 3) {
     throw const CalcValidationException("phases", "err_range", "Phases must be 1 or 3");
   }
   if (voltageV <= 0) {
     throw const CalcValidationException(
-        "voltage", "err_positive", "Voltage must be > 0");
+        "voltage_v", "err_positive", "Voltage must be > 0");
   }
   if (pf <= 0 || pf > 1) {
     throw const CalcValidationException("pf", "err_pf", "pf must be in (0,1]");
+  }
+  if (material != "Cu" && material != "Al") {
+    throw const CalcValidationException(
+        "material", "err_choice", "Material must be Cu or Al");
+  }
+  if (insulation != "PVC" && insulation != "XLPE") {
+    throw const CalcValidationException(
+        "insulation", "err_choice", "Insulation must be PVC or XLPE");
   }
   if (reference != "iec_typical" && reference != "elsewedy_eg") {
     throw const CalcValidationException(
@@ -48,12 +56,12 @@ CalcResult calculateCableSizing({
   final tMax = tMaxFor(insulation);
   if (ambientC < -10 || ambientC > 60 || ambientC >= tMax) {
     throw const CalcValidationException(
-        "ambient", "err_range", "Ambient must be -10..60 and < Tmax");
+        "ambient_temp_c", "err_range", "Ambient must be -10..60 and < Tmax");
   }
   final kgIec = groupingFactor(groupedCircuits);
   if (kgIec == null) {
     throw const CalcValidationException(
-        "grouped", "err_range", "Grouped circuits must be 1..20");
+        "grouped_circuits", "err_range", "Grouped circuits must be 1..20");
   }
   var kgClamped = false;
   double kg = kgIec;
@@ -64,31 +72,31 @@ CalcResult calculateCableSizing({
   }
   if (lengthM <= 0) {
     throw const CalcValidationException(
-        "length", "err_positive", "Length must be > 0");
+        "length_m", "err_positive", "Length must be > 0");
   }
-  if (vdLimitPercent <= 0 || vdLimitPercent > 15) {
+  if (vdLimitPercent <= 0) {
     throw const CalcValidationException(
-        "limit", "err_range", "Limit must be in (0,15]");
+        "voltage_drop_limit_pct", "err_positive", "Limit must be > 0");
   }
   if (powerKw != null && powerKw <= 0) {
     throw const CalcValidationException(
-        "power", "err_positive", "Power must be > 0");
+        "load_power_kw", "err_positive", "Power must be > 0");
   }
   if (currentA != null && currentA <= 0) {
     throw const CalcValidationException(
-        "current", "err_positive", "Current must be > 0");
+        "design_current_a", "err_positive", "Current must be > 0");
   }
   if ((shortCircuitKa == null) != (faultTimeS == null)) {
     throw const CalcValidationException(
-        "sc", "err_required", "Provide both Isc and fault time, or neither");
+        "short_circuit_ka", "err_required", "Provide both Isc and fault time, or neither");
   }
   if (shortCircuitKa != null && shortCircuitKa <= 0) {
     throw const CalcValidationException(
-        "sc", "err_positive", "Isc must be > 0");
+        "short_circuit_ka", "err_positive", "Isc must be > 0");
   }
   if (faultTimeS != null && faultTimeS <= 0) {
     throw const CalcValidationException(
-        "sc_time", "err_positive", "Fault time must be > 0");
+        "disconnection_time_s", "err_positive", "Fault time must be > 0");
   }
 
   final double ib;
@@ -105,11 +113,6 @@ CalcResult calculateCableSizing({
     ibStep = "Ib = P*1000/(V*pf) = ${ib.toStringAsFixed(2)} A";
   }
 
-  final inBreaker = nextBreaker(ib);
-  if (inBreaker == null) {
-    throw const CalcValidationException(
-        "current", "err_range", "Load current exceeds 630 A breaker range");
-  }
   var ktClamped = false;
   double kt;
   if (useElsewedy) {
@@ -118,6 +121,31 @@ CalcResult calculateCableSizing({
     ktClamped = clamped;
   } else {
     kt = tempFactor(tMax, ambientC);
+  }
+  final inBreaker = nextBreaker(ib);
+  if (inBreaker == null) {
+    // Parity with the Python engine: an ok=false result, not an error.
+    final w = <String>[];
+    if (pf < 0.8) w.add("warn_low_pf");
+    if (ktClamped) w.add("warn_kt_clamped");
+    if (kgClamped) w.add("warn_kg_clamped");
+    w.add("warn_no_size");
+    return CalcResult(
+      calculator: "cable_sizing",
+      inputs: _inputs(powerKw, currentA, phases, voltageV, pf, material,
+          insulation, ambientC, groupedCircuits, lengthM, vdLimitPercent,
+          shortCircuitKa, faultTimeS, reference, installation),
+      values: {"ib_a": ib, "kt": kt, "kg": kg},
+      steps: [
+        ibStep,
+        "In: Ib = ${ib.toStringAsFixed(2)} A exceeds the largest standard breaker (630 A)",
+      ],
+      assumptions: _assumptions(material, insulation, useElsewedy, installation, phases),
+      warningKeys: w,
+      references: _refs(useElsewedy, material, insulation, installation),
+      clauseRefs: clauseRefsFor("cable_sizing"),
+      ok: false,
+    );
   }
   final it = inBreaker / (kt * kg);
 

@@ -18,7 +18,7 @@ import math
 from typing import Any
 
 from .clause_links import clause_refs_for
-from .result import CalculationResult
+from .result import CalculationResult, add_warning
 from .units import (
     ALPHA_PER_C,
     RESISTIVITY_OHM_MM2_PER_M,
@@ -91,11 +91,13 @@ def voltage_drop(
 
     assumptions: list[str] = []
     warnings: list[str] = []
+    warning_codes: list[str] = []
 
     if conductor_temp_c is not None:
         conductor_temp = require_number("conductor_temp_c", conductor_temp_c)
         if insulation_norm is not None and conductor_temp > TMAX_C[insulation_norm]:
-            warnings.append(
+            add_warning(
+                warnings, warning_codes, "warn_conductor_temp",
                 f"Conductor temperature {conductor_temp:g} °C exceeds the "
                 f"{insulation_norm} maximum of {TMAX_C[insulation_norm]:g} °C; "
                 "verify the operating temperature."
@@ -117,7 +119,8 @@ def voltage_drop(
         limit = require_positive("limit_pct", limit_pct)
 
     if power_factor < 0.8:
-        warnings.append(
+        add_warning(
+            warnings, warning_codes, "warn_low_pf",
             f"Power factor {power_factor:g} is below 0.8 — review power-factor "
             "correction; low pf increases current and voltage drop."
         )
@@ -176,7 +179,8 @@ def voltage_drop(
         )
         if not within_limit:
             ok = False
-            warnings.append(
+            add_warning(
+                warnings, warning_codes, "warn_vd_exceeded",
                 f"Voltage drop {drop_pct:.3f} % exceeds the limit of "
                 f"{limit:g} % — increase the cable size or reduce the run length."
             )
@@ -212,6 +216,7 @@ def voltage_drop(
         steps=steps,
         assumptions=assumptions,
         warnings=warnings,
+        warning_codes=warning_codes,
         references=[
             "IEC 60364-5-52, Annex G (voltage drop) — verify against licensed current edition",
             "Egyptian Code for electrical installations — verify current edition and applicable voltage-drop limits",

@@ -106,7 +106,10 @@ void main() {
       expect(light.breakerInA, 16);
       expect(light.cableSizeMm2, 2.5);
       expect(light.vdPct!, closeTo(2.1739643859772024, 0.001));
-      expect(light.faultCurrentEndA!, closeTo(432.2105159717033, 0.1));
+      // Phase 15C: loop impedance now includes the supply PE
+      // conductor (2x supply chain), so If = 0.95*230.94/0.509136
+      // = 430.91 A (was 432.21 with phase-only supply impedance).
+      expect(light.faultCurrentEndA!, closeTo(430.91262421378707, 0.1));
       expect(light.disconnectionOk, isTrue);
       expect(light.icuRequiredKa, 15);
       expect(light.selectivity, "likely_indicative");

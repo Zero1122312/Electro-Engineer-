@@ -29,6 +29,7 @@ from calculation_engine import (
     drawing_transform,
     drawing_validate_plan,
     model3d_catalog,
+    model3d_collisions,
     model3d_geometry,
     plan_to_dxf,
     plan_to_svg,
@@ -45,7 +46,7 @@ def _run(fn, inputs: dict[str, Any]) -> dict[str, Any]:
     except ValidationError as exc:
         raise HTTPException(
             status_code=422,
-            detail={"field": exc.field, "message": exc.message},
+            detail={"field": exc.field, "message": exc.message, "code": exc.code},
         ) from exc
     except TypeError as exc:  # unknown / missing input keys
         raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -118,6 +119,12 @@ def models3d_catalog_endpoint(payload: DrawingRequest) -> dict[str, Any]:
     return _run(model3d_catalog, payload.inputs)
 
 
+@router.post("/models3d/collisions")
+def models3d_collisions_endpoint(payload: DrawingRequest) -> dict[str, Any]:
+    """Placed-object layout collisions: overlap, clearance, swings (15B2)."""
+    return _run(model3d_collisions, payload.inputs)
+
+
 @router.post("/import-dxf")
 def drawing_import_dxf(payload: DrawingRequest) -> dict[str, Any]:
     """Import DXF linework as tracing background + detected rooms."""
@@ -140,7 +147,7 @@ def drawing_export_svg(payload: DrawingRequest) -> PlainTextResponse:
     except ValidationError as exc:
         raise HTTPException(
             status_code=422,
-            detail={"field": exc.field, "message": exc.message}) from exc
+            detail={"field": exc.field, "message": exc.message, "code": exc.code}) from exc
     return PlainTextResponse(
         svg, media_type="image/svg+xml",
         headers={"Content-Disposition": 'attachment; filename="plan.svg"'})
@@ -154,7 +161,7 @@ def drawing_export_dxf(payload: DrawingRequest) -> PlainTextResponse:
     except ValidationError as exc:
         raise HTTPException(
             status_code=422,
-            detail={"field": exc.field, "message": exc.message}) from exc
+            detail={"field": exc.field, "message": exc.message, "code": exc.code}) from exc
     return PlainTextResponse(
         dxf, media_type="application/dxf",
         headers={"Content-Disposition": 'attachment; filename="plan.dxf"'})

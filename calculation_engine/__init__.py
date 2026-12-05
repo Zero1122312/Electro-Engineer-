@@ -80,11 +80,17 @@ from .models3d import (
     PALETTE as MODEL3D_PALETTE,
     build_model,
     model3d_catalog,
+    model3d_collisions,
     model3d_geometry,
     model_geometry,
     resolve_params,
 )
-from .panels import design_panel, fault_level, required_disconnection_time_s
+from .panels import (
+    design_panel,
+    earth_fault_loop,
+    fault_level,
+    required_disconnection_time_s,
+)
 from .power import (
     earthing_resistance,
     generate_sld,
@@ -146,6 +152,7 @@ from .verification import (
     MODULES as VERIFICATION_MODULES,
     VERIFICATION_DISCLAIMER,
     verification_rows,
+    release_gate,
     verification_status,
 )
 from .voltage_drop import voltage_drop
@@ -159,6 +166,7 @@ __all__ = [
     "load_schedule",
     "fault_level",
     "design_panel",
+    "earth_fault_loop",
     "required_disconnection_time_s",
     "size_transformer",
     "size_generator",
@@ -216,6 +224,7 @@ __all__ = [
     "drawing_transform",
     "model3d_geometry",
     "model3d_catalog",
+    "model3d_collisions",
     "model_geometry",
     "build_model",
     "resolve_params",

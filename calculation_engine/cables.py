@@ -36,7 +36,7 @@ from .elsewedy import (
     elsewedy_sc_ok,
     elsewedy_sizes,
 )
-from .result import CalculationResult
+from .result import CalculationResult, add_warning
 from .units import (
     AMPACITY_DISCLAIMER,
     K_FACTORS,
@@ -132,6 +132,7 @@ def size_cable(
         raise ValidationError(
             "load_power_kw",
             "exactly one of load_power_kw and design_current_a must be given",
+            code="err_required",
         )
     phase_count = require_phases("phases", phases)
     conductor_material = normalize_material("material", material)
@@ -147,6 +148,7 @@ def size_cable(
             "ambient_temp_c",
             f"must be below the {insulation_norm} maximum conductor temperature "
             f"of {tmax:g} °C, got {ambient:g}",
+            code="err_range",
         )
 
     grouped = require_int_at_least("grouped_circuits", grouped_circuits, 1)
@@ -154,6 +156,7 @@ def size_cable(
         raise ValidationError(
             "grouped_circuits",
             f"must be at most {MAX_GROUPED_CIRCUITS}, got {grouped}",
+            code="err_range",
         )
 
     reference_norm = str(reference).strip().lower()
@@ -161,12 +164,14 @@ def size_cable(
         raise ValidationError(
             "reference",
             f"must be 'iec_typical' or 'elsewedy_eg', got {reference!r}",
+            code="err_choice",
         )
     installation_norm = str(installation).strip().lower()
     if installation_norm not in ("free_air", "ground", "duct"):
         raise ValidationError(
             "installation",
             f"must be 'free_air', 'ground' or 'duct', got {installation!r}",
+            code="err_choice",
         )
     use_elsewedy = reference_norm == "elsewedy_eg"
 
@@ -174,6 +179,7 @@ def size_cable(
         raise ValidationError(
             "short_circuit_ka",
             "short_circuit_ka and disconnection_time_s must be given together",
+            code="err_required",
         )
     sc_min_size: float | None = None
     k_factor: float | None = None
@@ -215,6 +221,7 @@ def size_cable(
             f"({insulation_norm} maximum), which is conservative.",
         ]
     warnings: list[str] = []
+    warning_codes: list[str] = []
     steps: list[str] = []
 
     # --- design current Ib --------------------------------------------------
@@ -256,7 +263,8 @@ def size_cable(
             power_factor = require_pf("pf", pf)
 
     if power_factor < 0.8:
-        warnings.append(
+        add_warning(
+            warnings, warning_codes, "warn_low_pf",
             f"Power factor {power_factor:g} is below 0.8 — review power-factor "
             "correction; low pf increases current and voltage drop."
         )
@@ -270,7 +278,8 @@ def size_cable(
             f"T = {ambient:g} °C)"
         )
         if kt_clamped:
-            warnings.append(
+            add_warning(
+                warnings, warning_codes, "warn_kt_clamped",
                 f"Temperature {ambient:g} °C is outside the Elsewedy "
                 f"{kt_table} range (15–55 °C); kt clamped to {kt:.4f} — "
                 "verify the installation temperature."
@@ -305,7 +314,8 @@ def size_cable(
                 f"grouped circuits = {grouped})"
             )
             if kg_clamped:
-                warnings.append(
+                add_warning(
+                    warnings, warning_codes, "warn_kg_clamped",
                     f"Grouped circuits ({grouped}) exceed the Elsewedy "
                     f"{kg_table} range; kg clamped to {kg:.2f}."
                 )
@@ -374,6 +384,7 @@ def size_cable(
             steps=steps,
             assumptions=assumptions,
             warnings=warnings,
+            warning_codes=warning_codes,
             references=references,
             clause_refs=clause_refs_for("size_cable"),
             ok=ok,
@@ -401,7 +412,8 @@ def size_cable(
         steps.append(
             f"In: Ib = {ib:.2f} A exceeds the largest standard breaker (630 A)"
         )
-        warnings.append(
+        add_warning(
+            warnings, warning_codes, "warn_no_size",
             f"Design current {ib:.2f} A exceeds the largest standard breaker "
             "rating (630 A) — split the load or use a larger protection scheme; "
             "no cable size selected."
@@ -441,7 +453,8 @@ def size_cable(
             f"{largest:g} mm² has Iz0 = "
             f"{iz0_of(largest):g} A)"
         )
-        warnings.append(
+        add_warning(
+            warnings, warning_codes, "warn_no_size",
             f"Required tabulated ampacity It = {it:.2f} A exceeds the largest "
             f"offered {conductor_material}/{insulation_norm} cable "
             f"({largest:g} mm²) — consider parallel cable runs or a different "
@@ -479,10 +492,16 @@ def size_cable(
         if sc_index is None:
             sc_satisfied = False
             start_index = len(sizes) - 1
-            warnings.append(
+            add_warning(
+                warnings, warning_codes, "warn_sc_upsize",
                 f"Short-circuit thermal check requires S ≥ {sc_min_size:.2f} mm², "
                 f"above the largest offered size ({sizes[-1]:g} mm²) — reduce the "
                 "fault level or disconnection time, or use parallel runs."
+            )
+            add_warning(
+                warnings, warning_codes, "warn_no_size",
+                "No offered cable size satisfies the short-circuit thermal "
+                "check; the largest size is reported for review."
             )
             steps.append(
                 "Short-circuit check cannot be met by any offered size; "
@@ -490,6 +509,12 @@ def size_cable(
             )
         elif sc_index > ampacity_index:
             start_index = sc_index
+            add_warning(
+                warnings, warning_codes, "warn_sc_upsize",
+                f"Short-circuit thermal check (S ≥ {sc_min_size:.2f} mm²) "
+                f"increases the cable size from {ampacity_size:g} mm² to "
+                f"{sizes[sc_index]:g} mm²."
+            )
             steps.append(
                 f"Short-circuit check increases the size to {sizes[sc_index]:g} mm²"
             )
@@ -569,7 +594,8 @@ def size_cable(
         # Disposition approved by Mohamed (2026-12-04): treat as 69 A.
         # This multicore result uses the p.70 multicore table, not the
         # p.63 single-core row; the warning flags the corrected print.
-        warnings.append(
+        add_warning(
+            warnings, warning_codes, "warn_elsewedy_a1",
             "Elsewedy catalog anomaly A1 (p.63): the single-core Cu/PVC "
             "10 mm² free-air 'Flat Touched' rating prints '9' — treated "
             "as 69 A (print error; disposition approved by Mohamed, "
@@ -586,12 +612,14 @@ def size_cable(
         f"{'OK' if coordination_ok else 'NOT satisfied'}"
     )
     if not coordination_ok:
-        warnings.append(
+        add_warning(
+            warnings, warning_codes, "warn_coordination",
             "Protection coordination Ib ≤ In ≤ Iz is not satisfied — review "
             "the breaker rating and cable size."
         )
     if not vd_satisfied:
-        warnings.append(
+        add_warning(
+            warnings, warning_codes, "warn_vd_exceeded",
             f"Voltage drop {drop_pct:.3f} % exceeds the limit of {vd_limit:g} % "
             f"even at the largest offered size ({selected_size:g} mm²) — "
             "shorten the run, split the load, or raise the distribution voltage."

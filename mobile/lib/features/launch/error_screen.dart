@@ -15,8 +15,8 @@ import "../../core/calc/calc_result.dart";
 import "../../core/l10n/app_strings.dart";
 import "../../core/launch/error_log.dart";
 
-/// App version shown in error exports (pubspec 1.3.0+6).
-const String appVersionLabel = "1.3.0+6";
+/// App version shown in error exports (pubspec 1.3.1+7).
+const String appVersionLabel = "1.3.1+7";
 
 class FriendlyErrorWidget extends StatelessWidget {
   final FlutterErrorDetails details;

@@ -8,6 +8,7 @@ import "package:printing/printing.dart";
 import "../../core/calc/calc_result.dart";
 import "../../core/calc/panel_design.dart";
 import "../../core/l10n/app_strings.dart";
+import "../calculators/pdf_gate_footer.dart";
 import "../../core/panels/panel_models.dart";
 import "../calculators/pdf_visuals.dart";
 import "widgets/panel_front_layout.dart";
@@ -49,6 +50,7 @@ Future<void> exportPanelPdf(
   doc.addPage(
     pw.MultiPage(
       pageFormat: PdfPageFormat.a4,
+      footer: (ctx) => pdfGateFooter(font, fontBold, dir, s),
       build: (ctx) => [
         pw.Text(s.t("pdf_title"),
             textDirection: dir,
@@ -57,6 +59,7 @@ Future<void> exportPanelPdf(
         body(
             "${panel.config.name} — ${s.t("panel_schedule_title")} — ${s.t("pdf_date")}: $dateStr",
             ltr: true),
+        pdfGateStatusLine(font, fontBold, dir, s),
         pw.Divider(),
         heading(s.t("inputs")),
         pw.TableHelper.fromTextArray(

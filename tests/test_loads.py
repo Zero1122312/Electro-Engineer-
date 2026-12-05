@@ -44,7 +44,9 @@ def test_reference_case_d():
     result = load_schedule(REFERENCE_ITEMS)
     v = result.values
 
-    assert result.ok is True
+    # Phase 15C parity: ok is gated on the 15 % imbalance limit (Dart
+    # semantics); case D imbalances at 37.66 % so ok is False.
+    assert result.ok is False
     assert v["connected_kw"] == pytest.approx(4.36, rel=1e-3)
     assert v["connected_kva"] == pytest.approx(
         0.36 / 0.95 + 1.0 / 0.9 + ac_kva, rel=1e-3

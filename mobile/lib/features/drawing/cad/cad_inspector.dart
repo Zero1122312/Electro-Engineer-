@@ -27,6 +27,9 @@ class CadInspector extends StatelessWidget {
   final void Function(PlanDevice device, Luminaire luminaire)
       onDeviceLuminaire;
   final void Function(PlacedObject object) onPlacedObjectChanged;
+
+  /// Phase 15B2: tap a collision finding to select the other object.
+  final void Function(String objectId)? onSelectObject;
   final VoidCallback onBulkMove;
   final VoidCallback onBulkRotate;
   final VoidCallback onBulkMirror;
@@ -46,6 +49,7 @@ class CadInspector extends StatelessWidget {
     required this.onLabelChanged,
     required this.onDeviceLuminaire,
     required this.onPlacedObjectChanged,
+    this.onSelectObject,
     required this.onBulkMove,
     required this.onBulkRotate,
     required this.onBulkMirror,
@@ -153,6 +157,13 @@ class CadInspector extends StatelessWidget {
     final isArabic = s.t("app_title").contains("المهندس");
     final resolved = resolveModelParams(obj.modelId, obj.params);
     final geo = placedObjectGeometry(obj);
+    final isRun = def.mount == "run";
+    final boqCode = resolvedBoqCode(obj.modelId, resolved);
+    // Phase 15B2 collision findings for this object (advisory only).
+    final findings = collisionFindingsForPlan(state.plan)
+        .where((f) => f.aId == obj.id || f.bId == obj.id)
+        .toList();
+    final hardCount = findings.where((f) => f.severity == "hard").length;
 
     void setParam(String key, double value) {
       final next = {...obj.params, key: value};
@@ -225,6 +236,10 @@ class CadInspector extends StatelessWidget {
           } else if (p.key == "hp") {
             next.remove("width_m");
             next.remove("load_w");
+          } else if (p.key == "kva") {
+            next.remove("width_m");
+            next.remove("depth_m");
+            next.remove("height_m");
           }
           final def0 = def.paramByKey(p.key);
           if (def0 != null && (v - def0.defaultValue).abs() <= 1e-9) {
@@ -258,34 +273,112 @@ class CadInspector extends StatelessWidget {
       children: [
         _header(
             context, "${obj.id} · ${isArabic ? def.nameAr : def.nameEn}"),
+        Row(
+          key: const Key("cad_insp_collision_badge"),
+          children: [
+            Icon(
+              findings.isEmpty
+                  ? Icons.check_circle
+                  : hardCount > 0
+                      ? Icons.error
+                      : Icons.warning_amber,
+              size: 16,
+              color: findings.isEmpty
+                  ? Colors.green
+                  : hardCount > 0
+                      ? Colors.red
+                      : Colors.amber.shade800,
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                findings.isEmpty
+                    ? s.t("cad_collision_none")
+                    : "${s.t("cad_collision_title")}: ${findings.length} · ${s.t("cad_collision_hard")}: $hardCount",
+                style: theme.textTheme.bodySmall,
+              ),
+            ),
+          ],
+        ),
+        for (var i = 0; i < findings.length; i++)
+          ListTile(
+            key: Key("cad_insp_collision_$i"),
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(
+              findings[i].severity == "hard"
+                  ? Icons.error_outline
+                  : Icons.warning_amber_outlined,
+              size: 18,
+              color: findings[i].severity == "hard"
+                  ? Colors.red
+                  : Colors.amber.shade800,
+            ),
+            title: Text(s.t("cad_collision_${findings[i].kind}")),
+            subtitle: Text([
+              if (findings[i].overlapM2 != null)
+                "${findings[i].overlapM2!.toStringAsFixed(3)} m²",
+              if (findings[i].clearanceM != null)
+                "${findings[i].clearanceM!.toStringAsFixed(3)} m",
+              if ((findings[i].aId == obj.id
+                      ? findings[i].bId
+                      : findings[i].aId) !=
+                  null)
+                (findings[i].aId == obj.id
+                    ? findings[i].bId!
+                    : findings[i].aId),
+            ].join(" · ")),
+            trailing: Text(findings[i].severity == "hard"
+                ? s.t("cad_collision_hard")
+                : s.t("cad_collision_warning")),
+            onTap: () {
+              final other = findings[i].aId == obj.id
+                  ? findings[i].bId
+                  : findings[i].aId;
+              if (other != null &&
+                  state.plan.placedObjects.any((o) => o.id == other)) {
+                onSelectObject?.call(other);
+              }
+            },
+          ),
+        const SizedBox(height: 4),
         _text(context, "cad_insp_model_label", s.t("cad_prop_name"),
             obj.label ?? "", (v) {
           onPlacedObjectChanged(
               obj.copyWith(label: v.trim().isEmpty ? null : v.trim()));
         }),
-        _num(context, "cad_insp_x", s.t("cad_prop_x"), obj.x,
-            (v) => onPlacedObjectChanged(obj.copyWith(x: v))),
-        _num(context, "cad_insp_y", s.t("cad_prop_y"), obj.y,
-            (v) => onPlacedObjectChanged(obj.copyWith(y: v))),
-        _num(context, "cad_insp_rotation", s.t("cad_prop_rotation"),
-            obj.rotationDeg,
-            (v) => onPlacedObjectChanged(
-                obj.copyWith(rotationDeg: v % 360.0))),
-        Wrap(
-          spacing: 6,
-          children: [
-            for (final angle in [0.0, 90.0, 180.0, 270.0])
-              ChoiceChip(
-                key: Key("cad_insp_rot_${angle.toInt()}"),
-                label: Text("${angle.toInt()}°"),
-                selected: obj.rotationDeg == angle,
-                onSelected: (_) => onPlacedObjectChanged(
-                    obj.copyWith(rotationDeg: angle)),
-              ),
-          ],
-        ),
+        if (isRun) ...[
+          _readonly(context, s.t("cad_model_length"),
+              "${(geo.lengthM ?? 0).toStringAsFixed(2)} m"),
+          _readonly(context, s.t("cad_prop_x"),
+              placedObjectCenter(obj).$1.toStringAsFixed(2)),
+          _readonly(context, s.t("cad_prop_y"),
+              placedObjectCenter(obj).$2.toStringAsFixed(2)),
+        ] else ...[
+          _num(context, "cad_insp_x", s.t("cad_prop_x"), obj.x,
+              (v) => onPlacedObjectChanged(obj.copyWith(x: v))),
+          _num(context, "cad_insp_y", s.t("cad_prop_y"), obj.y,
+              (v) => onPlacedObjectChanged(obj.copyWith(y: v))),
+          _num(context, "cad_insp_rotation", s.t("cad_prop_rotation"),
+              obj.rotationDeg,
+              (v) => onPlacedObjectChanged(
+                  obj.copyWith(rotationDeg: v % 360.0))),
+          Wrap(
+            spacing: 6,
+            children: [
+              for (final angle in [0.0, 90.0, 180.0, 270.0])
+                ChoiceChip(
+                  key: Key("cad_insp_rot_${angle.toInt()}"),
+                  label: Text("${angle.toInt()}°"),
+                  selected: obj.rotationDeg == angle,
+                  onSelected: (_) => onPlacedObjectChanged(
+                      obj.copyWith(rotationDeg: angle)),
+                ),
+            ],
+          ),
+        ],
         const SizedBox(height: 8),
-        if (def.mount == "wall")
+        if (def.mount == "wall" || isRun)
           _num(context, "cad_insp_mount", s.t("cad_prop_mount_height"),
               obj.mountHeightM, (v) {
             if (v >= 0) {
@@ -334,7 +427,7 @@ class CadInspector extends StatelessWidget {
               onPlacedObjectChanged(obj.copyWith(materialOverrides: next));
             },
           ),
-        if (def.id == "panel_surface")
+        if (def.id == "panel_surface" || def.id == "panel_recessed")
           DropdownButtonFormField<String?>(
             key: const Key("cad_insp_model_panel_link"),
             initialValue: obj.panelId,
@@ -349,7 +442,7 @@ class CadInspector extends StatelessWidget {
             onChanged: (v) =>
                 onPlacedObjectChanged(obj.copyWith(panelId: v)),
           ),
-        if (def.id == "ac_indoor")
+        if (resolved.containsKey("load_w"))
           DropdownButtonFormField<String?>(
             key: const Key("cad_insp_model_circuit_link"),
             initialValue: obj.circuitId,
@@ -364,6 +457,14 @@ class CadInspector extends StatelessWidget {
             onChanged: (v) =>
                 onPlacedObjectChanged(obj.copyWith(circuitId: v)),
           ),
+        if (resolved.containsKey("load_w")) ...[
+          _readonly(context, s.t("cad_model_load_display"),
+              "${resolved["load_w"]!.round()} W"),
+          Text(s.t("cad_model_load_note"),
+              style: theme.textTheme.bodySmall),
+        ],
+        if (boqCode != null)
+          _readonly(context, s.t("cad_model_boq"), boqCode),
         _readonly(context, s.t("cad_model_footprint"),
             "${geo.footprintAreaM2.toStringAsFixed(2)} m²"),
         _readonly(context, s.t("cad_model_bbox"),
@@ -426,6 +527,24 @@ class CadInspector extends StatelessWidget {
             d.mountingHeightM ?? 0,
             (v) => onDeviceChanged(
                 patched({"mounting_height_m": v <= 0 ? null : v}), xf)),
+        // Phase 15B2 (plan §3.4): socket mounting-height presets
+        // (general 0.30 / kitchen 1.10 / bathroom 1.20 m).
+        if (d.kind == "socket") ...[
+          const SizedBox(height: 4),
+          Wrap(
+            spacing: 6,
+            children: [
+              for (final (key, h) in socketMountPresets)
+                ChoiceChip(
+                  key: Key("cad_insp_mount_$key"),
+                  label: Text(s.t(key)),
+                  selected: (d.mountingHeightM ?? socketMountGeneralM) == h,
+                  onSelected: (_) => onDeviceChanged(
+                      patched({"mounting_height_m": h}), xf),
+                ),
+            ],
+          ),
+        ],
         _num(context, "cad_insp_load", s.t("cad_prop_load"), d.loadW ?? 0,
             (v) => onDeviceChanged(patched({"load_w": v <= 0 ? null : v}), xf)),
         if (d.kind == "luminaire") ...[

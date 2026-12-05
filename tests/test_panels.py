@@ -128,11 +128,17 @@ def test_panel_circuit_checks():
     by_name = {c["name"]: c for c in r.values["circuits"]}
     light = by_name["Lighting"]
     # In=16 (B), It=16 -> 2.5 mm2 (Iz0=21); VD hand-check 2.174%;
-    # Zs loop -> If = 432.2 A >= Ia = 5*16 = 80 A (instantaneous).
+    # Zs loop -> If = 430.9 A >= Ia = 5*16 = 80 A (instantaneous).
+    # Hand check (Phase 15C supply-PE convention): source Z=0.016 ohm
+    # (500 kVA, uk 5%), X/R=5 -> R=0.003138, X=0.015689; chain 20 m
+    # 240 mm2 per conductor R=0.001458, X=0.0016, loop counts phase+PE
+    # (x2) -> R0=0.006055, X0=0.018889; circuit 30 m 2.5/2.5 mm2 hot
+    # rho=0.020939 -> Rloop=0.50253, Xloop=0.0048; Zs=0.509136 ohm;
+    # If=0.95*230.94/0.509136=430.91 A.
     assert light["breaker_in_a"] == 16
     assert light["cable_size_mm2"] == 2.5
     assert light["vd_pct"] == pytest.approx(2.1739643859772024, rel=1e-6)
-    assert light["fault_current_end_a"] == pytest.approx(432.2105159717033, rel=1e-6)
+    assert light["fault_current_end_a"] == pytest.approx(430.91262421378707, rel=1e-6)
     assert light["disconnection_ok"] and light["disconnection_mode"] == "instantaneous"
     assert light["icu_required_ka"] == 15  # Ik = 13.55 kA -> next series 15
     assert light["coordination_ok"] and light["ok"]

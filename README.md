@@ -13,7 +13,7 @@ electro-engineer/
 ├── calculation_engine/    Python engine (zero runtime deps) + reference_vectors.json
 ├── knowledge_core/        Codes Library seed dataset + search (Phase 2)
 ├── backend/               FastAPI backend: standards, projects, calculations, lighting, panels, power, fire/ELV (Phases 2-6)
-├── tests/                 pytest suite (566 tests, 89% engine coverage)
+├── tests/                 pytest suite (793 tests)
 ├── mobile/                Flutter app (Riverpod, ar/en, dark/light, calculators, PDF export)
 ├── .github/workflows/     CI: Python tests + Flutter analyze/test/APK build
 └── PHASE1_REPORT.md       Phase reports: PHASE1-6_REPORT.md (+ PHASE2-6_NOTES.md)
@@ -30,14 +30,13 @@ electro-engineer/
 - PDF export of any calculation result (Arabic font bundled: Noto Sans Arabic, OFL).
 - Projects and AI tabs are honest placeholders in Phase 1 (data model in Phase 2; AI Engineer in Phase 6).
 
-## Current versions and test state (2026-12-05, Phase 15B1)
+## Current versions and test state (2026-12-05, Phase 15B2)
 
-- App **1.3.0+6** · Engine **1.14.0** · API **0.15.0** — the single
+- App **1.4.0+7** · Engine **1.15.0** · API **0.16.0** — the single
   version ledger is `CHANGELOG.md`.
-- Python: **566 passed** (pytest, incl. backend API tests;
-  engine + knowledge-core line coverage 89%).
-- Dart: **385 passed**, `flutter analyze` 0 errors
-  (line coverage 65.8%).
+- Python: **793 passed** (pytest, incl. backend API tests).
+- Dart: **557 passed**, `flutter analyze` 0 errors / 0 warnings
+  (141 pre-existing info lints).
 - Sign-off gate: 61 rows, 8 signed (Elsewedy 39–46), 10
   release-blocking open; review-by targets in
   `docs/SIGNOFF_DASHBOARD.md`.
@@ -51,7 +50,7 @@ electro-engineer/
 cd electro-engineer
 python3 -m venv .venv && .venv/bin/pip install pytest pytest-cov fastapi httpx pydantic
 .venv/bin/python tools/check_seed_parity.py
-.venv/bin/python -m pytest tests -q     # 566 passed
+.venv/bin/python -m pytest tests -q     # 793 passed
 ```
 
 The Flutter app ships a generated copy of the Codes Library seed

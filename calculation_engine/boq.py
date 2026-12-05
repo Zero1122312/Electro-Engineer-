@@ -50,7 +50,8 @@ from typing import Any
 from xml.sax.saxutils import escape as _xml_escape
 
 from .clause_links import clause_refs_for
-from .result import CalculationResult
+from .result import CalculationResult, add_warning
+from .verification import release_gate
 from .validation import (
     ValidationError,
     require_non_empty_str,
@@ -827,8 +828,10 @@ def report_pack(*, project_name: str,
         page += est_pages
 
     passed = sum(1 for c in calcs if c["ok"])
+    gate = release_gate()
     summary_lines = [
         f"Project: {name}",
+        f"Issuance status: {gate['status_en']} / {gate['status_ar']}",
         f"Calculations included: {len(calcs)} ({passed} passed, {len(calcs) - passed} with failed checks)",
     ]
     if boq:
@@ -836,6 +839,20 @@ def report_pack(*, project_name: str,
             f"BOQ grand total: {boq.get('grand_total_egp')} EGP "
             f"(subtotal {boq.get('subtotal_egp')} EGP)")
     summary_lines.append(RATES_DISCLAIMER)
+
+    pack_warnings: list[str] = []
+    pack_warning_codes: list[str] = []
+    if not gate["gate_open"]:
+        add_warning(
+            pack_warnings, pack_warning_codes, "warn_release_gate_closed",
+            f"{gate['status_en']} ({gate['blocking_open']} blocking "
+            "sign-off row(s) open) — this pack is preliminary and must "
+            "not be issued as approved.")
+    if passed != len(calcs):
+        add_warning(
+            pack_warnings, pack_warning_codes, "warn_failed_checks",
+            f"{len(calcs) - passed} included calculation(s) have failed "
+            "checks — resolve before issuing the pack for construction.")
 
     return CalculationResult(
         calculator="report_pack",
@@ -851,6 +868,8 @@ def report_pack(*, project_name: str,
             "calculations_failed": len(calcs) - passed,
             "boq_grand_total_egp": (boq or {}).get("grand_total_egp"),
             "summary_lines": summary_lines,
+            "release_gate": gate,
+            "issuance_state": gate["issuance_state"],
         },
         steps=[
             f"Report pack for '{name}': {len(toc)} section(s), "
@@ -861,9 +880,8 @@ def report_pack(*, project_name: str,
             "re-run calculations after any design change before issuing.",
             RATES_DISCLAIMER,
         ],
-        warnings=[] if passed == len(calcs) else [
-            f"{len(calcs) - passed} included calculation(s) have failed "
-            "checks — resolve before issuing the pack for construction."],
+        warnings=pack_warnings,
+        warning_codes=pack_warning_codes,
         references=["Electro Engineer Phases 1–7 calculation records"],
         clause_refs=clause_refs_for("report_pack"),
         ok=True,
@@ -876,8 +894,11 @@ def report_pack(*, project_name: str,
 
 def boq_to_csv(boq_values: dict[str, Any]) -> str:
     """Render priced BOQ values as CSV text."""
+    gate = release_gate()
     buf = io.StringIO()
     w = csv.writer(buf)
+    w.writerow(["issuance_status", gate["status_en"], gate["status_ar"],
+                f"blocking_open={gate['blocking_open']}"])
     w.writerow(["item_no", "code", "description_en", "description_ar",
                 "section", "unit", "qty", "rate_egp", "total_egp", "source"])
     for it in boq_values.get("items") or []:
@@ -908,7 +929,12 @@ def boq_to_xlsx_bytes(boq_values: dict[str, Any]) -> bytes:
     """Minimal dependency-free XLSX writer for the priced BOQ."""
     headers = ["Item", "Code", "Description (EN)", "Description (AR)",
                "Section", "Unit", "Qty", "Rate (EGP)", "Total (EGP)", "Source"]
-    rows: list[list[Any]] = [headers]
+    gate = release_gate()
+    rows: list[list[Any]] = [
+        ["Issuance status", gate["status_en"], gate["status_ar"],
+         f"blocking_open={gate['blocking_open']}"],
+        headers,
+    ]
     for it in boq_values.get("items") or []:
         rows.append([it.get("item_no"), it.get("code"), it.get("description_en"),
                      it.get("description_ar"), it.get("section"), it.get("unit"),
@@ -981,10 +1007,12 @@ def boq_to_xlsx_bytes(boq_values: dict[str, Any]) -> bytes:
 
 def report_pack_text(pack_values: dict[str, Any]) -> str:
     """Plain-text rendering of the report-pack manifest."""
+    gate = pack_values.get("release_gate") or release_gate()
     lines = [
         "=" * 60,
         f"ELECTRO ENGINEER — PROJECT REPORT PACK",
         f"Project: {pack_values.get('project_name')}",
+        f"Issuance status: {gate['status_en']} / {gate['status_ar']}",
     ]
     if pack_values.get("client"):
         lines.append(f"Client: {pack_values['client']}")

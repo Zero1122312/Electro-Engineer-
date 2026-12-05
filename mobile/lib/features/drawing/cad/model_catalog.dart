@@ -32,7 +32,12 @@ class _FootprintPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final params = resolveModelParams(def.id, const {});
-    final geo = modelGeometry(def.id, params, 0, 0, 0, 0);
+    // Run models (cable tray) are placed by points; preview them on
+    // a sample L-shaped run instead of throwing.
+    final geo = modelGeometry(def.id, params, 0, 0, 0, 0,
+        points: def.mount == "run"
+            ? const [(-1.0, -0.5), (1.0, -0.5), (1.0, 0.5)]
+            : null);
     final w = geo.bboxWM <= 0 ? 1.0 : geo.bboxWM;
     final d = geo.bboxDM <= 0 ? 1.0 : geo.bboxDM;
     final scale =
@@ -79,10 +84,16 @@ class _FootprintPainter extends CustomPainter {
 }
 
 /// Catalog bottom sheet for the parametric 3D library.
+///
+/// Phase 15B2 (plan §3.4): the «نقاط كهربية» category lists linked
+/// entries (luminaire / socket / switch) that create regular plan
+/// devices through [onPickPoint] instead of placed objects, so
+/// calculations keep a single source of truth.
 Future<void> showModelCatalogSheet(
   BuildContext context, {
   required AppStrings strings,
   required void Function(Model3DDef def) onPick,
+  void Function(String kind)? onPickPoint,
 }) {
   final s = strings;
   final isArabic = s.t("app_title").contains("المهندس");
@@ -142,6 +153,9 @@ Future<void> showModelCatalogSheet(
                           ("all", "cad_model_cat_all"),
                           ("furniture", "cad_model_cat_furniture"),
                           ("equipment", "cad_model_cat_equipment"),
+                          ("kitchen", "cad_model_cat_kitchen"),
+                          ("bathroom", "cad_model_cat_bathroom"),
+                          ("points", "cad_model_cat_points"),
                         ])
                           ChoiceChip(
                             key: Key("cad_model_chip_$id"),
@@ -154,7 +168,37 @@ Future<void> showModelCatalogSheet(
                     ),
                   ),
                   const SizedBox(height: 8),
-                  Expanded(
+                  if (category == "points")
+                    Expanded(
+                      child: ListView(
+                        key: const Key("cad_point_list"),
+                        padding: const EdgeInsets.all(12),
+                        children: [
+                          for (final (kind, nameKey, hintKey, icon) in [
+                            ("luminaire", "cad_point_luminaire",
+                                "cad_point_luminaire_hint", Icons.lightbulb),
+                            ("socket", "cad_point_socket",
+                                "cad_point_socket_hint", Icons.power),
+                            ("switch", "cad_point_switch",
+                                "cad_point_switch_hint", Icons.toggle_on),
+                          ])
+                            Card(
+                              key: Key("cad_point_$kind"),
+                              child: ListTile(
+                                leading: Icon(icon),
+                                title: Text(s.t(nameKey)),
+                                subtitle: Text(s.t(hintKey)),
+                                onTap: () {
+                                  Navigator.pop(ctx);
+                                  onPickPoint?.call(kind);
+                                },
+                              ),
+                            ),
+                        ],
+                      ),
+                    )
+                  else
+                    Expanded(
                     child: GridView.builder(
                       key: const Key("cad_model_grid"),
                       padding: const EdgeInsets.all(12),
@@ -169,7 +213,12 @@ Future<void> showModelCatalogSheet(
                       itemBuilder: (_, i) {
                         final def = filtered[i];
                         final params = resolveModelParams(def.id, const {});
-                        final geo = modelGeometry(def.id, params, 0, 0, 0, 0);
+                        // Run models preview on a sample run (see
+                        // _FootprintPainter).
+                        final geo = modelGeometry(def.id, params, 0, 0, 0, 0,
+                            points: def.mount == "run"
+                                ? const [(-1.0, -0.5), (1.0, -0.5), (1.0, 0.5)]
+                                : null);
                         return Card(
                           key: Key("cad_model_${def.id}"),
                           clipBehavior: Clip.antiAlias,
@@ -222,9 +271,13 @@ Future<void> showModelCatalogSheet(
                                     textDirection: TextDirection.ltr,
                                   ),
                                   Text(
-                                    s.t(def.category == "furniture"
-                                        ? "cad_model_cat_furniture"
-                                        : "cad_model_cat_equipment"),
+                                    s.t(switch (def.category) {
+                                      "kitchen" => "cad_model_cat_kitchen",
+                                      "bathroom" => "cad_model_cat_bathroom",
+                                      "equipment" =>
+                                        "cad_model_cat_equipment",
+                                      _ => "cad_model_cat_furniture",
+                                    }),
                                     style: theme.textTheme.bodySmall,
                                   ),
                                   const SizedBox(height: 6),
