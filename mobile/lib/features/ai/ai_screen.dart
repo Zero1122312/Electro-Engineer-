@@ -327,7 +327,15 @@ class _AiScreenState extends ConsumerState<AiScreen> {
     final projects = ref.watch(projectsProvider);
     return Scaffold(
       appBar: AppBar(
-        title: Text(s.t("ai_title")),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(s.t("ai_title")),
+            Text(s.t("ai_mode_subtitle"),
+                style: Theme.of(context).textTheme.bodySmall),
+          ],
+        ),
         actions: [
           IconButton(
             icon: Icon(_showForm ? Icons.chat_bubble_outline : Icons.edit_note),

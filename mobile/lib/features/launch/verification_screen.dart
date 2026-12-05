@@ -91,7 +91,8 @@ class VerificationScreen extends ConsumerWidget {
                       "${s.t("ver_row")} ${row.row} — ${isAr ? row.titleAr : row.titleEn}"),
                   subtitle: Text(row.signed
                       ? "${s.t("ver_signed")} • ${s.t("ver_signed_on")} ${row.signedDate}"
-                      : "${s.t("ver_open")} • ${priorityLabel(row.priority)}"),
+                      : "${s.t("ver_open")} • ${priorityLabel(row.priority)}"
+                          "${row.reviewBy.isNotEmpty ? " • ${s.t("ver_review_by")} ${row.reviewBy}" : ""}"),
                   children: [
                     ListTile(
                       title: Text(s.t("ver_check")),
@@ -107,6 +108,12 @@ class VerificationScreen extends ConsumerWidget {
                       subtitle: Text("TABLE_VERIFICATION §${row.section}",
                           textDirection: TextDirection.ltr),
                     ),
+                    if (row.reviewBy.isNotEmpty)
+                      ListTile(
+                        title: Text(s.t("ver_review_by")),
+                        subtitle: Text(row.reviewBy,
+                            textDirection: TextDirection.ltr),
+                      ),
                   ],
                 ),
               ),

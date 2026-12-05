@@ -47,14 +47,15 @@ class AppStrings {
         "إدارة المشاريع تبدأ في المرحلة ٢ بنموذج البيانات، وتكتمل كمجموعة كاملة في المرحلة ٧. ستتمكن من حفظ المشاريع والحسابات والتقارير في مكان واحد.",
     "projects_create": "إنشاء مشروع",
     "ai_title": "المهندس الذكي",
+    "ai_mode_subtitle": "محرك قواعد حتمي — بيشتغل أوفلاين",
     "ai_body":
-        "مساعد تصميم بيشتغل بمحرك الحسابات نفسه: كل رقم بيطلع من حاسبة وله مرجع كود. الذكاء الاصطناعي يساعد ويشرح، لكنه لا يعتمد التصاميم أبداً — الاعتماد دائماً للمهندس المسؤول.",
+        "مساعد تصميم بيشتغل بمحرك قواعد حتمي فوق محرك الحسابات نفسه: كل رقم بيطلع من حاسبة وله مرجع كود. المساعد بيجهّز ويشرح، لكنه لا يعتمد التصاميم أبداً — الاعتماد دائماً للمهندس المسؤول.",
     "ai_hint": "اكتب طلبك… مثال: صمم مكتب 6×4 فيه 2 تكييف و6 برايز",
     "ai_send": "ابعت",
     "ai_chat_mode": "محادثة",
     "ai_brief_form": "نموذج التصميم",
     "ai_offline_note":
-        "بيشتغل أوفلاين بمحرك القواعد — كل رقم جاي من حاسبة وله مرجع كود. صياغة LLM اختيارية من السيرفر ومحروسة بفحص الأرقام.",
+        "الوضع الافتراضي: محرك قواعد حتمي بيشتغل أوفلاين (مش نموذج لغوي) — كل رقم جاي من حاسبة وله مرجع كود، ونفس المدخلات بتدي نفس النتيجة دايماً. صياغة LLM اختيارية من السيرفر ومحروسة بفحص الأرقام.",
     "ai_welcome":
         "أهلاً! أنا المهندس الذكي. اطلب تصميم («صمم مكتب 6×4 فيه 2 تكييف 1.5 حصان و6 برايز وسخان 2000 واط»)، أو اسأل عن الأكواد («الكود بيقول إيه عن حماية التسرب؟»)، أو اختار مشروع واسأل عنه («القاطع الرئيسي كام؟»).",
     "ai_thinking": "بيحسب…",
@@ -1595,6 +1596,12 @@ class AppStrings {
     "ver_gate_note":
         "طول ما صفوف 1–10 مفتوحة، النتائج المرتبطة بيها تعتبر أولية/تعليمية. مرجع السويدي (صفوف 39–46) معتمد من محمد بتاريخ 2026-12-04 — وده اعتماد بيانات مصنع، مش مطابقة للكود المصري.",
     "ver_signed_on": "اعتمد بتاريخ",
+    "ver_review_by": "المراجعة المستهدفة",
+    "badge_approved": "المصدر معتمد",
+    "badge_partial": "مصدر معتمد جزئيًا",
+    "badge_pending": "قيد مراجعة المهندس — نتائج أولية",
+    "badge_rows_signed": "بنود موقعة",
+    "badge_blocking_open": "بنود حاجبة مفتوحة",
     "val_total_rows": "إجمالي صفوف الاعتماد",
     "val_signed_rows": "صفوف معتمدة",
     "val_open_rows": "صفوف مفتوحة",
@@ -1846,15 +1853,16 @@ class AppStrings {
         "Projects start in Phase 2 with the data model and complete as a full suite in Phase 7. You will keep projects, calculations and reports in one place.",
     "projects_create": "Create project",
     "ai_title": "AI Engineer",
+    "ai_mode_subtitle": "Deterministic rule-based engine — works offline",
     "ai_body":
-        "A design assistant running on the calculation engine itself: every number comes from a calculator with clause references. The AI assists and explains, but never approves designs — approval always stays with the responsible engineer.",
+        "A design assistant running a deterministic rule-based engine on top of the calculation engine itself: every number comes from a calculator with clause references. It prepares and explains, but never approves designs — approval always stays with the responsible engineer.",
     "ai_hint":
         "Type your request… e.g. Design an office 6x4 with 2 AC units and 6 sockets",
     "ai_send": "Send",
     "ai_chat_mode": "Chat",
     "ai_brief_form": "Design brief form",
     "ai_offline_note":
-        "Works offline with the rule-based engine — every number comes from a calculator with clause refs. Optional backend LLM phrasing is number-guarded.",
+        "Default mode: a deterministic rule-based engine that works offline (not a language model) — every number comes from a calculator with clause refs, and the same inputs always give the same result. Optional backend LLM phrasing is number-guarded.",
     "ai_welcome":
         "Hello! I am the AI Engineer. Ask for a design (\"Design an office 6x4 with 2 AC units 1.5 hp, 6 sockets and a 2000 W heater\"), ask about the codes (\"What does the code say about RCD protection?\"), or pick a project and ask about it (\"What is the incomer size?\").",
     "ai_thinking": "Calculating…",
@@ -3407,6 +3415,12 @@ class AppStrings {
     "ver_gate_note":
         "While rows 1-10 stay open, linked results remain preliminary/educational. The Elsewedy reference (rows 39-46) was signed by Mohamed on 2026-12-04 — manufacturer-data approval, not Egyptian Code compliance.",
     "ver_signed_on": "Signed on",
+    "ver_review_by": "Review by",
+    "badge_approved": "Source approved",
+    "badge_partial": "Partially approved source",
+    "badge_pending": "Pending engineer review — preliminary",
+    "badge_rows_signed": "rows signed",
+    "badge_blocking_open": "blocking rows open",
     "val_total_rows": "Sign-off rows",
     "val_signed_rows": "Signed rows",
     "val_open_rows": "Open rows",

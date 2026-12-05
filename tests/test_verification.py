@@ -9,8 +9,8 @@ from calculation_engine.verification import (
 
 
 def test_engine_version_bumped():
-    assert ENGINE_VERSION == "1.13.0"
-    assert verification_status().engine_version == "1.13.0"
+    assert ENGINE_VERSION == "1.13.1"
+    assert verification_status().engine_version == "1.13.1"
 
 
 def test_rows_cover_1_to_61_exactly_once():
@@ -80,3 +80,18 @@ def test_every_row_has_bilingual_titles_and_check():
     for r in verification_rows():
         assert r["title_en"] and r["title_ar"]
         assert r["check_en"] and r["where"] and r["section"]
+
+
+def test_review_by_dates_cover_blocking_and_high_rows():
+    """Phase 15A: every blocking/high open row carries a target date."""
+    rows = verification_rows()
+    for r in rows:
+        if r["status"] == "open" and r["priority"] in ("blocking", "high"):
+            assert r["review_by"], f"row {r['row']} missing review_by"
+            assert "2026-12-01" <= r["review_by"] <= "2027-01-31"
+        if r["status"] == "signed":
+            assert r["review_by"] == ""
+    by_row = {r["row"]: r["review_by"] for r in rows}
+    assert by_row[11] == "2026-12-21"  # Egyptian Code edition first
+    assert by_row[1] == "2026-12-28"   # first IEC cable session
+    assert by_row[53] == "2026-12-28"  # BOQ market quotes

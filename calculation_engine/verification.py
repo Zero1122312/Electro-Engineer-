@@ -43,6 +43,29 @@ MODULES = {
 
 _SIGNED_DATE = "2026-12-04"
 
+# Review-by target dates (Phase 15A, set 2026-12-05): when Mohamed
+# plans to have checked each blocking/high row against its licensed
+# source, following the dashboard burn-down order (IEC cable tables
+# first, then the Egyptian Code position, safety criteria, BOQ
+# rates, edition metadata). Dates are planning targets only — they
+# never change a row's status. Normal-priority rows get dates when
+# their module's burn-down session is scheduled.
+_REVIEW_BY = {
+    1: "2026-12-28", 2: "2026-12-28",
+    3: "2027-01-04", 4: "2027-01-04", 5: "2027-01-04",
+    6: "2027-01-11", 7: "2027-01-11",
+    8: "2027-01-18", 9: "2027-01-18", 10: "2027-01-18",
+    11: "2026-12-21",
+    12: "2027-01-18", 17: "2027-01-18", 31: "2027-01-18",
+    38: "2027-01-18", 52: "2027-01-18",
+    16: "2027-01-11", 32: "2027-01-11",
+    18: "2027-01-04", 24: "2027-01-04",
+    47: "2027-01-11", 48: "2027-01-11", 49: "2027-01-11",
+    34: "2027-01-18", 35: "2027-01-18",
+    53: "2026-12-28",
+    57: "2027-01-25",
+}
+
 # (row, module, priority, section, title_en, title_ar, check_en, where)
 _ROWS = [
     (1, "cables", "blocking", "2.1", "Iz0 Cu/PVC method C",
@@ -311,6 +334,7 @@ def verification_rows(module: str | None = None,
             "where": where,
             "status": "signed" if signed else "open",
             "signed_date": _SIGNED_DATE if signed else "",
+            "review_by": "" if signed else _REVIEW_BY.get(row, ""),
         }
         if module is not None and mod != module:
             continue

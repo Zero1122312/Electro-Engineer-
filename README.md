@@ -13,7 +13,7 @@ electro-engineer/
 ├── calculation_engine/    Python engine (zero runtime deps) + reference_vectors.json
 ├── knowledge_core/        Codes Library seed dataset + search (Phase 2)
 ├── backend/               FastAPI backend: standards, projects, calculations, lighting, panels, power, fire/ELV (Phases 2-6)
-├── tests/                 pytest suite (277 tests)
+├── tests/                 pytest suite (527 tests, 89% engine coverage)
 ├── mobile/                Flutter app (Riverpod, ar/en, dark/light, calculators, PDF export)
 ├── .github/workflows/     CI: Python tests + Flutter analyze/test/APK build
 └── PHASE1_REPORT.md       Phase reports: PHASE1-6_REPORT.md (+ PHASE2-6_NOTES.md)
@@ -30,12 +30,38 @@ electro-engineer/
 - PDF export of any calculation result (Arabic font bundled: Noto Sans Arabic, OFL).
 - Projects and AI tabs are honest placeholders in Phase 1 (data model in Phase 2; AI Engineer in Phase 6).
 
+## Current versions and test state (2026-12-05, Phase 15A)
+
+- App **1.2.1+5** · Engine **1.13.1** · API **0.14.1** — the single
+  version ledger is `CHANGELOG.md`.
+- Python: **527 passed** (pytest, incl. backend API tests;
+  engine + knowledge-core line coverage 89%).
+- Dart: **349 passed**, `flutter analyze` 0 errors
+  (line coverage 65.2%).
+- Sign-off gate: 61 rows, 8 signed (Elsewedy 39–46), 10
+  release-blocking open; review-by targets in
+  `docs/SIGNOFF_DASHBOARD.md`.
+- Locked UI packages: `material_ui 1.12.0`, `cupertino_ui 1.1.7`
+  (hosted pub.dev releases for Flutter 3.50; see
+  `mobile/pubspec.lock`).
+
 ## Run the engine tests (Python)
 
 ```bash
 cd electro-engineer
-python3 -m venv .venv && .venv/bin/pip install pytest
-.venv/bin/python -m pytest tests -q     # 114 passed
+python3 -m venv .venv && .venv/bin/pip install pytest pytest-cov fastapi httpx pydantic
+.venv/bin/python tools/check_seed_parity.py
+.venv/bin/python -m pytest tests -q     # 527 passed
+```
+
+The Flutter app ships a generated copy of the Codes Library seed
+(`mobile/assets/data/codes_seed.json`). The source of truth is
+`knowledge_core/seed.json`; after editing it, regenerate the asset
+and commit both files together:
+
+```bash
+.venv/bin/python -m knowledge_core.export_seed   # or: tools/check_seed_parity.py --fix
+.venv/bin/python tools/check_seed_parity.py      # byte-identity check (CI runs this too)
 ```
 
 ## Run the app (Flutter)
@@ -52,7 +78,7 @@ flutter test
 flutter run
 ```
 
-Or push to GitHub: `.github/workflows/build.yml` runs the Python tests, then Flutter analyze + Dart tests + `flutter build apk --release`, uploading the APK as a build artifact.
+Or push to GitHub: `.github/workflows/main.yml` runs the Python tests, Flutter analyze + Dart tests + `flutter build apk --release`, and a Windows desktop build, uploading the APK and Windows bundle as artifacts. See `CHANGELOG.md` for version history.
 
 ## Desktop (Windows / Linux)
 
@@ -98,5 +124,7 @@ The Dart calculators mirror the Python engine formula-for-formula. Both are lock
 - **Phase 12 — Launch prep:** onboarding tour + one-tap sample project, brand assets (icon/splash), local error log + friendly error screen, backend structured logging, licensed-table gate as data with in-app Verification screen and sign-off dashboard, release/store documentation with screenshot mockups, SQLite migration core (flag off). All 12 blueprint modules delivered. See `PHASE12_REPORT.md`, `RELEASE_CHECKLIST.md`.
 - **Phase 13 — 3D & Photometry:** IES/LDT manufacturer photometry import driving point-by-point I(θ, φ) and split-flux UF, CIE 117 UGR glare rating with EN 12464-1 task limits, isometric 3D false-colour room view with wall illuminance bands and isolux contours, DXF floor-plan import (units/calibration, room detection, tracing background), BRE daylight factor + simplified EN 15193 LENI. See `PHASE13_REPORT.md`.
 - **Phase 14 — Drawing Studio Pro:** CAD plan model (layers, walls, dimensions, labels) with snap/dimension/wall-closure/layer/transform calculators, full DXF CAD round-trip (walls, door swing arcs, windows, dimension geometry; E-LITE layer), a CAD/DIALux-style drawing workspace (ribbon, layers, inspector, live lux/UGR strip, luminaire catalog) and a realistic-shaded 3D mode alongside false-colour. See `PHASE14_REPORT.md`.
+
+- **Phase 15A — Build hardening (2026-12-05):** response to an external code review (Claude): Noto Sans Arabic fonts vendored in-repo with the OFL license file (no CI download from a moving branch), seed-parity check script + CI gate, review-by target dates for all blocking/high sign-off rows with a generated dashboard (`tools/generate_signoff_dashboard.py`), per-result verification badges on cable/lighting result headers, truth-passed test counts/versions, and a CI v2 workflow ready to paste (`docs/CI_WORKFLOW_V2.md`). See `PHASE15A_REPORT.md` and `CLAUDE_REVIEW_RESPONSE.md`.
 
 Licensed-table verification remains gated on reviewer sign-off (`docs/TABLE_VERIFICATION.md`).

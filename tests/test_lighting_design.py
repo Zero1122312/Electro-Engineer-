@@ -499,7 +499,7 @@ def test_result_serialisation_round_trip():
     )
     doc = result.to_dict()
     assert doc["calculator"] == "lighting_point_grid"
-    assert doc["engine_version"] == "1.13.0"
+    assert doc["engine_version"] == "1.13.1"
     assert len(doc["values"]["grid_lux"]) == 2
     assert len(doc["values"]["grid_lux"][0]) == 4
     assert doc["inputs"]["luminaire"]["id"] == "custom-test"

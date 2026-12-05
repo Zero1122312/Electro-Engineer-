@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
 
-ENGINE_VERSION = "1.13.0"
+ENGINE_VERSION = "1.13.1"
 
 
 def _utc_now_iso() -> str:

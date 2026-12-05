@@ -3323,7 +3323,7 @@
   }
  ],
  "description": "Shared reference test vectors for the Electro Engineer calculation engine. Expected values were hand-computed from the specification formulas (independent of the engine implementation). The Dart mirror must reproduce them within the stated relative tolerance.",
- "engine_version": "1.13.0",
+ "engine_version": "1.13.1",
  "tolerance": {
   "relative": 0.001
  }

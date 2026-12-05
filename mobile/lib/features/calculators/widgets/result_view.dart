@@ -7,6 +7,7 @@ import "../../../core/visuals/result_visuals.dart";
 import "../../codes/clause_detail_screen.dart";
 import "../../projects/save_to_project_button.dart";
 import "../pdf_export.dart";
+import "verification_badge.dart";
 
 /// Human labels + units for result value keys.
 const Map<String, (String, String, int)> valueMeta = {
@@ -428,6 +429,11 @@ class ResultView extends ConsumerWidget {
                 ),
               ],
             ),
+            if (verificationBadgeModules[result.calculator] != null) ...[
+              const SizedBox(height: 8),
+              VerificationBadge(
+                  modules: verificationBadgeModules[result.calculator]!),
+            ],
             const SizedBox(height: 12),
             ResultVisuals(result: result, strings: s),
             const SizedBox(height: 16),

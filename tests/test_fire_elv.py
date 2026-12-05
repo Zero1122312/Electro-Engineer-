@@ -41,7 +41,7 @@ def test_detector_layout_hand_computed():
     assert len(v["positions"]) == 4
     assert v["positions"][0] == [3.0, 2.0]
     assert r.ok is True
-    assert r.engine_version == "1.13.0"
+    assert r.engine_version == "1.13.1"
     assert any(c["clause_id"] == "en5414:detector-siting"
                for c in r.clause_refs)
 

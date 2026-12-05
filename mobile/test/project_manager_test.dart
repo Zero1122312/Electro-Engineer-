@@ -157,8 +157,8 @@ void main() {
           throwsA(isA<CalcValidationException>()));
     });
 
-    test("engine version is 1.13.0", () {
-      expect(engineVersion, "1.13.0");
+    test("engine version is 1.13.1", () {
+      expect(engineVersion, "1.13.1");
     });
   });
 

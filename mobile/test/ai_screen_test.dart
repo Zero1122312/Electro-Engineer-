@@ -56,6 +56,12 @@ void main() {
     await tester.pump();
   }
 
+  testWidgets("header shows the rule-based transparency subtitle (15A)",
+      (tester) async {
+    await pumpScreen(tester);
+    expect(find.text("محرك قواعد حتمي — بيشتغل أوفلاين"), findsOneWidget);
+  });
+
   testWidgets("design request renders the design package", (tester) async {
     await pumpScreen(tester);
     await tester.enterText(
