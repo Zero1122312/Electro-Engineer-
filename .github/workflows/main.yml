@@ -137,7 +137,8 @@ jobs:
             echo ""
             echo "Engine + knowledge-core coverage:"
             echo ""
-            echo '
+            echo "$total"
+          } >> "$GITHUB_STEP_SUMMARY"
 
   windows-build:
     name: Windows analyze, test and build EXE
