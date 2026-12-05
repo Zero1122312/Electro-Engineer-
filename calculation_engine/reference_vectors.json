@@ -3320,10 +3320,83 @@
    "inputs": {
     "dxf_text": "0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n6\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nLINE\n8\nA-ROOM\n10\n0\n20\n0\n30\n0.0\n11\n6\n21\n0\n31\n0.0\n0\nLINE\n8\nA-ROOM\n10\n6\n20\n0\n30\n0.0\n11\n6\n21\n4\n31\n0.0\n0\nLINE\n8\nA-ROOM\n10\n6\n20\n4\n30\n0.0\n11\n0\n21\n4\n31\n0.0\n0\nLINE\n8\nA-ROOM\n10\n0\n20\n4\n30\n0.0\n11\n0\n21\n0\n31\n0.0\n0\nLINE\n8\nA-WALL\n10\n0\n20\n-0.1\n30\n0.0\n11\n6\n21\n-0.1\n31\n0.0\n0\nLINE\n8\nA-WALL\n10\n0\n20\n0.1\n30\n0.0\n11\n6\n21\n0.1\n31\n0.0\n0\nARC\n8\nA-DOOR\n10\n1\n20\n0\n30\n0.0\n40\n0.9\n50\n0\n51\n90\n0\nLINE\n8\nA-DIMS\n10\n0\n20\n-0.6\n30\n0.0\n11\n6\n21\n-0.6\n31\n0.0\n0\nTEXT\n8\nA-DIMS\n10\n3\n20\n-0.5\n30\n0.0\n40\n0.2\n1\n6.00\n0\nENDSEC\n0\nEOF\n"
    }
+  },
+  {
+   "calculator": "model3d_geometry",
+   "expected": {
+    "bbox_d_m": 0.6,
+    "bbox_h_m": 0.75,
+    "bbox_w_m": 1.2,
+    "face_count": 18,
+    "footprint_area_m2": 0.72,
+    "ok": true,
+    "primitive_count": 3,
+    "volume_m3": 0.0612,
+    "z_base_m": 0.0,
+    "z_top_m": 0.75
+   },
+   "id": "CA_model3d_desk_defaults",
+   "inputs": {
+    "model_id": "desk"
+   }
+  },
+  {
+   "calculator": "model3d_geometry",
+   "expected": {
+    "bbox_d_m": 1.2,
+    "bbox_h_m": 0.75,
+    "bbox_w_m": 0.6,
+    "face_count": 18,
+    "footprint_area_m2": 0.72,
+    "ok": true,
+    "volume_m3": 0.0612
+   },
+   "id": "CB_model3d_desk_rot90",
+   "inputs": {
+    "model_id": "desk",
+    "rotation_deg": 90,
+    "x": 2,
+    "y": 2
+   }
+  },
+  {
+   "calculator": "model3d_geometry",
+   "expected": {
+    "bbox_d_m": 1.2727922061357855,
+    "bbox_w_m": 1.2727922061357855,
+    "footprint_area_m2": 0.72,
+    "ok": true,
+    "volume_m3": 0.0612
+   },
+   "id": "CC_model3d_desk_rot45",
+   "inputs": {
+    "model_id": "desk",
+    "rotation_deg": 45
+   }
+  },
+  {
+   "calculator": "model3d_geometry",
+   "expected": {
+    "bbox_d_m": 0.6,
+    "bbox_w_m": 1.6,
+    "face_count": 24,
+    "footprint_area_m2": 0.96,
+    "ok": true,
+    "primitive_count": 4,
+    "volume_m3": 0.138
+   },
+   "id": "CD_model3d_desk_override",
+   "inputs": {
+    "model_id": "desk",
+    "params": {
+     "drawers": 2,
+     "width_m": 1.6
+    }
+   }
   }
  ],
  "description": "Shared reference test vectors for the Electro Engineer calculation engine. Expected values were hand-computed from the specification formulas (independent of the engine implementation). The Dart mirror must reproduce them within the stated relative tolerance.",
- "engine_version": "1.13.1",
+ "engine_version": "1.14.0",
  "tolerance": {
   "relative": 0.001
  }

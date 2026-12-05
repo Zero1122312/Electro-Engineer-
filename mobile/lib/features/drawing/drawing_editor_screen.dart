@@ -23,6 +23,7 @@ import "package:flutter_riverpod/flutter_riverpod.dart";
 
 import "../../core/calc/calc_result.dart";
 import "../../core/calc/drawing.dart";
+import "../../core/calc/models3d.dart";
 import "../../core/drawing/plan_repository.dart";
 import "../../core/l10n/app_strings.dart";
 import "../../core/lighting/luminaire_models.dart";
@@ -34,6 +35,7 @@ import "../calculators/widgets/result_view.dart";
 import "../lighting/photometry_import_screen.dart";
 import "../lighting/widgets/room3d_view.dart";
 import "cad/cad_canvas.dart";
+import "cad/model_catalog.dart";
 import "cad/cad_inspector.dart";
 import "cad/cad_panels.dart";
 import "cad/cad_ribbon.dart";
@@ -73,6 +75,8 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
   bool _printFrame = false;
   String _dimKind = "aligned";
   String _luminaireId = "led_panel_600x600_36w";
+  String? _placementModelId;
+  double _placementRotation = 0;
   Offset? _coords;
   CadSnap? _snap;
   List<(double, double)> _wallPoints = [];
@@ -148,6 +152,7 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
       for (final c in _st.plan.circuits) c.id,
       for (final d in _st.plan.devices) d.id,
       for (final w in _st.walls) w.id,
+      for (final o in _st.plan.placedObjects) o.id,
       for (final d in _st.dimensions) d.id,
       for (final l in _st.labels) l.id,
     };
@@ -340,6 +345,13 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
     if (key == LogicalKeyboardKey.keyF) {
       if (isRepeat) return KeyEventResult.ignored;
       _zoomFit();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.keyR &&
+        _tool == CadTool.placeModel) {
+      if (isRepeat) return KeyEventResult.ignored;
+      setState(() =>
+          _placementRotation = (_placementRotation + 90) % 360.0);
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
@@ -569,7 +581,39 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
           for (final l in st.labels)
             if (l.id == id) l.copyWith(x: l.x + dx, y: l.y + dy) else l
         ];
+      case "object":
+        st.plan = st.plan.copyWith(placedObjects: [
+          for (final o in st.plan.placedObjects)
+            if (o.id == id) _movePlacedObject(o, dx, dy) else o
+        ]);
     }
+  }
+
+  PlacedObject _movePlacedObject(PlacedObject o, double dx, double dy) {
+    if (o.raw == null) {
+      return o.copyWith(
+        x: o.x + dx,
+        y: o.y + dy,
+        points: o.points == null
+            ? null
+            : [for (final p in o.points!) (p.$1 + dx, p.$2 + dy)],
+      );
+    }
+    final raw = Map<String, dynamic>.from(o.raw!);
+    if (raw["x"] is num) raw["x"] = (raw["x"] as num).toDouble() + dx;
+    if (raw["y"] is num) raw["y"] = (raw["y"] as num).toDouble() + dy;
+    final pts = raw["points"];
+    if (pts is List) {
+      raw["points"] = [
+        for (final p in pts)
+          if (p is List && p.length >= 2 && p[0] is num && p[1] is num)
+            [(p[0] as num).toDouble() + dx, (p[1] as num).toDouble() + dy]
+          else
+            p
+      ];
+    }
+    return PlacedObject(
+        id: o.id, modelId: o.modelId, source: o.source, raw: raw);
   }
 
   PlanRoom _shiftRoom(PlanRoom r, double dx, double dy) {
@@ -602,6 +646,11 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
           for (final l in st.labels)
             if (l.id == id) l.copyWith(rotationDeg: l.rotationDeg + deg) else l
         ];
+      case "object":
+        st.plan = st.plan.copyWith(placedObjects: [
+          for (final o in st.plan.placedObjects)
+            if (o.id == id) _rotatePlacedObject(o, deg) else o
+        ]);
       case "wall":
         st.walls = [
           for (final w in st.walls)
@@ -742,7 +791,79 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
         );
       case "label":
         break; // labels carry no scale field
+      case "object":
+        st.plan = st.plan.copyWith(placedObjects: [
+          for (final o in st.plan.placedObjects)
+            if (o.id == id) _scalePlacedObject(o, factor) else o
+        ]);
     }
+  }
+
+  PlacedObject _mirrorPlacedObject(PlacedObject o, double axisX) {
+    // Mirror across the vertical axis: θ → (180 − θ) mod 360.
+    if (o.raw == null) {
+      return o.copyWith(
+        x: 2 * axisX - o.x,
+        rotationDeg: (180.0 - o.rotationDeg) % 360.0,
+        points: o.points == null
+            ? null
+            : [for (final p in o.points!) (2 * axisX - p.$1, p.$2)],
+      );
+    }
+    final raw = Map<String, dynamic>.from(o.raw!);
+    if (raw["x"] is num) raw["x"] = 2 * axisX - (raw["x"] as num).toDouble();
+    final current = raw["rotation_deg"] is num
+        ? (raw["rotation_deg"] as num).toDouble()
+        : 0.0;
+    raw["rotation_deg"] = (180.0 - current) % 360.0;
+    final pts = raw["points"];
+    if (pts is List) {
+      raw["points"] = [
+        for (final p in pts)
+          if (p is List && p.length >= 2 && p[0] is num && p[1] is num)
+            [2 * axisX - (p[0] as num).toDouble(), (p[1] as num).toDouble()]
+          else
+            p
+      ];
+    }
+    return PlacedObject(
+        id: o.id, modelId: o.modelId, source: o.source, raw: raw);
+  }
+
+  PlacedObject _rotatePlacedObject(PlacedObject o, double deg) {
+    if (o.raw == null) {
+      return o.copyWith(rotationDeg: (o.rotationDeg + deg) % 360.0);
+    }
+    final raw = Map<String, dynamic>.from(o.raw!);
+    final current = raw["rotation_deg"] is num
+        ? (raw["rotation_deg"] as num).toDouble()
+        : 0.0;
+    raw["rotation_deg"] = (current + deg) % 360.0;
+    return PlacedObject(
+        id: o.id, modelId: o.modelId, source: o.source, raw: raw);
+  }
+
+  /// Scale a placed object by editing its width/depth overrides,
+  /// clamped to the catalog ranges (real dimensions, not a visual
+  /// multiplier). Height scales too when the model has height_m.
+  PlacedObject _scalePlacedObject(PlacedObject o, double factor) {
+    if (o.raw != null) return o;
+    final def = model3dDefById(o.modelId);
+    if (def == null) return o;
+    final resolved = resolveModelParams(o.modelId, o.params);
+    final next = {...o.params};
+    for (final key in ["width_m", "depth_m", "height_m"]) {
+      final p = def.paramByKey(key);
+      if (p == null) continue;
+      var v = resolved[key]! * factor;
+      v = v.clamp(p.min ?? 0.0, p.max ?? double.infinity).toDouble();
+      if ((v - p.defaultValue).abs() <= 1e-9) {
+        next.remove(key);
+      } else {
+        next[key] = v;
+      }
+    }
+    return o.copyWith(params: next);
   }
 
   void _mirrorObject(CadState st, String key, double axisX) {
@@ -807,6 +928,11 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
               if (d.roomId == id) d.copyWith(x: 2 * axisX - d.x) else d
           ],
         );
+      case "object":
+        st.plan = st.plan.copyWith(placedObjects: [
+          for (final o in st.plan.placedObjects)
+            if (o.id == id) _mirrorPlacedObject(o, axisX) else o
+        ]);
     }
   }
 
@@ -909,6 +1035,43 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
           )
         ];
         return selLabel(newId);
+      case "object":
+        final o = st.plan.placedObjects.where((e) => e.id == id).firstOrNull;
+        if (o == null) return null;
+        final newId = _nextId("OBJ");
+        final PlacedObject copy;
+        if (o.raw != null) {
+          final raw = Map<String, dynamic>.from(o.raw!);
+          raw["id"] = newId;
+          if (raw["x"] is num) raw["x"] = (raw["x"] as num).toDouble() + off;
+          if (raw["y"] is num) raw["y"] = (raw["y"] as num).toDouble() + off;
+          copy = PlacedObject(
+            id: newId,
+            modelId: o.modelId,
+            source: o.source,
+            raw: raw,
+          );
+        } else {
+          copy = PlacedObject(
+            id: newId,
+            modelId: o.modelId,
+            x: o.x + off,
+            y: o.y + off,
+            rotationDeg: o.rotationDeg,
+            mountHeightM: o.mountHeightM,
+            params: {...o.params},
+            materialOverrides: {...o.materialOverrides},
+            label: o.label,
+            panelId: o.panelId,
+            circuitId: o.circuitId,
+            points: o.points == null
+                ? null
+                : [for (final p in o.points!) (p.$1 + off, p.$2 + off)],
+          );
+        }
+        st.plan =
+            st.plan.copyWith(placedObjects: [...st.plan.placedObjects, copy]);
+        return selObject(newId);
     }
     return null;
   }
@@ -976,6 +1139,11 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
           for (final l in st.labels)
             if (l.id != id) l
         ];
+      case "object":
+        st.plan = st.plan.copyWith(placedObjects: [
+          for (final o in st.plan.placedObjects)
+            if (o.id != id) o
+        ]);
     }
   }
 
@@ -1016,6 +1184,8 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
         _labelDialog(s, sp);
       case CadTool.placePanel:
         _placePanel(sp);
+      case CadTool.placeModel:
+        _placeModel(sp);
       case CadTool.array:
         _arrayFlow(s, sp);
       case CadTool.copy:
@@ -1031,6 +1201,46 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
         if (kind != null) _placeDevice(sp, kind, s);
     }
     _scheduleLive();
+  }
+
+  /// Phase 15B placement: tap places the catalog model at the
+  /// snapped point (wall snap arrives in 15B2; wall models mount at
+  /// their default height). R rotates the ghost 0/90/180/270.
+  void _placeModel(Offset sp) {
+    final modelId = _placementModelId;
+    final def = modelId == null ? null : model3dDefById(modelId);
+    if (def == null) return;
+    final obj = PlacedObject(
+      id: _nextId("OBJ"),
+      modelId: def.id,
+      x: sp.dx,
+      y: sp.dy,
+      rotationDeg: _placementRotation,
+      mountHeightM: def.defaultMountHeightM,
+    );
+    _mutate(() {
+      _st.plan = _st.plan.copyWith(
+          placedObjects: [..._st.plan.placedObjects, obj]);
+      _selection = {selObject(obj.id)};
+    });
+  }
+
+  PlacedObject? get _modelGhost {
+    if (_tool != CadTool.placeModel || _placementModelId == null) {
+      return null;
+    }
+    final at = _coords;
+    if (at == null) return null;
+    final def = model3dDefById(_placementModelId!);
+    if (def == null) return null;
+    return PlacedObject(
+      id: "__ghost",
+      modelId: def.id,
+      x: at.dx,
+      y: at.dy,
+      rotationDeg: _placementRotation,
+      mountHeightM: def.defaultMountHeightM,
+    );
   }
 
   void _tapSelect(Offset p, AppStrings s) {
@@ -2382,6 +2592,11 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
             strings: s,
             workplaneM: room.workingPlaneHeightM,
             initialMode: Room3DMode.falseColour,
+            placedObjects: [
+              for (final o in _st.plan.placedObjects)
+                if (pointInPolygon(o.x, o.y, room.points))
+                  o.copyWith(x: o.x - room.x, y: o.y - room.y),
+            ],
           ),
         ),
       ),
@@ -2412,6 +2627,10 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
         CadTool.placePanel =>
           "power",
         CadTool.placeCamera => "elv",
+        CadTool.placeModel =>
+          model3dDefById(_placementModelId ?? "")?.category == "equipment"
+              ? "equipment"
+              : "furniture",
         _ => _activeLayer,
       };
     });
@@ -2542,6 +2761,12 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
         ]);
         _luminaireId = lum.id;
       }),
+      onPlacedObjectChanged: (object) => _mutate(() {
+        _st.plan = _st.plan.copyWith(placedObjects: [
+          for (final o in _st.plan.placedObjects)
+            if (o.id == object.id) object else o
+        ]);
+      }),
       onBulkMove: () => _mutate(() {
         for (final key in _selection) {
           _moveObject(_st, key, 0.5, 0.5);
@@ -2586,6 +2811,7 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
               dimCursor: _dimCursor,
               dragBox: _dragBox,
               roomRect: _roomRect,
+              modelGhost: _modelGhost,
               heatmap: _heatmap,
               isolux: _isolux,
               printFrame: _printFrame,
@@ -2627,7 +2853,14 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
     final centerColumn = Column(
       children: [
         Expanded(child: canvas),
-        CadLiveCalcStrip(strings: s, live: _live, roomName: _activeRoom?.name),
+        CadLiveCalcStrip(
+          strings: s,
+          live: _live,
+          roomName: _activeRoom?.name,
+          hasPlacedObjects: _activeRoom != null &&
+              _st.plan.placedObjects.any((o) =>
+                  pointInPolygon(o.x, o.y, _activeRoom!.points)),
+        ),
         if (_validation != null || _route != null)
           Container(
             constraints: const BoxConstraints(maxHeight: 240),
@@ -2757,6 +2990,17 @@ class _DrawingEditorScreenState extends ConsumerState<DrawingEditorScreen> {
                 onPick: (lum) {
                   setState(() => _luminaireId = lum.id);
                   _setTool(CadTool.placeLuminaire);
+                },
+              ),
+              onModelCatalog: () => showModelCatalogSheet(
+                context,
+                strings: s,
+                onPick: (def) {
+                  setState(() {
+                    _placementModelId = def.id;
+                    _placementRotation = 0;
+                  });
+                  _setTool(CadTool.placeModel);
                 },
               ),
               onDimKind: (k) => setState(() => _dimKind = k),

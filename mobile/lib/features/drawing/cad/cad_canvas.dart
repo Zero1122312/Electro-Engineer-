@@ -10,6 +10,7 @@ import "package:material_ui/material_ui.dart";
 
 import "../../../core/calc/calc_result.dart";
 import "../../../core/calc/drawing.dart";
+import "../../../core/calc/models3d.dart";
 import "../../../core/calc/photometry.dart" show isoluxSegments;
 import "../../../core/l10n/app_strings.dart";
 import "../../lighting/widgets/heatmap.dart" show isoluxLevels;
@@ -111,6 +112,9 @@ class CadCanvas extends StatefulWidget {
   final (double, double)? dimCursor;
   final (double, double, double, double)? dragBox;
   final (double, double, double, double)? roomRect;
+
+  /// Phase 15B placement ghost (footprint preview while placing).
+  final PlacedObject? modelGhost;
   final bool heatmap;
   final bool isolux;
   final bool printFrame;
@@ -140,6 +144,7 @@ class CadCanvas extends StatefulWidget {
     required this.dimCursor,
     required this.dragBox,
     required this.roomRect,
+    this.modelGhost,
     required this.heatmap,
     required this.isolux,
     required this.printFrame,
@@ -296,6 +301,10 @@ class _CadCanvasState extends State<CadCanvas> {
                         dimCursor: widget.dimCursor,
                         dragBox: widget.dragBox,
                         roomRect: widget.roomRect,
+                        modelGhost: widget.modelGhost,
+                        arabicLabels: widget.strings
+                            .t("app_title")
+                            .contains("المهندس"),
                         heatmap: widget.heatmap,
                         isolux: widget.isolux,
                         printFrame: widget.printFrame,
@@ -518,7 +527,13 @@ class _RulerPainter extends CustomPainter {
   void _text(Canvas canvas, String text, Offset center, double size) {
     final painter = TextPainter(
       text:
-          TextSpan(text: text, style: TextStyle(color: color, fontSize: size)),
+          TextSpan(
+              text: text,
+              style: TextStyle(
+                  color: color,
+                  fontSize: size,
+                  fontFamily: "Roboto",
+                  fontFamilyFallback: const ["NotoSansArabic", "sans-serif"])),
       textDirection: TextDirection.ltr,
     )..layout();
     painter.paint(canvas,
@@ -545,6 +560,12 @@ class CadPainter extends CustomPainter {
   final (double, double)? dimCursor;
   final (double, double, double, double)? dragBox;
   final (double, double, double, double)? roomRect;
+
+  /// Phase 15B placement ghost (footprint preview while placing).
+  final PlacedObject? modelGhost;
+
+  /// Draw placed-model labels in Arabic (UI locale).
+  final bool arabicLabels;
   final bool heatmap;
   final bool isolux;
   final bool printFrame;
@@ -567,6 +588,8 @@ class CadPainter extends CustomPainter {
     required this.dimCursor,
     required this.dragBox,
     required this.roomRect,
+    this.modelGhost,
+    this.arabicLabels = false,
     required this.heatmap,
     required this.isolux,
     required this.printFrame,
@@ -596,6 +619,7 @@ class CadPainter extends CustomPainter {
     if (heatmap) _paintHeatmap(canvas);
     _paintRooms(canvas);
     _paintWalls(canvas);
+    _paintPlacedObjects(canvas);
     _paintRoute(canvas);
     _paintDimensions(canvas);
     _paintLabels(canvas);
@@ -901,6 +925,98 @@ class CadPainter extends CustomPainter {
     }
   }
 
+  /// Phase 15B placed 3D-library objects: footprint filled with the
+  /// body material colour at 35% alpha, solid outline in the layer
+  /// colour, CAD detail lines inside, short label at the centre.
+  /// Unknown (raw) objects draw a dashed bbox placeholder.
+  void _paintPlacedObjects(Canvas canvas) {
+    for (final obj in state.plan.placedObjects) {
+      if (!state.isVisible(placedObjectLayerId(obj))) continue;
+      _paintPlacedObject(canvas, obj, ghost: false);
+    }
+  }
+
+  void _paintPlacedObject(Canvas canvas, PlacedObject obj,
+      {required bool ghost}) {
+    final layerColor = _layerColor(placedObjectLayerId(obj));
+    if (obj.raw != null) {
+      final bbox = objectBBox(state, selObject(obj.id));
+      if (bbox == null) return;
+      final rect = Rect.fromPoints(_s(bbox.$1, bbox.$4), _s(bbox.$3, bbox.$2));
+      final dash = Paint()
+        ..color = layerColor.withValues(alpha: ghost ? 0.6 : 0.9)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4;
+      _drawDashedRect(canvas, rect, dash);
+      return;
+    }
+    ModelGeometry geo;
+    try {
+      geo = placedObjectGeometry(obj);
+    } on CalcValidationException {
+      return;
+    }
+    final path = Path();
+    for (var i = 0; i < geo.footprint.length; i++) {
+      final o = _s(geo.footprint[i].$1, geo.footprint[i].$2);
+      if (i == 0) {
+        path.moveTo(o.dx, o.dy);
+      } else {
+        path.lineTo(o.dx, o.dy);
+      }
+    }
+    path.close();
+    final materials = placedObjectMaterials(obj);
+    final body = Color(model3dPaletteArgb(materials["body"] ?? "grey_metal"));
+    canvas.drawPath(
+        path,
+        Paint()
+          ..color = body.withValues(alpha: ghost ? 0.22 : 0.35)
+          ..style = PaintingStyle.fill);
+    canvas.drawPath(
+        path,
+        Paint()
+          ..color = ghost ? accentColor : layerColor
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = ghost ? 2.0 : 1.6);
+    final detailPaint = Paint()
+      ..color = (ghost ? accentColor : layerColor)
+          .withValues(alpha: ghost ? 0.7 : 0.85)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.0;
+    for (final (a, b) in geo.detailLines) {
+      canvas.drawLine(_s(a.$1, a.$2), _s(b.$1, b.$2), detailPaint);
+    }
+    if (!ghost) {
+      final def = model3dDefById(obj.modelId);
+      final label = obj.label ??
+          (arabicLabels ? def?.nameAr : def?.nameEn) ??
+          obj.modelId;
+      _drawText(canvas, label, _s(obj.x, obj.y), size: 9, bold: true);
+    }
+  }
+
+  void _drawDashedRect(Canvas canvas, Rect rect, Paint paint) {
+    const dashLen = 6.0;
+    const gapLen = 4.0;
+    void line(Offset a, Offset b) {
+      final total = (b - a).distance;
+      if (total <= 0) return;
+      final dir = (b - a) / total;
+      var t = 0.0;
+      while (t < total) {
+        final end = min(t + dashLen, total);
+        canvas.drawLine(a + dir * t, a + dir * end, paint);
+        t = end + gapLen;
+      }
+    }
+
+    line(rect.topLeft, rect.topRight);
+    line(rect.topRight, rect.bottomRight);
+    line(rect.bottomRight, rect.bottomLeft);
+    line(rect.bottomLeft, rect.topLeft);
+  }
+
   void _paintPanels(Canvas canvas) {
     if (!state.isVisible("power")) return;
     for (final panel in state.plan.panels) {
@@ -980,6 +1096,10 @@ class CadPainter extends CustomPainter {
         Rect.fromPoints(_s(r.$1, r.$4), _s(r.$3, r.$2)),
         paint,
       );
+    }
+    // Phase 15B placement ghost.
+    if (modelGhost != null) {
+      _paintPlacedObject(canvas, modelGhost!, ghost: true);
     }
     // Drag-box multi-select.
     if (dragBox != null) {
@@ -1112,6 +1232,8 @@ class CadPainter extends CustomPainter {
           color: color ?? textColor,
           fontSize: size,
           fontWeight: bold ? FontWeight.bold : FontWeight.normal,
+          fontFamily: "Roboto",
+          fontFamilyFallback: const ["NotoSansArabic", "sans-serif"],
         ),
       ),
       textDirection: TextDirection.ltr,
@@ -1134,6 +1256,8 @@ class CadPainter extends CustomPainter {
       old.dimCursor != dimCursor ||
       old.dragBox != dragBox ||
       old.roomRect != roomRect ||
+      old.modelGhost != modelGhost ||
+      old.arabicLabels != arabicLabels ||
       old.heatmap != heatmap ||
       old.isolux != isolux ||
       old.printFrame != printFrame ||

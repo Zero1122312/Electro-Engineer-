@@ -9,8 +9,8 @@ from calculation_engine.verification import (
 
 
 def test_engine_version_bumped():
-    assert ENGINE_VERSION == "1.13.1"
-    assert verification_status().engine_version == "1.13.1"
+    assert ENGINE_VERSION == "1.14.0"
+    assert verification_status().engine_version == "1.14.0"
 
 
 def test_rows_cover_1_to_61_exactly_once():

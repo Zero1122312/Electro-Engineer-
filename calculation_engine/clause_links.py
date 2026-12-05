@@ -23,6 +23,9 @@ _CALCULATOR_ALIASES = {
     "drawing_room_walls": "drawing_export",
     "drawing_layer_objects": "drawing_export",
     "drawing_transform": "drawing_export",
+    # Phase 15B parametric 3D library shares the Drawing Studio links.
+    "model3d_geometry": "drawing_export",
+    "model3d_catalog": "drawing_export",
 }
 
 

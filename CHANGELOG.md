@@ -8,13 +8,46 @@ Three version lines move independently:
 | **Engine** (Python + Dart mirror) | `calculation_engine/` + Dart `engineVersion` | Every calculation result, PDF reports |
 | **API** (FastAPI backend) | `backend/` | `GET /health`, OpenAPI docs |
 
-## Current state (2026-12-05, Phase 15A)
+## Current state (2026-12-05, Phase 15B1)
 
-- App **1.2.1+5** · Engine **1.13.1** · API **0.14.1**
-- Tests: 527 Python (89% engine coverage), 349 Dart (65.2% line
+- App **1.3.0+6** · Engine **1.14.0** · API **0.15.0**
+- Tests: 566 Python (89% engine coverage), 385 Dart (65.8% line
   coverage) — all passing; `flutter analyze` 0 errors
 - Sign-off gate: 61 rows, 8 signed (Elsewedy 39–46), 10 release-blocking open;
   review-by targets set for all 27 blocking/high rows (2026-12-21 → 2027-01-25)
+
+## App 1.3.0+6 · Engine 1.14.0 · API 0.15.0 — 2026-12-05 (Phase 15B1, parametric 3D library core)
+
+First sub-phase of the parametric 3D library (full report:
+`PHASE15B1_REPORT.md`):
+
+- Parametric model engine (`calculation_engine/models3d.py` +
+  Dart mirror + generated seed): boxes/cylinders/prisms built
+  from metre parameters; 2D footprint and 3D mesh from the same
+  parameters; calculators `model3d_geometry` and
+  `model3d_catalog` (+ `/drawing/models3d/*` API endpoints).
+- Five models with editable defaults: desk, office chair,
+  double bed, surface electrical panel (ways presets, BOQ
+  `ELEC-PANEL-SURF`), AC indoor unit (hp presets + load, BOQ
+  `HVAC-AC-IN`).
+- Plan schema: `placed_objects` + `schema_version: 2`
+  (backward-compatible; unknown/`gltf` objects preserved
+  verbatim); new `furniture`/`equipment` layers with counts.
+- Drawing Studio: «مكتبة 3D» catalog sheet (search, category
+  chips, footprint previews), placement tool with snapped ghost
+  and R-key 90° rotation, footprint painting with CAD detail
+  lines, inspector dimension/material/link editing with range
+  validation, object-tree tiles, undo/redo.
+- Realistic 3D renders placed meshes at true dimensions
+  (backface-culled, Lambert-style shading, section cut above
+  1.2 m); false-colour unchanged.
+- Photometrics caveat in the live strip, 3D footer, plan PDF,
+  validation issues and calculator assumptions: furniture is
+  layout-only and never changes lux calculations. No formula
+  or sign-off status changed.
+- Reference vectors CA–CF (CA–CD in `reference_vectors.json`,
+  78 cases; CE/CF in unit tests).
+- Python tests 527 → 566; Dart tests 349 → 385.
 
 ## App 1.2.1+5 · Engine 1.13.1 · API 0.14.1 — 2026-12-05 (Phase 15A, build hardening)
 

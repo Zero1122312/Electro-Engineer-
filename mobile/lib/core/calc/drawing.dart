@@ -12,13 +12,17 @@ library;
 
 import "dart:math";
 
+import "../drawing/model3d_models.dart";
 import "../lighting/lighting_design.dart";
 import "../lighting/luminaire_models.dart";
 import "../lighting/luminaire_seed.dart";
 import "calc_result.dart";
 import "clause_links.dart";
 import "fire_elv.dart";
+import "models3d.dart";
 import "panel_design.dart";
+
+export "../drawing/model3d_models.dart";
 
 const double _eps = 1e-9;
 final double _sqrt2 = sqrt(2);
@@ -677,7 +681,18 @@ const List<PlanLayer> defaultLayers = [
   PlanLayer(id: "labels", name: "Labels", color: "#4a148c"),
   PlanLayer(id: "circuits", name: "Circuits", color: "#7d3c98"),
   PlanLayer(id: "background", name: "Background", color: "#b0b7bd"),
+  // Phase 15B parametric 3D library layers.
+  PlanLayer(id: "furniture", name: "Furniture", color: "#8D6E63"),
+  PlanLayer(id: "equipment", name: "Equipment", color: "#455A64"),
 ];
+
+/// Effective plan layer of a placed 3D-library object (Phase 15B).
+String placedObjectLayerId(PlacedObject obj) {
+  final def = model3dDefById(obj.modelId);
+  if (def != null) return def.layer;
+  final rawLayer = obj.raw?["layer"];
+  return rawLayer is String && rawLayer.isNotEmpty ? rawLayer : "furniture";
+}
 
 /// One explicit wall segment, centreline + thickness (Phase 14).
 class PlanWall {
@@ -897,6 +912,13 @@ class FloorPlan {
 
   /// Free-text labels (Phase 14).
   final List<PlanLabel> labels;
+
+  /// Placed parametric 3D-library objects (Phase 15B, schema v2).
+  final List<PlacedObject> placedObjects;
+
+  /// Plan JSON schema version read from disk (1 = pre-15B). Writing
+  /// emits 2 whenever placed objects exist or the input was v2.
+  final int schemaVersion;
   const FloorPlan({
     required this.name,
     required this.rooms,
@@ -908,6 +930,8 @@ class FloorPlan {
     this.walls = const [],
     this.dimensions = const [],
     this.labels = const [],
+    this.placedObjects = const [],
+    this.schemaVersion = 1,
   });
   FloorPlan copyWith({
     String? name,
@@ -920,6 +944,8 @@ class FloorPlan {
     List<PlanWall>? walls,
     List<PlanDimension>? dimensions,
     List<PlanLabel>? labels,
+    List<PlacedObject>? placedObjects,
+    int? schemaVersion,
   }) =>
       FloorPlan(
         name: name ?? this.name,
@@ -934,6 +960,8 @@ class FloorPlan {
         walls: walls ?? this.walls,
         dimensions: dimensions ?? this.dimensions,
         labels: labels ?? this.labels,
+        placedObjects: placedObjects ?? this.placedObjects,
+        schemaVersion: schemaVersion ?? this.schemaVersion,
       );
   static const Object _unset = Object();
   Map<String, dynamic> toJson() => {
@@ -947,6 +975,9 @@ class FloorPlan {
         "walls": walls.map((w) => w.toJson()).toList(),
         "dimensions": dimensions.map((d) => d.toJson()).toList(),
         "labels": labels.map((l) => l.toJson()).toList(),
+        "placed_objects": placedObjects.map((o) => o.toJson()).toList(),
+        if (placedObjects.isNotEmpty || schemaVersion >= 2)
+          "schema_version": 2,
       };
   factory FloorPlan.fromJson(Map<String, dynamic> j) => FloorPlan(
         name: "${j["name"] ?? "Floor plan"}",
@@ -988,6 +1019,16 @@ class FloorPlan {
           for (final l in (j["labels"] as List? ?? const []))
             PlanLabel.fromJson(Map<String, dynamic>.from(l as Map))
         ],
+        placedObjects: [
+          for (final o in (j["placed_objects"] as List? ?? const []))
+            () {
+              final m = Map<String, dynamic>.from(o as Map);
+              return PlacedObject.fromJson(m,
+                  knownModel: model3dDefById("${m["model_id"] ?? ""}") !=
+                      null);
+            }()
+        ],
+        schemaVersion: (j["schema_version"] as num?)?.toInt() ?? 1,
       );
 }
 
@@ -1121,6 +1162,31 @@ FloorPlan validatePlan(FloorPlan plan) {
     if (!labelIds.add(l.id)) _fail("plan.labels", "Label ids must be unique");
     if (l.text.trim().isEmpty) {
       _fail("plan.labels.${l.id}.text", "Label text must be non-empty");
+    }
+  }
+  final placedIds = <String>{};
+  for (var i = 0; i < plan.placedObjects.length; i++) {
+    final o = plan.placedObjects[i];
+    final prefix = "plan.placed_objects[$i]";
+    if (o.id.trim().isEmpty) _fail("$prefix.id", "Placed object id is required");
+    if (!placedIds.add(o.id)) {
+      _fail("plan.placed_objects", "Placed object ids must be unique");
+    }
+    if (o.raw != null) continue; // unknown model/source: preserved verbatim
+    resolveModelParams(o.modelId, o.params, prefix: "$prefix.params");
+    validateModelMaterials(o.modelId, o.materialOverrides,
+        prefix: "$prefix.material_overrides");
+    if (o.mountHeightM < 0 || !o.mountHeightM.isFinite) {
+      _fail("$prefix.mount_height_m", "Mount height must be >= 0");
+    }
+    if (o.points != null && o.points!.length < 2) {
+      _fail("$prefix.points", "Run needs at least 2 points");
+    }
+    if (o.panelId != null && !panelIds.contains(o.panelId)) {
+      _fail("$prefix.panel_id", "Unknown panel ${o.panelId}");
+    }
+    if (o.circuitId != null && !circuitIds.contains(o.circuitId)) {
+      _fail("$prefix.circuit_id", "Unknown circuit ${o.circuitId}");
     }
   }
   final background = plan.background;
@@ -1642,6 +1708,11 @@ CalcResult validatePlanCalc(
     });
   }
 
+  if (p.placedObjects.isNotEmpty) {
+    issue("warning", "model3d_layout_only",
+        "${p.placedObjects.length} placed 3D-library object(s): $model3dCaveatEn");
+  }
+
   for (final d in p.devices) {
     final room = rooms[d.roomId]!;
     if (!pointInPolygon(d.x, d.y, room.points)) {
@@ -1922,6 +1993,9 @@ CalcResult validatePlanCalc(
   }
   if (issues.any((i) => i["code"] == "circuit_loaded")) {
     warningKeys.add("warn_drawing_circuit_loaded");
+  }
+  if (issues.any((i) => i["code"] == "model3d_layout_only")) {
+    warningKeys.add("warn_model3d_layout_only");
   }
 
   return CalcResult(
@@ -2212,6 +2286,9 @@ Map<String, List<String>> _layerObjectIds(FloorPlan plan) {
   }
   for (final c in plan.circuits) {
     add("circuits", c.id);
+  }
+  for (final o in plan.placedObjects) {
+    add(placedObjectLayerId(o), o.id);
   }
   if (plan.background != null) add("background", "background");
   return out;
@@ -2561,8 +2638,8 @@ CalcResult layerObjectsCalc({
       "Layer ${layer.name} ($layerId): ${ids.length} object(s), ${layer.visible ? "visible" : "hidden"}, ${layer.locked ? "locked" : "unlocked"}.",
     ],
     assumptions: const [
-      "Effective layers: rooms->walls, openings->openings, luminaires->lighting, detectors/sounders->fire, sockets/switches/panels->power, cameras->elv, circuits->circuits, background->background; walls/dimensions/labels use their own layer.",
-      "Object id order: rooms, walls, openings, panels, devices, dimensions, labels, circuits, background.",
+      "Effective layers: rooms->walls, openings->openings, luminaires->lighting, detectors/sounders->fire, sockets/switches/panels->power, cameras->elv, circuits->circuits, 3D-library furniture->furniture, equipment->equipment, background->background; walls/dimensions/labels use their own layer.",
+      "Object id order: rooms, walls, openings, panels, devices, dimensions, labels, circuits, placed objects, background.",
     ],
     warningKeys: const ["warn_drawing_assist"],
     references: _cadReferences,
@@ -3088,6 +3165,15 @@ CalcResult exportPlan(FloorPlan plan, {String language = "en", String? title}) {
       "dimension_count": p.dimensions.length.toDouble(),
       "label_count": p.labels.length.toDouble(),
       "opening_count": openingCount.toDouble(),
+      "placed_object_count": p.placedObjects.length.toDouble(),
+      "furniture_count": p.placedObjects
+          .where((o) => placedObjectLayerId(o) == "furniture")
+          .length
+          .toDouble(),
+      "equipment_count": p.placedObjects
+          .where((o) => placedObjectLayerId(o) == "equipment")
+          .length
+          .toDouble(),
       "svg_bytes": svg.length.toDouble(),
       "dxf_bytes": dxf.length.toDouble(),
       "dxf_entity_count": entityCount.toDouble(),
@@ -3101,6 +3187,7 @@ CalcResult exportPlan(FloorPlan plan, {String language = "en", String? title}) {
     assumptions: const [
       "DXF is a minimal R12 subset (LINE/CIRCLE/TEXT/ARC) — symbols are circles with text tags, not CAD blocks; refine in AutoCAD for issued drawings.",
       "Walls export as double face lines (explicit plan walls, else derived per room); doors as leaf + swing arc, windows as triple lines, dimensions with extension lines, ticks and value text.",
+      "Placed 3D-library objects (Phase 15B) are counted in the export summary; their footprints join the SVG/PDF in 15B2 and DXF BLOCK/INSERT in 15B3.",
     ],
     warningKeys: const ["warn_drawing_assist"],
     references: const ["DXF R12 ASCII subset; SVG 1.1"],

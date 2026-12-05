@@ -53,6 +53,8 @@ from calculation_engine import (
     drawing_suggest_layout,
     drawing_transform,
     drawing_validate_plan,
+    model3d_catalog,
+    model3d_geometry,
     design_package,
     guard_numbers,
     parse_brief_text,
@@ -124,6 +126,8 @@ CALCULATORS = {
     "drawing_room_walls": drawing_room_walls,
     "drawing_layer_objects": drawing_layer_objects,
     "drawing_transform": drawing_transform,
+    "model3d_geometry": model3d_geometry,
+    "model3d_catalog": model3d_catalog,
 }
 
 VECTORS_PATH = os.path.join(

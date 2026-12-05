@@ -608,6 +608,14 @@ Future<Uint8List> buildPlanPdfBytes(
               "${s.t("drawing_scale_note")} · Electro Engineer Drawing Studio · engine $engineVersion",
               textDirection: dir,
               style: pw.TextStyle(font: font, fontSize: 7.5, color: PdfColors.grey700)),
+          if (plan.placedObjects.isNotEmpty)
+            pw.Text(
+                isAr
+                    ? "الأثاث والمعدات للعرض والتخطيط فقط — لا تحجب الضوء في الحساب"
+                    : "Furniture and equipment are for layout only — they do not obstruct light in the calculation",
+                textDirection: dir,
+                style: pw.TextStyle(
+                    font: font, fontSize: 7.5, color: PdfColors.grey700)),
         ],
       ),
     ),

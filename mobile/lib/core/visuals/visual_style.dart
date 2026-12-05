@@ -228,6 +228,8 @@ class VisualTextPainter {
           fontSize: fontSize,
           fontWeight: fontWeight,
           height: 1.05,
+          fontFamily: "Roboto",
+          fontFamilyFallback: const ["NotoSansArabic", "sans-serif"],
         ),
       )
       ..textAlign = align

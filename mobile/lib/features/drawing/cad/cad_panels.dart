@@ -6,6 +6,7 @@ import "package:material_ui/material_ui.dart";
 
 import "../../../core/calc/calc_result.dart";
 import "../../../core/calc/drawing.dart";
+import "../../../core/calc/models3d.dart";
 import "../../../core/calc/photometry.dart";
 import "../../../core/l10n/app_strings.dart";
 import "../../../core/lighting/luminaire_models.dart";
@@ -162,6 +163,11 @@ class CadObjectTree extends StatelessWidget {
               "${d.id} · ${cadDimensionValue(d).text} m"),
         for (final l in state.labels)
           tile(selLabel(l.id), Icons.text_fields, "${l.id} · ${l.text}"),
+        for (final o in plan.placedObjects)
+          tile(
+              selObject(o.id),
+              Icons.chair_outlined,
+              "${o.id} · ${o.label ?? (s.t("app_title").contains("المهندس") ? (model3dDefById(o.modelId)?.nameAr ?? o.modelId) : (model3dDefById(o.modelId)?.nameEn ?? o.modelId))}"),
       ],
     );
   }
@@ -419,11 +425,16 @@ class CadLiveCalcStrip extends StatelessWidget {
   final AppStrings strings;
   final CadLiveCalc? live;
   final String? roomName;
+
+  /// Phase 15B: show the layout-only photometrics caveat when the
+  /// active room contains placed 3D-library objects.
+  final bool hasPlacedObjects;
   const CadLiveCalcStrip({
     super.key,
     required this.strings,
     required this.live,
     required this.roomName,
+    this.hasPlacedObjects = false,
   });
 
   @override
@@ -497,6 +508,19 @@ class CadLiveCalcStrip extends StatelessWidget {
                     : "${l.leni!.toStringAsFixed(2)} kWh/m²·yr",
                 pass: null,
                 sub: l.leniFd1 ? s.t("cad_leni_fd1_note") : null,
+              ),
+            ],
+            if (hasPlacedObjects) ...[
+              const SizedBox(width: 10),
+              Tooltip(
+                message: s.t("app_title").contains("المهندس")
+                    ? model3dCaveatAr
+                    : model3dCaveatEn,
+                child: Text(
+                  s.t("cad_model_caveat_short"),
+                  key: const Key("cad_model_caveat_strip"),
+                  style: theme.textTheme.bodySmall,
+                ),
               ),
             ],
           ],

@@ -645,7 +645,7 @@ void main() {
         {"id": "S1", "kind": "socket", "room_id": "R1", "x": 1, "y": 1}
       ],
     });
-    expect(plan.layers.length, 10);
+    expect(plan.layers.length, 12);
     expect(plan.layers.first.id, "walls");
     expect(plan.layers.first.color, "#212121");
     expect(plan.layers.map((l) => l.id), [
@@ -658,8 +658,11 @@ void main() {
       "dimensions",
       "labels",
       "circuits",
-      "background"
+      "background",
+      "furniture",
+      "equipment"
     ]);
+    expect(plan.placedObjects, isEmpty);
     expect(plan.walls, isEmpty);
     expect(plan.dimensions, isEmpty);
     expect(plan.labels, isEmpty);

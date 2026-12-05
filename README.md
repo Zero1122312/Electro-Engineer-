@@ -13,7 +13,7 @@ electro-engineer/
 ├── calculation_engine/    Python engine (zero runtime deps) + reference_vectors.json
 ├── knowledge_core/        Codes Library seed dataset + search (Phase 2)
 ├── backend/               FastAPI backend: standards, projects, calculations, lighting, panels, power, fire/ELV (Phases 2-6)
-├── tests/                 pytest suite (527 tests, 89% engine coverage)
+├── tests/                 pytest suite (566 tests, 89% engine coverage)
 ├── mobile/                Flutter app (Riverpod, ar/en, dark/light, calculators, PDF export)
 ├── .github/workflows/     CI: Python tests + Flutter analyze/test/APK build
 └── PHASE1_REPORT.md       Phase reports: PHASE1-6_REPORT.md (+ PHASE2-6_NOTES.md)
@@ -30,14 +30,14 @@ electro-engineer/
 - PDF export of any calculation result (Arabic font bundled: Noto Sans Arabic, OFL).
 - Projects and AI tabs are honest placeholders in Phase 1 (data model in Phase 2; AI Engineer in Phase 6).
 
-## Current versions and test state (2026-12-05, Phase 15A)
+## Current versions and test state (2026-12-05, Phase 15B1)
 
-- App **1.2.1+5** · Engine **1.13.1** · API **0.14.1** — the single
+- App **1.3.0+6** · Engine **1.14.0** · API **0.15.0** — the single
   version ledger is `CHANGELOG.md`.
-- Python: **527 passed** (pytest, incl. backend API tests;
+- Python: **566 passed** (pytest, incl. backend API tests;
   engine + knowledge-core line coverage 89%).
-- Dart: **349 passed**, `flutter analyze` 0 errors
-  (line coverage 65.2%).
+- Dart: **385 passed**, `flutter analyze` 0 errors
+  (line coverage 65.8%).
 - Sign-off gate: 61 rows, 8 signed (Elsewedy 39–46), 10
   release-blocking open; review-by targets in
   `docs/SIGNOFF_DASHBOARD.md`.
@@ -51,7 +51,7 @@ electro-engineer/
 cd electro-engineer
 python3 -m venv .venv && .venv/bin/pip install pytest pytest-cov fastapi httpx pydantic
 .venv/bin/python tools/check_seed_parity.py
-.venv/bin/python -m pytest tests -q     # 527 passed
+.venv/bin/python -m pytest tests -q     # 566 passed
 ```
 
 The Flutter app ships a generated copy of the Codes Library seed
@@ -62,6 +62,15 @@ and commit both files together:
 ```bash
 .venv/bin/python -m knowledge_core.export_seed   # or: tools/check_seed_parity.py --fix
 .venv/bin/python tools/check_seed_parity.py      # byte-identity check (CI runs this too)
+```
+
+The parametric 3D catalog has the same arrangement: Python
+`calculation_engine/models3d.py` is the source of truth, and
+`mobile/lib/core/drawing/model3d_seed.dart` is generated from it
+(parity-gated by `tests/test_models3d.py::test_dart_seed_parity`):
+
+```bash
+.venv/bin/python -m calculation_engine.export_models3d_dart
 ```
 
 ## Run the app (Flutter)
@@ -107,7 +116,7 @@ Microsoft Store notes: `docs/DESKTOP_BUILD.md`. Full report:
 
 ## Engine consistency
 
-The Dart calculators mirror the Python engine formula-for-formula. Both are locked to the same hand-computed reference vectors in `calculation_engine/reference_vectors.json` (cases A–BZ), enforced by `tests/test_reference_vectors.py` and the Dart parity tests (`calc_test.dart`, `lighting_design_test.dart`, `power_design_test.dart`, `fire_elv_test.dart`, `drawing_cad_test.dart`).
+The Dart calculators mirror the Python engine formula-for-formula. Both are locked to the same hand-computed reference vectors in `calculation_engine/reference_vectors.json` (cases A–CD), enforced by `tests/test_reference_vectors.py` and the Dart parity tests (`calc_test.dart`, `lighting_design_test.dart`, `power_design_test.dart`, `fire_elv_test.dart`, `drawing_cad_test.dart`, `models3d_test.dart`).
 
 ## Phase 2–6 scope (delivered)
 
@@ -126,5 +135,7 @@ The Dart calculators mirror the Python engine formula-for-formula. Both are lock
 - **Phase 14 — Drawing Studio Pro:** CAD plan model (layers, walls, dimensions, labels) with snap/dimension/wall-closure/layer/transform calculators, full DXF CAD round-trip (walls, door swing arcs, windows, dimension geometry; E-LITE layer), a CAD/DIALux-style drawing workspace (ribbon, layers, inspector, live lux/UGR strip, luminaire catalog) and a realistic-shaded 3D mode alongside false-colour. See `PHASE14_REPORT.md`.
 
 - **Phase 15A — Build hardening (2026-12-05):** response to an external code review (Claude): Noto Sans Arabic fonts vendored in-repo with the OFL license file (no CI download from a moving branch), seed-parity check script + CI gate, review-by target dates for all blocking/high sign-off rows with a generated dashboard (`tools/generate_signoff_dashboard.py`), per-result verification badges on cable/lighting result headers, truth-passed test counts/versions, and a CI v2 workflow ready to paste (`docs/CI_WORKFLOW_V2.md`). See `PHASE15A_REPORT.md` and `CLAUDE_REVIEW_RESPONSE.md`.
+
+- **Phase 15B1 — Parametric 3D library core (2026-12-05):** code-drawn model engine (boxes/cylinders/prisms from metre parameters; footprint + mesh from the same parameters) with five models (desk, office chair, double bed, surface panel, AC indoor unit), `placed_objects` plan schema v2 (backward-compatible), Drawing Studio placement (catalog sheet, ghost, R-key rotate, inspector dimension editing), realistic-3D mesh rendering at true dimensions, and the layout-only photometrics caveat (furniture never changes lux calculations). See `PHASE15B1_REPORT.md`. 15B2 adds the full catalog incl. kitchen/bathroom, collisions and wall snap; 15B3 adds DXF BLOCK/INSERT and BOQ links.
 
 Licensed-table verification remains gated on reviewer sign-off (`docs/TABLE_VERIFICATION.md`).

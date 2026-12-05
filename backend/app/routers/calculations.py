@@ -57,6 +57,8 @@ from calculation_engine import (
     drawing_snap_point,
     drawing_suggest_layout,
     drawing_transform,
+    model3d_catalog,
+    model3d_geometry,
     drawing_validate_plan,
     ai_answer,
     codes_qa,
@@ -140,6 +142,8 @@ _CALCULATORS = {
     "drawing_room_walls": drawing_room_walls,
     "drawing_layer_objects": drawing_layer_objects,
     "drawing_transform": drawing_transform,
+    "model3d_geometry": model3d_geometry,
+    "model3d_catalog": model3d_catalog,
 }
 
 

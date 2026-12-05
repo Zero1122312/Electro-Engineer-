@@ -13,7 +13,7 @@ client = TestClient(app)
 
 def test_health_engine_version():
     body = client.get("/health").json()
-    assert body["engine_version"] == "1.13.1"
+    assert body["engine_version"] == "1.14.0"
 
 
 def test_suggest_layout_endpoint():
@@ -164,7 +164,7 @@ def test_cad_transform_endpoint_and_dispatch():
             "calculator": calculator, "inputs": inputs})
         assert r.status_code == 200, calculator
         assert r.json()["values"][key] == expected, calculator
-        assert r.json()["engine_version"] == "1.13.1"
+        assert r.json()["engine_version"] == "1.14.0"
 
 
 def test_cad_export_import_round_trip_endpoints():
@@ -189,3 +189,27 @@ def test_validation_surfaces_422():
     r = client.post("/drawing/route", json={"inputs": {"plan": {"rooms": []}}})
     assert r.status_code == 422
     assert r.json()["detail"]["field"] == "plan.rooms"
+
+
+def test_models3d_endpoints_and_dispatch():
+    r = client.post("/drawing/models3d/geometry", json={"inputs": {
+        "model_id": "desk", "params": {"width_m": 1.6, "drawers": 2}}})
+    assert r.status_code == 200
+    values = r.json()["values"]
+    assert values["footprint_area_m2"] == 0.96
+    assert values["face_count"] == 24
+
+    r = client.post("/drawing/models3d/catalog", json={"inputs": {}})
+    assert r.status_code == 200
+    assert r.json()["values"]["model_count"] == 5
+
+    r = client.post("/calculations/run", json={
+        "calculator": "model3d_geometry",
+        "inputs": {"model_id": "ac_indoor", "params": {"hp": 3.0}}})
+    assert r.status_code == 200
+    assert r.json()["values"]["load_w"] == 2400.0
+
+    r = client.post("/drawing/models3d/geometry", json={"inputs": {
+        "model_id": "desk", "params": {"width_m": 3.0}}})
+    assert r.status_code == 422
+    assert r.json()["detail"]["field"] == "params.width_m"

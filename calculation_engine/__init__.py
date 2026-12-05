@@ -74,6 +74,16 @@ from .lighting_design import (
     point_illuminance_direct,
 )
 from .loads import load_schedule
+from .models3d import (
+    CATALOG as MODEL3D_CATALOG,
+    MODEL3D_CAVEAT,
+    PALETTE as MODEL3D_PALETTE,
+    build_model,
+    model3d_catalog,
+    model3d_geometry,
+    model_geometry,
+    resolve_params,
+)
 from .panels import design_panel, fault_level, required_disconnection_time_s
 from .power import (
     earthing_resistance,
@@ -204,6 +214,14 @@ __all__ = [
     "drawing_room_walls",
     "drawing_layer_objects",
     "drawing_transform",
+    "model3d_geometry",
+    "model3d_catalog",
+    "model_geometry",
+    "build_model",
+    "resolve_params",
+    "MODEL3D_CATALOG",
+    "MODEL3D_PALETTE",
+    "MODEL3D_CAVEAT",
     "object_layer",
     "DEFAULT_LAYERS",
     "parse_dxf_entities",

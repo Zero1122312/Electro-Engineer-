@@ -63,6 +63,12 @@ swing ARC on A-DOOR, windows as triple lines on A-WINDOW and
 dimensions as full extension/dimension/tick geometry on A-DIMS;
 import reconstructs walls, openings and dimensions from that
 geometry (see docs/ENGINEERING_RULES.md §13).
+
+Phase 15B adds ``placed_objects`` (parametric 3D-library furniture /
+equipment, ``schema_version`` 2) to the plan model, backward
+compatible like the Phase 14 extensions; geometry lives in
+``models3d.py``. Placed objects are layout-only: they never change
+lux, routing or protection calculations.
 """
 
 from __future__ import annotations
@@ -76,6 +82,13 @@ from .clause_links import clause_refs_for
 from .fire_elv import DETECTOR_GUIDANCE, MIN_WALL_DISTANCE_M, _detector_band
 from .lighting_design import SPACE_TYPES, lighting_layout, lighting_point_grid
 from .luminaires import get_seed_luminaire
+from .models3d import (
+    CATALOG as _MODEL3D_CATALOG,
+    MODEL3D_CAVEAT,
+    category_layer as _model3d_category_layer,
+    resolve_params as _model3d_resolve_params,
+    validate_material_overrides as _model3d_validate_materials,
+)
 from .panels import design_panel
 from .result import ENGINE_VERSION, CalculationResult
 from .validation import (
@@ -144,6 +157,9 @@ DEFAULT_LAYERS = [
     {"id": "labels", "name": "Labels", "color": "#4a148c", "visible": True, "locked": False},
     {"id": "circuits", "name": "Circuits", "color": "#7d3c98", "visible": True, "locked": False},
     {"id": "background", "name": "Background", "color": "#b0b7bd", "visible": True, "locked": False},
+    # Phase 15B parametric 3D library layers.
+    {"id": "furniture", "name": "Furniture", "color": "#8D6E63", "visible": True, "locked": False},
+    {"id": "equipment", "name": "Equipment", "color": "#455A64", "visible": True, "locked": False},
 ]
 _LAYER_COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 # Device kind -> effective plan layer (Phase 14 object_layer mapping).
@@ -399,6 +415,89 @@ def _validate_label(prefix: str, raw: Any) -> dict[str, Any]:
     }
 
 
+def _validate_placed_object(prefix: str, raw: Any,
+                            panel_ids: list[str],
+                            circuit_ids: list[str]) -> dict[str, Any]:
+    """Validate one Phase 15B placed 3D-library object.
+
+    Known parametric models are fully validated (params resolved
+    against the catalog schema). Unknown model ids / sources (e.g. a
+    future ``gltf`` object written by a newer app) are preserved
+    verbatim except for the id check, so an older engine never
+    silently deletes objects it cannot render.
+    """
+    if not isinstance(raw, dict):
+        raise ValidationError(prefix, "must be a placed-object dict")
+    obj_id = require_non_empty_str(f"{prefix}.id", raw.get("id"))
+    model_id = require_non_empty_str(f"{prefix}.model_id", raw.get("model_id"))
+    source = str(raw.get("source") or "parametric").strip().lower()
+    if source != "parametric" or model_id not in _MODEL3D_CATALOG:
+        preserved = dict(raw)
+        preserved["id"] = obj_id
+        preserved["model_id"] = model_id
+        preserved["source"] = source
+        return preserved
+    model = _MODEL3D_CATALOG[model_id]
+    points = raw.get("points")
+    if points is not None:
+        if not isinstance(points, list) or len(points) < 2:
+            raise ValidationError(f"{prefix}.points",
+                                  "must list at least 2 [x, y] points")
+        clean_points = []
+        for j, pt in enumerate(points):
+            if not isinstance(pt, (list, tuple)) or len(pt) != 2:
+                raise ValidationError(f"{prefix}.points[{j}]",
+                                      "must be an [x, y] pair")
+            clean_points.append([
+                require_number(f"{prefix}.points[{j}][0]", pt[0]),
+                require_number(f"{prefix}.points[{j}][1]", pt[1]),
+            ])
+        points = clean_points
+    panel_id = raw.get("panel_id")
+    if panel_id is not None:
+        panel_id = require_non_empty_str(f"{prefix}.panel_id", panel_id)
+        if panel_id not in panel_ids:
+            raise ValidationError(f"{prefix}.panel_id",
+                                  f"unknown panel {panel_id!r}")
+    circuit_id = raw.get("circuit_id")
+    if circuit_id is not None:
+        circuit_id = require_non_empty_str(f"{prefix}.circuit_id", circuit_id)
+        if circuit_id not in circuit_ids:
+            raise ValidationError(f"{prefix}.circuit_id",
+                                  f"unknown circuit {circuit_id!r}")
+    params = raw.get("params") or {}
+    # Resolve (validates ranges / unknown keys) but persist overrides
+    # only, so catalog default improvements reach untouched objects.
+    _model3d_resolve_params(model_id, params, prefix=f"{prefix}.params")
+    materials = _model3d_validate_materials(
+        model_id, raw.get("material_overrides"),
+        prefix=f"{prefix}.material_overrides")
+    out: dict[str, Any] = {
+        "id": obj_id,
+        "model_id": model_id,
+        "source": "parametric",
+        "rotation_deg": require_number(
+            f"{prefix}.rotation_deg", raw.get("rotation_deg", 0.0)) % 360.0,
+        "mount_height_m": require_non_negative(
+            f"{prefix}.mount_height_m",
+            raw.get("mount_height_m", model["default_mount_height_m"])),
+        "params": dict(params),
+        "material_overrides": materials,
+    }
+    if points is not None:
+        out["points"] = points
+    else:
+        out["x"] = require_number(f"{prefix}.x", raw.get("x"))
+        out["y"] = require_number(f"{prefix}.y", raw.get("y"))
+    if raw.get("label") is not None:
+        out["label"] = require_non_empty_str(f"{prefix}.label", raw.get("label"))
+    if panel_id is not None:
+        out["panel_id"] = panel_id
+    if circuit_id is not None:
+        out["circuit_id"] = circuit_id
+    return out
+
+
 def _validate_plan(plan: Any) -> dict[str, Any]:
     if not isinstance(plan, dict):
         raise ValidationError("plan", "must be a plan dict")
@@ -541,12 +640,27 @@ def _validate_plan(plan: Any) -> dict[str, Any]:
     if len(set(label_ids)) != len(label_ids):
         raise ValidationError("plan.labels", "label ids must be unique")
 
+    placed_objects = []
+    for i, raw in enumerate(plan.get("placed_objects") or []):
+        placed_objects.append(_validate_placed_object(
+            f"plan.placed_objects[{i}]", raw, panel_ids, circuit_ids))
+    placed_ids = [o["id"] for o in placed_objects]
+    if len(set(placed_ids)) != len(placed_ids):
+        raise ValidationError("plan.placed_objects",
+                              "placed object ids must be unique")
+
     background = _validate_background(plan.get("background"))
     out = {
         "name": str(plan.get("name") or "Floor plan"),
         "rooms": rooms, "panels": panels, "circuits": circuits, "devices": devices,
         "layers": layers, "walls": walls, "dimensions": dimensions, "labels": labels,
+        "placed_objects": placed_objects,
     }
+    # schema_version 2 marks plans carrying Phase 15B placed objects;
+    # absent means 1 (pre-15B plans load unchanged).
+    raw_schema = plan.get("schema_version")
+    if placed_objects or (isinstance(raw_schema, int) and raw_schema >= 2):
+        out["schema_version"] = 2
     if background is not None:
         out["background"] = background
     return out
@@ -676,6 +790,9 @@ def object_layer(obj: dict[str, Any], kind: str) -> str:
         return obj.get("layer") or "labels"
     if kind == "circuit":
         return "circuits"
+    if kind == "placed_object":
+        return obj.get("layer") or _model3d_category_layer(
+            str(obj.get("model_id") or ""))
     if kind == "background":
         return "background"
     raise ValidationError("kind", f"unknown object kind {kind!r}")
@@ -1177,6 +1294,12 @@ def drawing_validate_plan(
         entry = {"severity": severity, "code": code, "message": message}
         entry.update({k: v for k, v in refs.items() if v is not None})
         issues.append(entry)
+
+    # --- Phase 15B placed 3D-library objects ------------------------------
+    if p["placed_objects"]:
+        issue("warning", "model3d_layout_only",
+              f"{len(p['placed_objects'])} placed 3D-library object(s): "
+              f"{MODEL3D_CAVEAT}")
 
     # --- containment + assignment -------------------------------------------
     for d in p["devices"]:
@@ -1754,6 +1877,9 @@ def drawing_layer_objects(
     for circuit in p["circuits"]:
         if object_layer(circuit, "circuit") == wanted:
             object_ids.append(circuit["id"])
+    for placed in p["placed_objects"]:
+        if object_layer(placed, "placed_object") == wanted:
+            object_ids.append(placed["id"])
     if wanted == "background" and p.get("background") is not None:
         object_ids.append("background")
     return CalculationResult(
@@ -1771,7 +1897,7 @@ def drawing_layer_objects(
                f"{'locked' if layer['locked'] else 'unlocked'})."],
         assumptions=[
             DRAWING_DISCLAIMER,
-            "Effective layer: rooms->walls, openings->openings, luminaires->lighting, detectors/sounders->fire, sockets/switches/panels->power, cameras->elv, circuits->circuits, background->background; walls/dimensions/labels carry their own layer.",
+            "Effective layer: rooms->walls, openings->openings, luminaires->lighting, detectors/sounders->fire, sockets/switches/panels->power, cameras->elv, circuits->circuits, 3D-library furniture->furniture, equipment->equipment, background->background; walls/dimensions/labels carry their own layer.",
         ],
         warnings=[],
         references=["Plan layer model, Phase 14"],
@@ -2214,6 +2340,13 @@ def drawing_export(
             "dimension_count": len(p["dimensions"]),
             "label_count": len(p["labels"]),
             "opening_count": opening_count,
+            "placed_object_count": len(p["placed_objects"]),
+            "furniture_count": sum(
+                1 for o in p["placed_objects"]
+                if object_layer(o, "placed_object") == "furniture"),
+            "equipment_count": sum(
+                1 for o in p["placed_objects"]
+                if object_layer(o, "placed_object") == "equipment"),
             "svg": svg,
             "dxf": dxf,
             "svg_bytes": len(svg.encode("utf-8")),
@@ -2236,6 +2369,7 @@ def drawing_export(
             DRAWING_DISCLAIMER,
             "DXF is a minimal R12 subset (LINE/CIRCLE/TEXT/ARC) — walls are double lines, doors leaf + swing arc, dimensions extension/dimension/tick geometry; device symbols are circles with text tags, not CAD blocks; refine in AutoCAD for issued drawings.",
             "Walls export from explicit plan walls when present, else one wall per room edge at the room wall thickness.",
+            "Placed 3D-library objects (Phase 15B) are counted in the export summary; their footprints join the SVG/PDF in 15B2 and DXF BLOCK/INSERT in 15B3.",
         ],
         warnings=[],
         references=["DXF R12 ASCII subset; SVG 1.1"],

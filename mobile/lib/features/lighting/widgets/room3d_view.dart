@@ -2,7 +2,10 @@ import "dart:math";
 
 import "package:flutter/material.dart";
 
+import "../../../core/calc/calc_result.dart";
+import "../../../core/calc/models3d.dart";
 import "../../../core/calc/photometry.dart";
+import "../../../core/drawing/model3d_models.dart";
 import "../../../core/l10n/app_strings.dart";
 import "../../../core/lighting/lighting_design.dart";
 import "../../../core/lighting/luminaire_models.dart";
@@ -459,6 +462,80 @@ List<Room3DQuad> buildRealisticRoom3DQuads({
   return quads;
 }
 
+/// Phase 15B realistic-mode quads for placed 3D-library objects
+/// (room-local coordinates). Each mesh face is backface-culled
+/// against the orbit view direction and shaded Lambert-style: face
+/// illuminance = floor grid mean × factor, where the factor is 1.0
+/// for top faces (normal z > 0.9) and max(0.25, n·L) otherwise,
+/// with L pointing from the face centre toward the ceiling centre.
+/// The section cut drops faces entirely above 1.2 m. Furniture is
+/// visual only — it never changes the photometric calculation.
+List<Room3DQuad> buildModelObjectQuads({
+  required List<PlacedObject> placedObjects,
+  required double floorMeanLux,
+  required double roomLengthM,
+  required double roomWidthM,
+  required double ceilingM,
+  required double azimuthDeg,
+  required double elevationDeg,
+  bool section = false,
+}) {
+  final a = azimuthDeg * pi / 180;
+  final e = elevationDeg * pi / 180;
+  final viewDir = (-sin(a), cos(a), -sin(e));
+  final lightTarget = (roomLengthM / 2, roomWidthM / 2, ceilingM);
+  final quads = <Room3DQuad>[];
+  for (final obj in placedObjects) {
+    if (obj.raw != null) continue;
+    List<ModelMeshFace> faces;
+    Map<String, String> materials;
+    try {
+      faces = placedObjectMesh(obj);
+      materials = placedObjectMaterials(obj);
+    } on CalcValidationException {
+      continue;
+    }
+    for (final face in faces) {
+      if (section &&
+          face.verts.every((p) => p.$3 > room3dSectionHeightM)) {
+        continue;
+      }
+      final n = face.normal;
+      final dotView = n.$1 * viewDir.$1 + n.$2 * viewDir.$2 + n.$3 * viewDir.$3;
+      if (dotView >= 0) continue; // backface
+      final c = (
+        face.verts.fold<double>(0, (sum, p) => sum + p.$1) / face.verts.length,
+        face.verts.fold<double>(0, (sum, p) => sum + p.$2) / face.verts.length,
+        face.verts.fold<double>(0, (sum, p) => sum + p.$3) / face.verts.length,
+      );
+      final lx = lightTarget.$1 - c.$1;
+      final ly = lightTarget.$2 - c.$2;
+      final lz = lightTarget.$3 - c.$3;
+      final llen = sqrt(lx * lx + ly * ly + lz * lz);
+      final dotLight =
+          llen <= 0 ? 0.0 : (n.$1 * lx + n.$2 * ly + n.$3 * lz) / llen;
+      final factor = n.$3 > 0.9 ? 1.0 : max(0.25, dotLight);
+      final base = Color(model3dPaletteArgb(
+          materials[face.material] ?? "grey_metal"));
+      quads.add(Room3DQuad(
+        points: face.verts,
+        color: shadedColor3d(base, floorMeanLux * factor),
+        depth: _quadDepth3d(
+          face.verts,
+          lengthM: roomLengthM,
+          widthM: roomWidthM,
+          ceilingM: ceilingM,
+          azimuthDeg: azimuthDeg,
+          elevationDeg: elevationDeg,
+        ),
+        kind: "model:${obj.modelId}",
+      ));
+    }
+  }
+  quads.sort((x, y) => y.depth.compareTo(x.depth));
+  return quads;
+}
+
 /// Interactive 3D room view: false-colour (Phase 13) and realistic
 /// shaded mode with orbit controls (Phase 14).
 ///
@@ -489,6 +566,10 @@ class Room3DView extends StatefulWidget {
   /// either way.
   final bool showControls;
 
+  /// Phase 15B placed 3D-library objects in room-local coordinates
+  /// (rendered in realistic mode; false-colour is unchanged).
+  final List<PlacedObject> placedObjects;
+
   const Room3DView({
     super.key,
     required this.outcome,
@@ -502,6 +583,7 @@ class Room3DView extends StatefulWidget {
     this.height = 340,
     this.initialMode = Room3DMode.falseColour,
     this.showControls = true,
+    this.placedObjects = const [],
   });
 
   @override
@@ -737,6 +819,7 @@ class _Room3DViewState extends State<Room3DView> {
                     wallHeightM: _wallHeight,
                     section: _section,
                     pan: _pan,
+                    placedObjects: widget.placedObjects,
                   ),
                   size: Size.infinite,
                 ),
@@ -799,6 +882,16 @@ class _Room3DViewState extends State<Room3DView> {
           const SizedBox(height: 4),
           Text(s.t("view3d_orbit_hint"), style: theme.textTheme.bodySmall),
         ],
+        if (widget.placedObjects.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text(
+            s.t("app_title").contains("المهندس")
+                ? model3dCaveatAr
+                : model3dCaveatEn,
+            key: const Key("room3d_model_caveat"),
+            style: theme.textTheme.bodySmall,
+          ),
+        ],
       ],
     );
   }
@@ -827,6 +920,9 @@ class Room3DPainter extends CustomPainter {
 
   /// Two-finger pan offset applied to the projection origin.
   final Offset pan;
+
+  /// Phase 15B placed 3D-library objects (room-local), realistic mode.
+  final List<PlacedObject> placedObjects;
   final VisualTextPainter _text = VisualTextPainter();
 
   Room3DPainter({
@@ -845,6 +941,7 @@ class Room3DPainter extends CustomPainter {
     this.wallHeightM,
     this.section = false,
     this.pan = Offset.zero,
+    this.placedObjects = const [],
   });
 
   /// Wall height after the section clip, clamped to the ceiling.
@@ -1124,6 +1221,19 @@ class Room3DPainter extends CustomPainter {
       wallHeightM: wallHeightM,
       section: section,
     );
+    if (placedObjects.isNotEmpty) {
+      quads.addAll(buildModelObjectQuads(
+        placedObjects: placedObjects,
+        floorMeanLux: meanLux3d(outcome.grid),
+        roomLengthM: length,
+        roomWidthM: width,
+        ceilingM: ceilingM,
+        azimuthDeg: azimuth,
+        elevationDeg: elevation,
+        section: section,
+      ));
+      quads.sort((a, b) => b.depth.compareTo(a.depth));
+    }
     for (final quad in quads) {
       final path = pathOf(quad.points);
       fill.color = quad.color;
@@ -1204,5 +1314,6 @@ class Room3DPainter extends CustomPainter {
       old.mode != mode ||
       old.wallHeightM != wallHeightM ||
       old.section != section ||
-      old.pan != pan;
+      old.pan != pan ||
+      old.placedObjects != placedObjects;
 }

@@ -6,6 +6,8 @@ library;
 import "package:material_ui/material_ui.dart";
 
 import "../../../core/calc/drawing.dart";
+import "../../../core/calc/models3d.dart";
+import "../../../core/drawing/model3d_seed.dart";
 import "../../../core/l10n/app_strings.dart";
 import "../../../core/lighting/luminaire_models.dart";
 import "../../../core/lighting/luminaire_seed.dart";
@@ -24,6 +26,7 @@ class CadInspector extends StatelessWidget {
   final void Function(CadLabel label) onLabelChanged;
   final void Function(PlanDevice device, Luminaire luminaire)
       onDeviceLuminaire;
+  final void Function(PlacedObject object) onPlacedObjectChanged;
   final VoidCallback onBulkMove;
   final VoidCallback onBulkRotate;
   final VoidCallback onBulkMirror;
@@ -42,6 +45,7 @@ class CadInspector extends StatelessWidget {
     required this.onDimChanged,
     required this.onLabelChanged,
     required this.onDeviceLuminaire,
+    required this.onPlacedObjectChanged,
     required this.onBulkMove,
     required this.onBulkRotate,
     required this.onBulkMirror,
@@ -123,8 +127,252 @@ class CadInspector extends StatelessWidget {
       "wall" => _wall(context, id),
       "dim" => _dim(context, id),
       "label" => _label(context, id),
+      "object" => _placedObject(context, id),
       _ => const SizedBox.shrink(),
     };
+  }
+
+  /// Phase 15B placed-object editor: dimensions/params in metres
+  /// with range validation (invalid input shows the range message
+  /// and does not commit; the engine is the backstop).
+  Widget _placedObject(BuildContext context, String id) {
+    final s = strings;
+    final theme = Theme.of(context);
+    final obj = state.plan.placedObjects.where((e) => e.id == id).firstOrNull;
+    if (obj == null) return const SizedBox.shrink();
+    if (obj.raw != null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _header(context, "${obj.id} · ${obj.modelId}"),
+          Text(s.t("cad_model_unknown_note"), style: theme.textTheme.bodySmall),
+        ],
+      );
+    }
+    final def = model3dDefById(obj.modelId)!;
+    final isArabic = s.t("app_title").contains("المهندس");
+    final resolved = resolveModelParams(obj.modelId, obj.params);
+    final geo = placedObjectGeometry(obj);
+
+    void setParam(String key, double value) {
+      final next = {...obj.params, key: value};
+      // Drop overrides that equal the catalog default (keeps JSON small).
+      final def0 = def.paramByKey(key);
+      if (def0 != null && (value - def0.defaultValue).abs() <= 1e-9) {
+        next.remove(key);
+      }
+      onPlacedObjectChanged(obj.copyWith(params: next));
+    }
+
+    Widget rangedNum(ModelParamDef p) {
+      final value = resolved[p.key]!;
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: TextFormField(
+          key: Key("cad_insp_model_${p.key}"),
+          initialValue: value == value.roundToDouble()
+              ? value.toInt().toString()
+              : value.toString(),
+          keyboardType: const TextInputType.numberWithOptions(
+              decimal: true, signed: true),
+          textDirection: TextDirection.ltr,
+          decoration: InputDecoration(
+            labelText:
+                "${isArabic ? p.labelAr : p.labelEn} (${s.t("cad_model_unit_m")})",
+            helperText: "${p.min} – ${p.max}",
+            border: const OutlineInputBorder(),
+            isDense: true,
+          ),
+          onFieldSubmitted: (v) {
+            final parsed = double.tryParse(v.trim());
+            if (parsed == null) return;
+            if (parsed < (p.min ?? double.negativeInfinity) ||
+                parsed > (p.max ?? double.infinity)) {
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                  content: Text(
+                      "${s.t("cad_model_range")}: ${p.min} – ${p.max}")));
+              return;
+            }
+            setParam(p.key, parsed);
+          },
+        ),
+      );
+    }
+
+    Widget enumDropdown(ModelParamDef p) {
+      return DropdownButtonFormField<double>(
+        key: Key("cad_insp_model_${p.key}"),
+        initialValue: resolved[p.key],
+        decoration: InputDecoration(
+            labelText: isArabic ? p.labelAr : p.labelEn),
+        items: [
+          for (final c in p.choices)
+            DropdownMenuItem(
+                value: c,
+                child: Text(c == c.roundToDouble()
+                    ? c.toInt().toString()
+                    : c.toString())),
+        ],
+        onChanged: (v) {
+          if (v == null) return;
+          // Changing a preset-driving enum (panel ways / AC hp)
+          // clears the dimension overrides it presets, so the new
+          // preset size applies immediately.
+          final next = {...obj.params, p.key: v};
+          if (p.key == "ways") {
+            next.remove("width_m");
+            next.remove("height_m");
+          } else if (p.key == "hp") {
+            next.remove("width_m");
+            next.remove("load_w");
+          }
+          final def0 = def.paramByKey(p.key);
+          if (def0 != null && (v - def0.defaultValue).abs() <= 1e-9) {
+            next.remove(p.key);
+          }
+          onPlacedObjectChanged(obj.copyWith(params: next));
+        },
+      );
+    }
+
+    Widget intDropdown(ModelParamDef p) {
+      final lo = (p.min ?? 0).round();
+      final hi = (p.max ?? 0).round();
+      return DropdownButtonFormField<int>(
+        key: Key("cad_insp_model_${p.key}"),
+        initialValue: resolved[p.key]!.round(),
+        decoration: InputDecoration(
+            labelText: isArabic ? p.labelAr : p.labelEn),
+        items: [
+          for (var v = lo; v <= hi; v++)
+            DropdownMenuItem(value: v, child: Text("$v")),
+        ],
+        onChanged: (v) {
+          if (v != null) setParam(p.key, v.toDouble());
+        },
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _header(
+            context, "${obj.id} · ${isArabic ? def.nameAr : def.nameEn}"),
+        _text(context, "cad_insp_model_label", s.t("cad_prop_name"),
+            obj.label ?? "", (v) {
+          onPlacedObjectChanged(
+              obj.copyWith(label: v.trim().isEmpty ? null : v.trim()));
+        }),
+        _num(context, "cad_insp_x", s.t("cad_prop_x"), obj.x,
+            (v) => onPlacedObjectChanged(obj.copyWith(x: v))),
+        _num(context, "cad_insp_y", s.t("cad_prop_y"), obj.y,
+            (v) => onPlacedObjectChanged(obj.copyWith(y: v))),
+        _num(context, "cad_insp_rotation", s.t("cad_prop_rotation"),
+            obj.rotationDeg,
+            (v) => onPlacedObjectChanged(
+                obj.copyWith(rotationDeg: v % 360.0))),
+        Wrap(
+          spacing: 6,
+          children: [
+            for (final angle in [0.0, 90.0, 180.0, 270.0])
+              ChoiceChip(
+                key: Key("cad_insp_rot_${angle.toInt()}"),
+                label: Text("${angle.toInt()}°"),
+                selected: obj.rotationDeg == angle,
+                onSelected: (_) => onPlacedObjectChanged(
+                    obj.copyWith(rotationDeg: angle)),
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        if (def.mount == "wall")
+          _num(context, "cad_insp_mount", s.t("cad_prop_mount_height"),
+              obj.mountHeightM, (v) {
+            if (v >= 0) {
+              onPlacedObjectChanged(obj.copyWith(mountHeightM: v));
+            }
+          }),
+        for (final p in def.params)
+          if (p.kind == "enum")
+            enumDropdown(p)
+          else if (p.kind == "int")
+            intDropdown(p)
+          else
+            rangedNum(p),
+        const SizedBox(height: 4),
+        for (final slot in def.materials.keys)
+          DropdownButtonFormField<String>(
+            key: Key("cad_insp_mat_$slot"),
+            initialValue: placedObjectMaterials(obj)[slot],
+            decoration: InputDecoration(
+                labelText: "${s.t("cad_model_material")} · $slot"),
+            items: [
+              for (final e in model3dPalette.entries)
+                DropdownMenuItem(
+                  value: e.key,
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 14,
+                        height: 14,
+                        decoration: BoxDecoration(
+                          color: Color(model3dPaletteArgb(e.key)),
+                          border: Border.all(color: theme.dividerColor),
+                          borderRadius: BorderRadius.circular(3),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(e.key),
+                    ],
+                  ),
+                ),
+            ],
+            onChanged: (v) {
+              if (v == null) return;
+              final next = {...obj.materialOverrides, slot: v};
+              if (def.materials[slot] == v) next.remove(slot);
+              onPlacedObjectChanged(obj.copyWith(materialOverrides: next));
+            },
+          ),
+        if (def.id == "panel_surface")
+          DropdownButtonFormField<String?>(
+            key: const Key("cad_insp_model_panel_link"),
+            initialValue: obj.panelId,
+            decoration:
+                InputDecoration(labelText: s.t("cad_model_link_panel")),
+            items: [
+              DropdownMenuItem<String?>(
+                  value: null, child: Text(s.t("drawing_no_circuit"))),
+              for (final p in state.plan.panels)
+                DropdownMenuItem<String?>(value: p.id, child: Text(p.name)),
+            ],
+            onChanged: (v) =>
+                onPlacedObjectChanged(obj.copyWith(panelId: v)),
+          ),
+        if (def.id == "ac_indoor")
+          DropdownButtonFormField<String?>(
+            key: const Key("cad_insp_model_circuit_link"),
+            initialValue: obj.circuitId,
+            decoration:
+                InputDecoration(labelText: s.t("cad_prop_circuit")),
+            items: [
+              DropdownMenuItem<String?>(
+                  value: null, child: Text(s.t("drawing_no_circuit"))),
+              for (final c in state.plan.circuits)
+                DropdownMenuItem<String?>(value: c.id, child: Text(c.name)),
+            ],
+            onChanged: (v) =>
+                onPlacedObjectChanged(obj.copyWith(circuitId: v)),
+          ),
+        _readonly(context, s.t("cad_model_footprint"),
+            "${geo.footprintAreaM2.toStringAsFixed(2)} m²"),
+        _readonly(context, s.t("cad_model_bbox"),
+            "${geo.bboxWM.toStringAsFixed(2)}×${geo.bboxDM.toStringAsFixed(2)}×${geo.bboxHM.toStringAsFixed(2)} m"),
+        const SizedBox(height: 4),
+        Text(isArabic ? model3dCaveatAr : model3dCaveatEn,
+            style: theme.textTheme.bodySmall),
+      ],
+    );
   }
 
   Widget _header(BuildContext context, String title) {

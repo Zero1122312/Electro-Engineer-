@@ -28,6 +28,8 @@ from calculation_engine import (
     drawing_suggest_layout,
     drawing_transform,
     drawing_validate_plan,
+    model3d_catalog,
+    model3d_geometry,
     plan_to_dxf,
     plan_to_svg,
 )
@@ -102,6 +104,18 @@ def drawing_layer(payload: DrawingRequest) -> dict[str, Any]:
 def drawing_transform_endpoint(payload: DrawingRequest) -> dict[str, Any]:
     """CAD point transform: rotate / mirror / rectangular array."""
     return _run(drawing_transform, payload.inputs)
+
+
+@router.post("/models3d/geometry")
+def models3d_geometry_endpoint(payload: DrawingRequest) -> dict[str, Any]:
+    """Parametric 3D model geometry: footprint, bbox, volume, mesh (15B)."""
+    return _run(model3d_geometry, payload.inputs)
+
+
+@router.post("/models3d/catalog")
+def models3d_catalog_endpoint(payload: DrawingRequest) -> dict[str, Any]:
+    """Parametric 3D model catalog: schemas, defaults, mounts (15B)."""
+    return _run(model3d_catalog, payload.inputs)
 
 
 @router.post("/import-dxf")

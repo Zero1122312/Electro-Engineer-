@@ -14,6 +14,7 @@ import "dart:math";
 
 import "../../../core/calc/calc_result.dart";
 import "../../../core/calc/drawing.dart";
+import "../../../core/calc/models3d.dart";
 
 // ---------------------------------------------------------------------------
 // Tools
@@ -35,6 +36,7 @@ enum CadTool {
   placeSwitch,
   placeCamera,
   placePanel,
+  placeModel,
   array,
   copy,
   rotate,
@@ -53,6 +55,7 @@ extension CadToolInfo on CadTool {
         CadTool.dimension => "cad_hint_dimension",
         CadTool.label => "cad_hint_label",
         CadTool.placePanel => "cad_hint_place_panel",
+        CadTool.placeModel => "cad_hint_place_model",
         CadTool.array => "cad_hint_array",
         CadTool.copy => "cad_hint_copy",
         CadTool.rotate => "cad_hint_rotate",
@@ -72,7 +75,10 @@ extension CadToolInfo on CadTool {
         _ => null,
       };
 
-  bool get isPlacement => deviceKind != null || this == CadTool.placePanel;
+  bool get isPlacement =>
+      deviceKind != null ||
+      this == CadTool.placePanel ||
+      this == CadTool.placeModel;
 }
 
 // ---------------------------------------------------------------------------
@@ -86,6 +92,7 @@ String selRoom(String id) => "room:$id";
 String selWall(String id) => "wall:$id";
 String selDim(String id) => "dim:$id";
 String selLabel(String id) => "label:$id";
+String selObject(String id) => "object:$id";
 
 (String, String) parseSel(String key) {
   final i = key.indexOf(":");
@@ -180,6 +187,9 @@ const List<CadLayer> defaultCadLayers = [
   CadLayer(id: "labels", name: "Labels", color: "#4a148c"),
   CadLayer(id: "circuits", name: "Circuits", color: "#7d3c98"),
   CadLayer(id: "background", name: "Background", color: "#b0b7bd"),
+  // Phase 15B parametric 3D library layers.
+  CadLayer(id: "furniture", name: "Furniture", color: "#8D6E63"),
+  CadLayer(id: "equipment", name: "Equipment", color: "#455A64"),
 ];
 
 class CadWall {
@@ -445,9 +455,20 @@ class CadState {
         }
       }
     }
+    // Phase 15B: plans with custom layer lists gain the furniture /
+    // equipment layers once, appended (existing layers untouched).
+    final mergedLayers = layers.isEmpty
+        ? List.of(defaultCadLayers)
+        : [
+            ...layers,
+            for (final extra in defaultCadLayers)
+              if ((extra.id == "furniture" || extra.id == "equipment") &&
+                  !layers.any((l) => l.id == extra.id))
+                extra,
+          ];
     return CadState(
       plan: FloorPlan.fromJson(j),
-      layers: layers.isEmpty ? List.of(defaultCadLayers) : layers,
+      layers: mergedLayers,
       walls: [
         for (final e in (j["walls"] as List? ?? const []))
           CadWall.fromJson(Map<String, dynamic>.from(e as Map))
@@ -537,6 +558,7 @@ class CadState {
       plan.panels.length +
       plan.circuits.length +
       plan.devices.length +
+      plan.placedObjects.length +
       walls.length +
       dimensions.length +
       labels.length +
@@ -563,6 +585,10 @@ String effectiveLayerOfSel(CadState st, String selKey) {
     "dim" =>
       st.dimensions.where((d) => d.id == id).firstOrNull?.layer ?? "dimensions",
     "label" => st.labels.where((l) => l.id == id).firstOrNull?.layer ?? "labels",
+    "object" => () {
+        final obj = st.plan.placedObjects.where((o) => o.id == id).firstOrNull;
+        return obj == null ? "furniture" : placedObjectLayerId(obj);
+      }(),
     _ => "walls",
   };
 }
@@ -598,6 +624,9 @@ List<String> cadLayerObjectIds(CadState st, String layerId) {
         st.dimensions.where((d) => d.layer == layerId).map((d) => d.id));
     ids.addAll(st.labels.where((l) => l.layer == layerId).map((l) => l.id));
     if (layerId == "circuits") ids.addAll(st.plan.circuits.map((c) => c.id));
+    ids.addAll(st.plan.placedObjects
+        .where((o) => placedObjectLayerId(o) == layerId)
+        .map((o) => o.id));
     if (layerId == "background" && st.plan.background != null) {
       ids.add("background");
     }
@@ -837,6 +866,11 @@ String? cadHitTest(CadState st, double x, double y,
       }
     }
   }
+  // Phase 15B placed objects: footprint containment (topmost last).
+  for (final obj in st.plan.placedObjects.reversed) {
+    if (!okLayer(placedObjectLayerId(obj))) continue;
+    if (placedObjectHit(obj, x, y)) return selObject(obj.id);
+  }
   for (final d in st.dimensions) {
     if (!okLayer(d.layer)) continue;
     final (a, b) = cadDimLinePoints(d);
@@ -856,6 +890,29 @@ String? cadHitTest(CadState st, double x, double y,
     }
   }
   return null;
+}
+
+/// Footprint hit test for one placed 3D-library object (Phase 15B).
+/// Unknown (raw) objects hit-test against their stored bbox when
+/// present, else never hit.
+bool placedObjectHit(PlacedObject obj, double x, double y) {
+  if (obj.raw != null) {
+    final bbox = obj.raw!["bbox"];
+    final ox = (obj.raw!["x"] as num?)?.toDouble();
+    final oy = (obj.raw!["y"] as num?)?.toDouble();
+    if (bbox is Map && ox != null && oy != null) {
+      final w = (bbox["w"] as num?)?.toDouble() ?? 0;
+      final d = (bbox["d"] as num?)?.toDouble() ?? 0;
+      return (x - ox).abs() <= w / 2 && (y - oy).abs() <= d / 2;
+    }
+    return false;
+  }
+  try {
+    final geo = placedObjectGeometry(obj);
+    return pointInPolygon(x, y, geo.footprint);
+  } on CalcValidationException {
+    return false;
+  }
 }
 
 (double, double)? objectCenter(CadState st, String selKey) {
@@ -880,6 +937,10 @@ String? cadHitTest(CadState st, double x, double y,
         .firstOrNull,
     "label" =>
       st.labels.where((l) => l.id == id).map((l) => (l.x, l.y)).firstOrNull,
+    "object" => st.plan.placedObjects
+        .where((o) => o.id == id)
+        .map((o) => (o.x, o.y))
+        .firstOrNull,
     _ => null,
   };
 }
@@ -921,6 +982,24 @@ String? cadHitTest(CadState st, double x, double y,
       if (l == null) return null;
       final w = max(0.6, l.text.length * 0.18);
       return (l.x - w / 2, l.y - 0.25, l.x + w / 2, l.y + 0.25);
+    case "object":
+      final obj = st.plan.placedObjects.where((e) => e.id == id).firstOrNull;
+      if (obj == null) return null;
+      if (obj.raw != null) {
+        final bbox = obj.raw!["bbox"];
+        if (bbox is Map) {
+          final w = (bbox["w"] as num?)?.toDouble() ?? 0.6;
+          final d = (bbox["d"] as num?)?.toDouble() ?? 0.6;
+          return (obj.x - w / 2, obj.y - d / 2, obj.x + w / 2, obj.y + d / 2);
+        }
+        return null;
+      }
+      try {
+        final b = placedObjectGeometry(obj).bbox;
+        return (b[0].$1, b[0].$2, b[2].$1, b[2].$2);
+      } on CalcValidationException {
+        return null;
+      }
   }
   return null;
 }
@@ -1002,6 +1081,15 @@ CadScene cadSceneFor(CadState st) {
   }
   for (final p in st.plan.panels) {
     include(p.x, p.y);
+  }
+  for (final o in st.plan.placedObjects) {
+    final bbox = objectBBox(st, selObject(o.id));
+    if (bbox != null) {
+      include(bbox.$1, bbox.$2);
+      include(bbox.$3, bbox.$4);
+    } else {
+      include(o.x, o.y);
+    }
   }
   final bg = st.plan.background;
   if (bg != null) {

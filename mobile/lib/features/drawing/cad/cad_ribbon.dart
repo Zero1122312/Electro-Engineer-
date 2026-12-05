@@ -31,6 +31,7 @@ class CadRibbon extends StatelessWidget {
   final VoidCallback onAddPanel;
   final VoidCallback onAddCircuit;
   final VoidCallback onCatalog;
+  final VoidCallback onModelCatalog;
   final void Function(String) onDimKind;
   final VoidCallback onToggleSnap;
   final void Function(double) onGrid;
@@ -65,6 +66,7 @@ class CadRibbon extends StatelessWidget {
     required this.onAddPanel,
     required this.onAddCircuit,
     required this.onCatalog,
+    required this.onModelCatalog,
     required this.onDimKind,
     required this.onToggleSnap,
     required this.onGrid,
@@ -153,6 +155,10 @@ class CadRibbon extends StatelessWidget {
                   s.t("drawing_add_panel"), onAddPanel),
               _toolBtn(
                   context, CadTool.array, Icons.apps, s.t("cad_tool_array")),
+              _btn(context, Icons.chair_outlined, s.t("cad_model_catalog"),
+                  onModelCatalog,
+                  keyName: "cad_model_catalog_btn",
+                  selected: tool == CadTool.placeModel),
             ]),
             _group(context, s.t("cad_group_modify"), [
               _toolBtn(context, CadTool.select, Icons.near_me_outlined,

@@ -194,8 +194,8 @@ void main() {
       expect(loaded.first.passed, isTrue);
     });
 
-    test("engine version is 1.13.1", () {
-      expect(engineVersion, "1.13.1");
+    test("engine version is 1.14.0", () {
+      expect(engineVersion, "1.14.0");
     });
   });
 }

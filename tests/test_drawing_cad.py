@@ -264,7 +264,8 @@ def test_normalized_plan_carries_cad_defaults():
     plan = v.values["plan"]
     assert [layer["id"] for layer in plan["layers"]] == [
         "walls", "openings", "lighting", "fire", "power", "elv",
-        "dimensions", "labels", "circuits", "background"]
+        "dimensions", "labels", "circuits", "background", "furniture",
+            "equipment"]
     assert plan["walls"] == [] and plan["dimensions"] == [] and plan["labels"] == []
     device = plan["devices"][0]
     assert device["rotation_deg"] == 0.0 and device["scale"] == 1.0
